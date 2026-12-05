@@ -203,9 +203,21 @@ export function MessagesTab({
     const text = inputText.trim();
     setInputText("");
     setSending(true);
+
+    // 0ms Optimistic UI: render the sent bubble immediately like KakaoTalk!
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg: PublicMessage = {
+      id: tempId,
+      thread_id: activeThreadId || "draft",
+      sender_role: activeHeader?.my_role || "initiator",
+      is_mine: true,
+      content: text,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticMsg]);
+
     try {
       if (!activeThreadId && draftRecipient) {
-        // First real message: create thread + message atomically!
         const res = await fetch("/api/threads", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -218,8 +230,13 @@ export function MessagesTab({
           const data = await res.json();
           setDraftRecipient(null);
           setActiveThreadId(data.thread.id);
-          await loadChatMessages(data.thread.id);
-          await loadThreads();
+          markThreadRead(currentUser.id, data.thread.id, Date.now() + 1000);
+          // Refresh silently in background without blocking UI
+          loadChatMessages(data.thread.id);
+          loadThreads();
+        } else {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          setInputText(text);
         }
         return;
       }
@@ -230,8 +247,17 @@ export function MessagesTab({
         body: JSON.stringify({ content: text }),
       });
       if (res.ok) {
-        await loadChatMessages(activeThreadId!);
-        await loadThreads();
+        const data = await res.json();
+        const saved: PublicMessage = data.message;
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? saved : m))
+        );
+        markThreadRead(currentUser.id, activeThreadId!, Date.now() + 1000);
+        // Update thread list quietly in background
+        loadThreads();
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setInputText(text);
       }
     } finally {
       setSending(false);

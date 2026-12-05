@@ -84,13 +84,15 @@ export async function POST(
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
 
-    const user = await db.getUserById(session.userId);
+    const { id: threadId } = await context.params;
+    const [user, thread, body] = await Promise.all([
+      db.getUserById(session.userId),
+      db.getThreadById(threadId),
+      req.json(),
+    ]);
     if (!user) {
       return NextResponse.json({ error: "사용자를 찾을 수 없습니다." }, { status: 404 });
     }
-
-    const { id: threadId } = await context.params;
-    const thread = await db.getThreadById(threadId);
     if (!thread) {
       return NextResponse.json({ error: "대화방을 찾을 수 없습니다." }, { status: 404 });
     }
@@ -101,7 +103,6 @@ export async function POST(
       return NextResponse.json({ error: "접근 권한이 없습니다." }, { status: 403 });
     }
 
-    const body = await req.json();
     const content = typeof body.content === "string" ? body.content.trim() : "";
     if (!content) {
       return NextResponse.json({ error: "메시지를 입력해 주세요." }, { status: 400 });
