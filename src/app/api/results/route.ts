@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
-
 
 export async function GET() {
   try {
@@ -12,9 +12,11 @@ export async function GET() {
 
     const settings = await db.getSettings();
     const user = await db.getUserById(session.userId);
-    const isAdmin = Boolean(user?.is_admin);
+    const canPreview = Boolean(
+      user && (user.is_admin || MANITO_VIEWERS.includes(user.name))
+    );
 
-    if (!settings.results_revealed && !isAdmin) {
+    if (!settings.results_revealed && !canPreview) {
       return NextResponse.json({
         revealed: false,
         voting_closed: settings.voting_closed,
@@ -25,7 +27,7 @@ export async function GET() {
     const results = await db.computeResults();
     return NextResponse.json({
       revealed: settings.results_revealed,
-      previewAsAdmin: !settings.results_revealed && isAdmin,
+      previewAsAdmin: !settings.results_revealed && canPreview,
       voting_closed: settings.voting_closed,
       results,
     });
