@@ -217,7 +217,11 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     <div className="space-y-5 pb-8">
       {/* Top Mode Switcher */}
       <div className="flex items-center justify-between gap-2">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#16161E] border border-white/10 flex-1 max-w-xs">
+        <div
+          className={`grid grid-cols-2 gap-1 p-1 rounded-full bg-[#16161E] border border-white/10 flex-1 ${
+            MANITO_VIEWERS.includes(currentUser.name) ? "" : "w-full"
+          }`}
+        >
           <button
             type="button"
             onClick={() => setSubTab("vote")}
