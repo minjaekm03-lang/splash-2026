@@ -520,7 +520,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
             <div className="space-y-5">
               {previewAsAdmin && (
                 <div className="rounded-2xl bg-[#FFD600]/15 border border-[#FFD600]/40 px-4 py-3 flex items-center justify-between gap-2 text-xs font-bold text-[#FFE875]">
-                  <span>👑 관리자(김민재) 미리보기 모드 — 일반 회원에게는 아직 비공개 상태예요!</span>
+                  <span>👑 김민재·원지영 미리보기 — 일반 회원에게는 아직 비공개 상태예요!</span>
                   <Link
                     href="/present"
                     className="underline font-black whitespace-nowrap"

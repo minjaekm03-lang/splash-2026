@@ -1,7 +1,30 @@
 import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 const PRESENT_PASSCODE = "2026";
+
+export async function GET() {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ unlocked: false, results: [] });
+    }
+    const user = await db.getUserById(session.userId);
+    const isOrganizer = Boolean(
+      user && (user.is_admin || MANITO_VIEWERS.includes(user.name))
+    );
+    if (!isOrganizer) {
+      return NextResponse.json({ unlocked: false, results: [] });
+    }
+    const results = await db.computeResults();
+    return NextResponse.json({ unlocked: true, results });
+  } catch (err) {
+    console.error("GET /api/present/unlock error:", err);
+    return NextResponse.json({ unlocked: false, results: [] });
+  }
+}
 
 export async function POST(req: Request) {
   try {

@@ -20,6 +20,7 @@ import { getPalette } from "@/lib/constants";
 import type { QuestionResult } from "@/lib/types";
 
 export default function PresentPage() {
+  const [checkingAccess, setCheckingAccess] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
   const [passcode, setPasscode] = useState("");
   const [passError, setPassError] = useState("");
@@ -30,6 +31,20 @@ export default function PresentPage() {
   const [slideIndex, setSlideIndex] = useState(-1);
   // revealStage: 0 (question only) -> 3 (1st/2nd/3rd podium + confetti + 4th~end + all reasons)
   const [revealStage, setRevealStage] = useState(0);
+
+  // Auto-unlock for 김민재 & 원지영 without requiring passcode
+  useEffect(() => {
+    fetch("/api/present/unlock", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.unlocked) {
+          setResults(data.results || []);
+          setUnlocked(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingAccess(false));
+  }, []);
 
   const scrollToTopClean = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -229,7 +244,15 @@ export default function PresentPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [unlocked, handleAdvance, handleBack]);
 
-  // ================= ALWAYS-ON PASSCODE GATE (4-DIGIT CODE: 2026) =================
+  if (checkingAccess) {
+    return (
+      <div className="min-h-screen bg-[#09090D] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-full border-2 border-[#FFD600] border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  // ================= PASSCODE GATE (4-DIGIT CODE: 2026) =================
   if (!unlocked) {
     return (
       <main className="relative min-h-screen bg-[#09090D] noise-overlay text-white flex flex-col items-center justify-center px-4 py-8 overflow-hidden">
