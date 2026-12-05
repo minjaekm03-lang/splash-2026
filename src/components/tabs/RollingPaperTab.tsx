@@ -8,10 +8,7 @@ import {
   getMemberThemeIndex,
   getPalette,
 } from "@/lib/constants";
-import {
-  downloadRollingPaperImage,
-  ROLLING_EXPORT_PAGE_SIZE,
-} from "@/lib/rollingPaperExport";
+import { downloadRollingPaperImage } from "@/lib/rollingPaperExport";
 import type { PublicRollingPaper, PublicUser } from "@/lib/types";
 
 interface RollingPaperTabProps {
@@ -239,38 +236,29 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
           </button>
 
           <div className="flex items-center gap-2">
-            {papers.length > 0 && (() => {
-              const pageCount = Math.ceil(
-                papers.length / ROLLING_EXPORT_PAGE_SIZE
-              );
-              return (
-                <button
-                  type="button"
-                  disabled={exportingImage}
-                  onClick={async () => {
-                    setExportingImage(true);
-                    try {
-                      await downloadRollingPaperImage({
-                        memberName: selectedMember,
-                        memberIdx,
-                        accentColor: memberPalette.accent,
-                        papers,
-                      });
-                    } finally {
-                      setExportingImage(false);
-                    }
-                  }}
-                  className="px-3.5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-zinc-100 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 active:scale-95 disabled:opacity-50 transition-all"
-                >
-                  <Download className="w-4 h-4 text-[#00E5FF]" />
-                  {exportingImage
-                    ? "저장 중..."
-                    : pageCount > 1
-                    ? `이미지 저장 (${pageCount}장)`
-                    : "이미지 저장"}
-                </button>
-              );
-            })()}
+            {papers.length > 0 && (
+              <button
+                type="button"
+                disabled={exportingImage}
+                onClick={async () => {
+                  setExportingImage(true);
+                  try {
+                    await downloadRollingPaperImage({
+                      memberName: selectedMember,
+                      memberIdx,
+                      accentColor: memberPalette.accent,
+                      papers,
+                    });
+                  } finally {
+                    setExportingImage(false);
+                  }
+                }}
+                className="px-3.5 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-zinc-100 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 active:scale-95 disabled:opacity-50 transition-all"
+              >
+                <Download className="w-4 h-4 text-[#00E5FF]" />
+                {exportingImage ? "저장 중..." : "이미지 저장"}
+              </button>
+            )}
 
             {!isMe && (
               <button

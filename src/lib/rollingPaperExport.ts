@@ -8,8 +8,6 @@ interface ExportSlipStyle {
   border: string;
 }
 
-export const ROLLING_EXPORT_PAGE_SIZE = 6;
-
 const EXPORT_SLIPS: readonly ExportSlipStyle[] = [
   {
     bg: "#1ED760",
@@ -100,29 +98,24 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-async function renderSingleRollingPageBlob(options: {
+/**
+ * Renders EVERY rolling paper note onto ONE tall vertical Spotify-dark PNG poster.
+ * Automatically caps pixel area safely below iOS Safari's 16.7M-pixel canvas limit
+ * so even 20+ notes export sharply in a single download with zero clipping!
+ */
+export async function downloadRollingPaperImage(options: {
   memberName: string;
   memberIdx: string;
   accentColor: string;
-  pagePapers: PublicRollingPaper[];
-  totalNotes: number;
-  pageIndex: number;
-  totalPages: number;
-}): Promise<Blob> {
-  const {
-    memberName,
-    memberIdx,
-    accentColor,
-    pagePapers,
-    totalNotes,
-    pageIndex,
-    totalPages,
-  } = options;
+  papers: PublicRollingPaper[];
+}): Promise<void> {
+  const { memberName, memberIdx, accentColor, papers } = options;
+  if (papers.length === 0) return;
 
   const WIDTH = 1080;
   const PAD_X = 64;
   const HEADER_H = 260;
-  const FOOTER_H = 110;
+  const FOOTER_H = 120;
   const GAP = 32;
   const COLS = 2;
   const CARD_W = (WIDTH - PAD_X * 2 - GAP) / COLS;
@@ -133,12 +126,13 @@ async function renderSingleRollingPageBlob(options: {
   const FONT_FAMILY =
     "'Pretendard', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif";
 
+  // 1. Measure every single note
   const measureCanvas = document.createElement("canvas");
   const mCtx = measureCanvas.getContext("2d");
   if (!mCtx) throw new Error("Canvas context unavailable");
   mCtx.font = `700 24px ${FONT_FAMILY}`;
 
-  const layoutCards = pagePapers.map((paper, idx) => {
+  const layoutCards = papers.map((paper, idx) => {
     const lines = wrapKoreanLines(mCtx, paper.content.trim(), CARD_W - CARD_PAD_X * 2);
     const contentH = Math.max(lines.length, 3) * LINE_H;
     const height = Math.max(220, CARD_PAD_TOP + contentH + CARD_PAD_BOTTOM);
@@ -150,6 +144,7 @@ async function renderSingleRollingPageBlob(options: {
     return { paper, lines, height, style, idx };
   });
 
+  // 2. Pack ALL notes into 2 balanced masonry columns
   const colY = [HEADER_H, HEADER_H];
   const positioned = layoutCards.map((item) => {
     const col = colY[0] <= colY[1] ? 0 : 1;
@@ -162,20 +157,25 @@ async function renderSingleRollingPageBlob(options: {
   const contentBottom = Math.max(colY[0], colY[1], HEADER_H + 260);
   const HEIGHT = Math.max(1080, contentBottom + FOOTER_H);
 
+  // Keep total canvas pixels safely below iOS Safari 16.7M limit while staying crisp
+  const MAX_CANVAS_PIXELS = 12_000_000;
+  const idealScale = 2;
+  const maxSafeScale = Math.sqrt(MAX_CANVAS_PIXELS / (WIDTH * HEIGHT));
+  const scale = Math.max(1, Math.min(idealScale, maxSafeScale));
+
   const canvas = document.createElement("canvas");
-  const scale = 2;
-  canvas.width = WIDTH * scale;
-  canvas.height = HEIGHT * scale;
+  canvas.width = Math.round(WIDTH * scale);
+  canvas.height = Math.round(HEIGHT * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas context unavailable");
 
   ctx.scale(scale, scale);
 
-  // 1. Dark Obsidian Base
+  // 3. Dark Obsidian Base
   ctx.fillStyle = "#0E0E14";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  // 2. Subtle Grid Lines
+  // 4. Subtle Grid Lines across the entire tall height
   ctx.strokeStyle = "rgba(255,255,255,0.045)";
   ctx.lineWidth = 1;
   for (let gx = 0; gx <= WIDTH; gx += 36) {
@@ -191,7 +191,7 @@ async function renderSingleRollingPageBlob(options: {
     ctx.stroke();
   }
 
-  // 3. Ambient Accent Glows
+  // 5. Ambient Accent Glows
   const glow1 = ctx.createRadialGradient(WIDTH - 120, 80, 20, WIDTH - 120, 80, 420);
   glow1.addColorStop(0, `${accentColor}40`);
   glow1.addColorStop(1, "rgba(14,14,20,0)");
@@ -204,7 +204,7 @@ async function renderSingleRollingPageBlob(options: {
   ctx.fillStyle = glow2;
   ctx.fillRect(0, HEIGHT - 600, WIDTH, 600);
 
-  // 4. Top Gradient Strip
+  // 6. Top Gradient Strip
   const topGrad = ctx.createLinearGradient(0, 0, WIDTH, 0);
   topGrad.addColorStop(0, accentColor);
   topGrad.addColorStop(0.55, "#00E5FF");
@@ -212,7 +212,7 @@ async function renderSingleRollingPageBlob(options: {
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, WIDTH, 10);
 
-  // 5. Header Poster Typography
+  // 7. Header Poster Typography
   ctx.fillStyle = accentColor;
   ctx.font = `800 20px ${FONT_FAMILY}`;
   ctx.fillText(`NO.${memberIdx}`, PAD_X, 82);
@@ -224,11 +224,7 @@ async function renderSingleRollingPageBlob(options: {
   ctx.font = `900 74px ${FONT_FAMILY}`;
   ctx.fillText(`TO. ${memberName}`, PAD_X, 166);
 
-  // Notes count badge (+ page indicator when multi-page)
-  const badgeText =
-    totalPages > 1
-      ? `${String(pageIndex + 1).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`
-      : `${String(totalNotes).padStart(2, "0")} NOTES`;
+  const badgeText = `${String(papers.length).padStart(2, "0")} NOTES`;
   ctx.font = `900 22px ${FONT_FAMILY}`;
   const badgeW = ctx.measureText(badgeText).width + 44;
   drawRoundedRect(ctx, WIDTH - PAD_X - badgeW, 118, badgeW, 48, 24);
@@ -239,14 +235,6 @@ async function renderSingleRollingPageBlob(options: {
   ctx.fillText(badgeText, WIDTH - PAD_X - badgeW / 2, 150);
   ctx.textAlign = "left";
 
-  if (totalPages > 1) {
-    ctx.fillStyle = "#A1A1AA";
-    ctx.font = `800 18px ${FONT_FAMILY}`;
-    ctx.textAlign = "right";
-    ctx.fillText(`TOTAL ${totalNotes} NOTES`, WIDTH - PAD_X, 94);
-    ctx.textAlign = "left";
-  }
-
   // Header divider
   ctx.strokeStyle = "rgba(255,255,255,0.14)";
   ctx.lineWidth = 1.5;
@@ -255,7 +243,7 @@ async function renderSingleRollingPageBlob(options: {
   ctx.lineTo(WIDTH - PAD_X, 206);
   ctx.stroke();
 
-  // 6. Taped Neon Paper Slips
+  // 8. Draw ALL Taped Neon Paper Slips
   const rotations = [-0.018, 0.015, -0.012, 0.019, -0.014, 0.011];
 
   for (const card of positioned) {
@@ -315,78 +303,30 @@ async function renderSingleRollingPageBlob(options: {
     ctx.restore();
   }
 
-  // 7. Bottom Footer
+  // 9. Bottom Footer
   ctx.fillStyle = "#71717A";
   ctx.font = `700 20px ${FONT_FAMILY}`;
-  ctx.fillText("2026 SPLASH · 수영모임 송년회 어워즈", PAD_X, HEIGHT - 42);
+  ctx.fillText("2026 SPLASH · 수영모임 송년회 어워즈", PAD_X, HEIGHT - 44);
   ctx.textAlign = "right";
   ctx.fillStyle = "#1ED760";
   ctx.font = `800 20px ${FONT_FAMILY}`;
-  ctx.fillText("2026.12.18 수우가", WIDTH - PAD_X, HEIGHT - 42);
+  ctx.fillText("2026.12.18 수우가", WIDTH - PAD_X, HEIGHT - 44);
   ctx.textAlign = "left";
 
-  return await new Promise<Blob>((resolve, reject) => {
+  // 10. Download 1 single full-length PNG
+  const blob: Blob = await new Promise((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("이미지 생성 실패"))),
       "image/png"
     );
   });
-}
 
-function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = `2026-SPLASH-롤링페이퍼-${memberName}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-/**
- * Splits rolling papers into pages of up to 6 notes per PNG
- * and downloads all pages sequentially so 7+ notes never stretch or clip!
- */
-export async function downloadRollingPaperImage(options: {
-  memberName: string;
-  memberIdx: string;
-  accentColor: string;
-  papers: PublicRollingPaper[];
-}): Promise<number> {
-  const { memberName, memberIdx, accentColor, papers } = options;
-  if (papers.length === 0) return 0;
-
-  const chunks: PublicRollingPaper[][] = [];
-  for (let i = 0; i < papers.length; i += ROLLING_EXPORT_PAGE_SIZE) {
-    chunks.push(papers.slice(i, i + ROLLING_EXPORT_PAGE_SIZE));
-  }
-
-  const totalPages = chunks.length;
-
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
-    const blob = await renderSingleRollingPageBlob({
-      memberName,
-      memberIdx,
-      accentColor,
-      pagePapers: chunks[pageIndex],
-      totalNotes: papers.length,
-      pageIndex,
-      totalPages,
-    });
-
-    const filename =
-      totalPages === 1
-        ? `2026-SPLASH-롤링페이퍼-${memberName}.png`
-        : `2026-SPLASH-롤링페이퍼-${memberName}-${pageIndex + 1}.png`;
-
-    triggerBlobDownload(blob, filename);
-
-    // Pause briefly between consecutive downloads so browsers don't drop files
-    if (pageIndex < totalPages - 1) {
-      await new Promise((r) => setTimeout(r, 420));
-    }
-  }
-
-  return totalPages;
 }
