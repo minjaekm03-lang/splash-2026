@@ -240,7 +240,7 @@ export default function HomePage() {
       </main>
 
       {/* ================= BOTTOM FLOATING SPOTIFY DOCK ================= */}
-      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-md">
+      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-lg">
         <div className="grid grid-cols-5 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/94 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
           {navItems.map((item) => {
             const active = activeTab === item.id;

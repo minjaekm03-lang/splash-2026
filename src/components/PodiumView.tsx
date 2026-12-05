@@ -98,7 +98,7 @@ export function PodiumView({
       >
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
 
-        <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 max-w-xl mx-auto">
+        <div className="grid grid-cols-3 items-end gap-2.5 sm:gap-4 w-full max-w-2xl mx-auto">
           {/* ---------- 2ND PLACE (SILVER - LEFT) ---------- */}
           <div className="flex flex-col items-center">
             <AnimatePresence>
@@ -261,7 +261,7 @@ export function PodiumView({
         </div>
 
         {/* Podium Floor Line */}
-        <div className="max-w-xl mx-auto h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        <div className="w-full max-w-2xl mx-auto h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         <p className="text-center text-[11px] font-semibold text-zinc-400 mt-2">
           총 {totalVotes}표 참여
         </p>

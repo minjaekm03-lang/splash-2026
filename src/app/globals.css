@@ -25,10 +25,10 @@ body {
   word-break: keep-all;
 }
 
-/* Native-app compact density on mobile viewports (scales all rem typography & spacing cleanly) */
+/* Gentle mobile typography density without squishing horizontal layouts */
 @media (max-width: 640px) {
   html {
-    font-size: 13.5px;
+    font-size: 14.5px;
   }
 }
 
