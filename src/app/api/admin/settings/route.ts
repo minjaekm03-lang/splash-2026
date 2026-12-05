@@ -27,7 +27,14 @@ export async function PATCH(req: Request) {
       partial.results_revealed = body.results_revealed;
     }
 
-    const settings = await db.updateSettings(partial);
+    if (typeof body.rolling_papers_revealed === "boolean") {
+      await db.setRollingPapersRevealed(user.id, body.rolling_papers_revealed);
+    }
+
+    const settings =
+      Object.keys(partial).length > 0
+        ? await db.updateSettings(partial)
+        : await db.getSettings();
     return NextResponse.json({ settings });
   } catch (err) {
     console.error("PATCH /api/admin/settings error:", err);

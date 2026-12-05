@@ -16,7 +16,12 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const target = searchParams.get("target")?.trim() || undefined;
 
-    const allPapers = await db.getRollingPapers();
+    const [allPapers, settings] = await Promise.all([
+      db.getRollingPapers(),
+      db.getSettings(),
+    ]);
+    const rollingRevealed = Boolean(settings.rolling_papers_revealed);
+
     const counts: Record<string, number> = {};
     for (const name of ALLOWED_MEMBERS) {
       counts[name] = 0;
@@ -29,16 +34,25 @@ export async function GET(req: Request) {
       ? allPapers.filter((p) => p.target_name === target)
       : allPapers;
 
-    const papers: PublicRollingPaper[] = filtered.map((p) => ({
-      id: p.id,
-      target_name: p.target_name,
-      content: p.content,
-      color_index: p.color_index,
-      created_at: p.created_at,
-      is_mine: p.author_id === session.userId,
-    }));
+    const papers: PublicRollingPaper[] = filtered.map((p) => {
+      const isMine = p.author_id === session.userId;
+      const locked = !rollingRevealed && !isMine;
+      return {
+        id: p.id,
+        target_name: p.target_name,
+        content: locked ? "" : p.content,
+        color_index: p.color_index,
+        created_at: p.created_at,
+        is_mine: isMine,
+        locked,
+      };
+    });
 
-    return NextResponse.json({ counts, papers });
+    return NextResponse.json({
+      counts,
+      papers,
+      rolling_papers_revealed: rollingRevealed,
+    });
   } catch (err) {
     console.error("GET /api/rolling-papers error:", err);
     return NextResponse.json(

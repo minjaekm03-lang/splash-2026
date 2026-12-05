@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowUpRight, Download, PenLine, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, Lock, PenLine, Trash2, X } from "lucide-react";
 import {
   ALLOWED_MEMBERS,
   getMemberThemeIndex,
@@ -112,6 +112,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
   const [papers, setPapers] = useState<PublicRollingPaper[]>([]);
+  const [rollingRevealed, setRollingRevealed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [wallLoading, setWallLoading] = useState(false);
 
@@ -129,6 +130,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
       if (res.ok) {
         const data = await res.json();
         setCounts(data.counts || {});
+        if (typeof data.rolling_papers_revealed === "boolean") {
+          setRollingRevealed(data.rolling_papers_revealed);
+        }
       }
     } finally {
       setLoading(false);
@@ -146,6 +150,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
         const data = await res.json();
         setPapers(data.papers || []);
         if (data.counts) setCounts(data.counts);
+        if (typeof data.rolling_papers_revealed === "boolean") {
+          setRollingRevealed(data.rolling_papers_revealed);
+        }
       }
     } finally {
       setWallLoading(false);
@@ -236,7 +243,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
           </button>
 
           <div className="flex items-center gap-2">
-            {papers.length > 0 && (
+            {papers.length > 0 && rollingRevealed && (
               <button
                 type="button"
                 disabled={exportingImage}
@@ -387,13 +394,36 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                       }}
                     />
 
-                    {/* Message Body */}
-                    <p
-                      className="text-[15px] sm:text-base font-bold leading-[1.6] whitespace-pre-wrap break-words"
-                      style={{ color: theme.ink }}
-                    >
-                      {paper.content}
-                    </p>
+                    {/* Message Body (or Lock Screen before reveal) */}
+                    {paper.locked ? (
+                      <div className="flex-1 flex flex-col items-center justify-center py-4 text-center space-y-2">
+                        <div
+                          className="w-11 h-11 rounded-full flex items-center justify-center"
+                          style={{
+                            backgroundColor:
+                              theme.ink === "#FFFFFF"
+                                ? "rgba(0,0,0,0.28)"
+                                : "rgba(0,0,0,0.14)",
+                            color: theme.ink,
+                          }}
+                        >
+                          <Lock className="w-5 h-5" />
+                        </div>
+                        <div
+                          className="text-sm font-black tracking-tight"
+                          style={{ color: theme.ink }}
+                        >
+                          송년회 당일 공개됩니다
+                        </div>
+                      </div>
+                    ) : (
+                      <p
+                        className="text-[15px] sm:text-base font-bold leading-[1.6] whitespace-pre-wrap break-words"
+                        style={{ color: theme.ink }}
+                      >
+                        {paper.content}
+                      </p>
+                    )}
 
                     {/* Minimal Index Footer */}
                     <div
@@ -595,6 +625,12 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
           <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
             올 한 해 함께한 멤버들에게 하고 싶었던 말을 익명 롤링페이퍼로 남겨주세요!
           </p>
+          {!rollingRevealed && (
+            <div className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-full bg-black/45 border border-white/12 text-[11px] font-bold text-zinc-300">
+              <Lock className="w-3 h-3 text-[#FFD600]" />
+              송년회 당일 공개 · 그전까진 내가 쓴 메모만 확인 가능
+            </div>
+          )}
         </div>
 
         <button

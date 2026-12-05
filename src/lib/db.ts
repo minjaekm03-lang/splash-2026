@@ -307,6 +307,7 @@ const IMG_PREFIX = "__IMG__:";
 const BUCKET_PREFIX = "__BUCKET__:";
 const SUGGEST_PREFIX = "__SUGGEST__:";
 const MINIGAME_TITLE = "__MINIGAME_DATA__";
+const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -320,8 +321,17 @@ function isMiniGameRow(raw: { title?: string | null }): boolean {
   return raw.title === MINIGAME_TITLE;
 }
 
+function isRollingRevealRow(raw: { title?: string | null }): boolean {
+  return raw.title === ROLLING_REVEAL_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
-  return isBucketRow(raw) || isSuggestRow(raw) || isMiniGameRow(raw);
+  return (
+    isBucketRow(raw) ||
+    isSuggestRow(raw) ||
+    isMiniGameRow(raw) ||
+    isRollingRevealRow(raw)
+  );
 }
 
 function decodePostRecord(raw: PostRecord): PostRecord {
@@ -566,28 +576,108 @@ export const db = {
   },
 
   // ---------------- SETTINGS ----------------
+  async getRollingPapersRevealed(): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", ROLLING_REVEAL_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return (data as { content?: string } | null)?.content === "true";
+    }
+    const store = readLocalStore();
+    const row = store.posts.find((p) => isRollingRevealRow(p));
+    return row ? row.content === "true" : Boolean(store.settings.rolling_papers_revealed);
+  },
+
+  async setRollingPapersRevealed(
+    adminUserId: string,
+    revealed: boolean
+  ): Promise<boolean> {
+    const val = revealed ? "true" : "false";
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", ROLLING_REVEAL_TITLE)
+        .limit(1)
+        .maybeSingle();
+
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: val })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: adminUserId,
+          author_nickname: "관리자",
+          author_emoji: "🔒",
+          title: ROLLING_REVEAL_TITLE,
+          content: val,
+          likes: [],
+        });
+      }
+      return revealed;
+    }
+
+    const store = readLocalStore();
+    store.settings.rolling_papers_revealed = revealed;
+    const existing = store.posts.find((p) => isRollingRevealRow(p));
+    if (existing) {
+      existing.content = val;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: adminUserId,
+        author_nickname: "관리자",
+        author_emoji: "🔒",
+        title: ROLLING_REVEAL_TITLE,
+        content: val,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
+    return revealed;
+  },
+
   async getSettings(): Promise<AppSettings> {
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
-      const { data } = await getSupabase()
-        .from("app_settings")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
+      const [{ data }, rollingRevealed] = await Promise.all([
+        getSupabase()
+          .from("app_settings")
+          .select("*")
+          .eq("id", 1)
+          .maybeSingle(),
+        this.getRollingPapersRevealed(),
+      ]);
       if (data) {
         return {
           voting_closed: Boolean(data.voting_closed),
           results_revealed: Boolean(data.results_revealed),
+          rolling_papers_revealed: rollingRevealed,
           updated_at: data.updated_at,
         };
       }
       return {
         voting_closed: false,
         results_revealed: false,
+        rolling_papers_revealed: rollingRevealed,
         updated_at: new Date().toISOString(),
       };
     }
-    return readLocalStore().settings;
+    const store = readLocalStore();
+    const row = store.posts.find((p) => isRollingRevealRow(p));
+    return {
+      ...store.settings,
+      rolling_papers_revealed: row
+        ? row.content === "true"
+        : Boolean(store.settings.rolling_papers_revealed),
+    };
   },
 
   async updateSettings(
@@ -596,16 +686,20 @@ export const db = {
     const now = new Date().toISOString();
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
-      const { data, error } = await getSupabase()
-        .from("app_settings")
-        .update({ ...partial, updated_at: now })
-        .eq("id", 1)
-        .select("*")
-        .single();
+      const [{ data, error }, rollingRevealed] = await Promise.all([
+        getSupabase()
+          .from("app_settings")
+          .update({ ...partial, updated_at: now })
+          .eq("id", 1)
+          .select("*")
+          .single(),
+        this.getRollingPapersRevealed(),
+      ]);
       if (error) throw error;
       return {
         voting_closed: Boolean(data.voting_closed),
         results_revealed: Boolean(data.results_revealed),
+        rolling_papers_revealed: rollingRevealed,
         updated_at: data.updated_at,
       };
     }

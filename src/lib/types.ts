@@ -50,6 +50,7 @@ export interface MemberCardData {
 export interface AppSettings {
   voting_closed: boolean;
   results_revealed: boolean;
+  rolling_papers_revealed?: boolean;
   updated_at: string;
 }
 
@@ -197,6 +198,7 @@ export interface PublicRollingPaper {
   color_index: number;
   created_at: string;
   is_mine: boolean;
+  locked?: boolean;
 }
 
 export interface PublicBucketItem {

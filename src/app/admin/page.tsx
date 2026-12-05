@@ -126,7 +126,7 @@ export default function AdminPage() {
   }, [loadOverview]);
 
   const handleToggleSetting = async (
-    key: "voting_closed" | "results_revealed",
+    key: "voting_closed" | "results_revealed" | "rolling_papers_revealed",
     value: boolean
   ) => {
     setBusy(true);
@@ -140,11 +140,17 @@ export default function AdminPage() {
         await loadOverview();
         if (key === "voting_closed") {
           showToast(value ? "🔒 투표가 마감되었습니다!" : "🔓 투표가 다시 열렸습니다!");
-        } else {
+        } else if (key === "results_revealed") {
           showToast(
             value
               ? "🎉 모든 멤버에게 어워즈 결과가 공개되었습니다!"
               : "🙈 어워즈 결과를 다시 비공개로 전환했습니다."
+          );
+        } else {
+          showToast(
+            value
+              ? "📝 모든 멤버의 롤링페이퍼가 전체 공개되었습니다!"
+              : "🔒 롤링페이퍼를 다시 자물쇠 비공개로 전환했습니다."
           );
         }
       }
@@ -455,8 +461,8 @@ export default function AdminPage() {
             </Link>
           </div>
 
-          {/* Primary Switches: Voting Close & Results Reveal */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Primary Switches: Voting Close, Results Reveal & Rolling Paper Reveal */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             {/* Voting Close Button */}
             <div
               className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
@@ -542,6 +548,54 @@ export default function AdminPage() {
                 {settings.results_revealed
                   ? "결과 다시 비공개로 전환"
                   : "🎉 당일 결과 전체 공개하기"}
+              </button>
+            </div>
+
+            {/* Rolling Paper Reveal Button */}
+            <div
+              className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                settings.rolling_papers_revealed
+                  ? "bg-[#00E5FF]/15 border-[#00E5FF]/50"
+                  : "bg-white/[0.04] border-white/10"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-zinc-400">STEP 3</div>
+                  <h2 className="text-lg font-black text-white mt-0.5">
+                    롤링페이퍼 공개
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {settings.rolling_papers_revealed
+                      ? "모든 멤버가 받은 롤링페이퍼와 이미지 저장을 열람할 수 있어요!"
+                      : "공개 전까지는 본인이 쓴 메모 외에 전부 자물쇠로 가려져요."}
+                  </p>
+                </div>
+                {settings.rolling_papers_revealed ? (
+                  <Unlock className="w-6 h-6 text-[#00E5FF] shrink-0" />
+                ) : (
+                  <Lock className="w-6 h-6 text-zinc-400 shrink-0" />
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleToggleSetting(
+                    "rolling_papers_revealed",
+                    !settings.rolling_papers_revealed
+                  )
+                }
+                className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                  settings.rolling_papers_revealed
+                    ? "bg-white/15 text-white border border-white/20"
+                    : "bg-[#00E5FF] text-black shadow-[0_6px_20px_rgba(0,229,255,0.35)]"
+                }`}
+              >
+                {settings.rolling_papers_revealed
+                  ? "롤링페이퍼 다시 비공개로 전환"
+                  : "📝 당일 롤링페이퍼 전체 공개"}
               </button>
             </div>
           </div>
