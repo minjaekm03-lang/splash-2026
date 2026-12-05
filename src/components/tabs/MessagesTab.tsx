@@ -270,7 +270,7 @@ export function MessagesTab({
   // ================= KAKAO-STYLE CHAT ROOM VIEW =================
   if ((activeThreadId || draftRecipient) && activeHeader) {
     return (
-      <div className="flex flex-col h-[calc(100dvh-165px)] sm:h-[calc(100dvh-195px)] max-h-[680px] rounded-[24px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
+      <div className="flex flex-col h-[calc(100dvh-146px)] sm:h-[calc(100dvh-172px)] max-h-[780px] rounded-[24px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
         {/* Chat Room Header */}
         <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#181822] border-b border-white/10 flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
