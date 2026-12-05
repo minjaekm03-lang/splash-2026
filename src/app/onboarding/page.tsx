@@ -108,6 +108,18 @@ export default function OnboardingPage() {
         return;
       }
       setUser(data.user);
+
+      // Check if user is in the attending Manito pool; if excluded (불참), go straight to /home
+      try {
+        const mRes = await fetch("/api/manito", { cache: "no-store" });
+        const mData = await mRes.json();
+        if (mData?.excluded) {
+          router.replace("/home");
+          return;
+        }
+      } catch {
+        // fallback to step manito
+      }
       setStep("manito");
     } catch {
       setError("네트워크 오류가 발생했습니다.");

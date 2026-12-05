@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { ADMIN_NAME } from "@/lib/constants";
+import { ADMIN_NAME, ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 async function requireAdmin() {
@@ -18,27 +18,64 @@ export async function GET() {
       return NextResponse.json({ error: "관리자 권한이 필요합니다." }, { status: 403 });
     }
     const assignments = await db.getAllManitoAssignments();
-    return NextResponse.json({ assignments });
+    const participantSet = new Set(assignments.map((a) => a.giver_name));
+    const excluded = ALLOWED_MEMBERS.filter((name) => !participantSet.has(name));
+
+    return NextResponse.json({
+      assignments,
+      participants: ALLOWED_MEMBERS.filter((name) => participantSet.has(name)),
+      excluded,
+    });
   } catch (err) {
     console.error("GET /api/admin/manito error:", err);
     return NextResponse.json(
-      { error: "마니또 배정표를 불러오지 못했습니다." },
+      { error: "마니또 정보를 불러오지 못했습니다." },
       { status: 500 }
     );
   }
 }
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const admin = await requireAdmin();
     if (!admin) {
       return NextResponse.json({ error: "관리자 권한이 필요합니다." }, { status: 403 });
     }
-    const assignments = await db.reshuffleManitoAssignments();
+
+    let participants: string[] | undefined = undefined;
+    try {
+      const body = await req.json();
+      if (Array.isArray(body?.participants)) {
+        const cleaned = Array.from(
+          new Set(
+            body.participants.filter(
+              (n: unknown): n is string =>
+                typeof n === "string" && ALLOWED_MEMBERS.includes(n)
+            )
+          )
+        );
+        if (cleaned.length < 2) {
+          return NextResponse.json(
+            { error: "마니또 참석자는 최소 2명 이상이어야 합니다!" },
+            { status: 400 }
+          );
+        }
+        participants = cleaned;
+      }
+    } catch {
+      // Empty body = reshuffle current participants
+    }
+
+    const assignments = await db.reshuffleManitoAssignments(participants);
+    const participantSet = new Set(assignments.map((a) => a.giver_name));
+    const excluded = ALLOWED_MEMBERS.filter((name) => !participantSet.has(name));
+
     return NextResponse.json({
       ok: true,
       count: assignments.length,
-      message: "15명 마니또를 중복 없이 새로 랜덤 배정했습니다!",
+      participants: ALLOWED_MEMBERS.filter((name) => participantSet.has(name)),
+      excluded,
+      message: `참석자 ${assignments.length}명으로 마니또를 중복 없이 새로 배정했습니다!`,
     });
   } catch (err) {
     console.error("POST /api/admin/manito error:", err);

@@ -22,6 +22,7 @@ import {
   Unlock,
   Users,
 } from "lucide-react";
+import { ALLOWED_MEMBERS } from "@/lib/constants";
 import type { AppSettings, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
@@ -74,7 +75,9 @@ export default function AdminPage() {
   const [newQuestionTag, setNewQuestionTag] = useState("SPECIAL AWARD");
   const [newQuestionType, setNewQuestionType] = useState<"member" | "free">("member");
 
-  // Manito admin state (spoiler hidden by default so 김민재 doesn't spoil himself!)
+  // Manito admin state (attendee toggles + spoiler-hidden table)
+  const [attendingPool, setAttendingPool] = useState<string[]>([]);
+  const [savedPool, setSavedPool] = useState<string[]>([]);
   const [showManitoTable, setShowManitoTable] = useState(false);
   const [manitoList, setManitoList] = useState<
     { giver_name: string; receiver_name: string; revealed: boolean }[]
@@ -98,6 +101,13 @@ export default function AdminPage() {
       }
       if (res.ok) {
         setData(await res.json());
+      }
+      const mRes = await fetch("/api/admin/manito", { cache: "no-store" });
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        const currentParticipants: string[] = mData.participants || [];
+        setAttendingPool(currentParticipants);
+        setSavedPool(currentParticipants);
       }
     } finally {
       setLoading(false);
@@ -212,17 +222,67 @@ export default function AdminPage() {
     }
   };
 
-  const handleReshuffleManito = async () => {
+  const toggleAttendee = (memberName: string) => {
+    setAttendingPool((prev) =>
+      prev.includes(memberName)
+        ? prev.filter((n) => n !== memberName)
+        : [...prev, memberName]
+    );
+  };
+
+  const poolChanged =
+    attendingPool.length !== savedPool.length ||
+    attendingPool.some((n) => !savedPool.includes(n));
+
+  const handleSaveAttendeesAndReshuffle = async () => {
+    if (attendingPool.length < 2) {
+      showToast("⚠️ 마니또 참석자는 최소 2명 이상이어야 합니다.");
+      return;
+    }
     if (
       !window.confirm(
-        "15명 전체 마니또를 중복 없이 새로 랜덤 배정할까요?\n(이미 확인한 사람들도 새 마니또로 바뀝니다!)"
+        `선택한 참석자 ${attendingPool.length}명으로 마니또 풀을 업데이트하고 중복 없이 새로 배정할까요?\n(제외된 인원은 마니또에서 빠집니다)`
       )
     ) {
       return;
     }
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/manito", { method: "POST" });
+      const res = await fetch("/api/admin/manito", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participants: attendingPool }),
+      });
+      const result = await res.json();
+      if (res.ok) {
+        setAttendingPool(result.participants || attendingPool);
+        setSavedPool(result.participants || attendingPool);
+        setShowManitoTable(false);
+        setManitoList([]);
+        showToast(`🎁 ${result.message}`);
+      } else {
+        showToast(`⚠️ ${result.error || "반영 실패"}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReshuffleManito = async () => {
+    if (
+      !window.confirm(
+        `현재 참석자 ${savedPool.length}명 전체 마니또를 중복 없이 새로 랜덤 배정할까요?`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/manito", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participants: savedPool }),
+      });
       const result = await res.json();
       if (res.ok) {
         showToast(`🎁 ${result.message}`);
@@ -695,15 +755,22 @@ export default function AdminPage() {
             </div>
           </section>
         )}
-        {/* ================= 4.5 MANITO MANAGEMENT ================= */}
-        <section className="rounded-[30px] bg-[#14141A] border border-[#FFD600]/25 p-5 sm:p-6 space-y-4">
+        {/* ================= 4.5 MANITO & PARTY ATTENDEES MANAGEMENT ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-[#FFD600]/25 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Gift className="w-5 h-5 text-[#FFD600]" />
               <div>
-                <h2 className="text-lg font-black text-white">마니또 배정 관리</h2>
+                <h2 className="text-lg font-black text-white">
+                  송년회 참석자 & 마니또 풀 관리
+                </h2>
                 <p className="text-xs text-zinc-400">
-                  15명 전원 중복 없이 1:1 매칭(본인 제외)되어 자동 배정됩니다.
+                  참석자만 마니또 풀에 포함됩니다 (현재 참석{" "}
+                  <strong className="text-[#1ED760]">{attendingPool.length}명</strong> / 불참{" "}
+                  <strong className="text-zinc-300">
+                    {ALLOWED_MEMBERS.length - attendingPool.length}명
+                  </strong>
+                  )
                 </p>
               </div>
             </div>
@@ -713,9 +780,9 @@ export default function AdminPage() {
                 type="button"
                 disabled={busy}
                 onClick={handleReshuffleManito}
-                className="px-3.5 py-2 rounded-full bg-[#FFD600] text-black font-black text-xs flex items-center gap-1.5 hover:brightness-110 disabled:opacity-40"
+                className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-xs font-extrabold text-zinc-100 flex items-center gap-1.5 disabled:opacity-40"
               >
-                <Shuffle className="w-3.5 h-3.5" />
+                <Shuffle className="w-3.5 h-3.5 text-[#FFD600]" />
                 다시 섞기
               </button>
               <button
@@ -728,8 +795,51 @@ export default function AdminPage() {
             </div>
           </div>
 
+          {/* 15-Member Attendance Toggle Grid (Admin Only) */}
+          <div className="space-y-3 rounded-2xl bg-black/30 border border-white/10 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-zinc-300">
+                멤버를 눌러 송년회 참석 / 불참(마니또 제외) 전환
+              </span>
+              <span className="text-[11px] text-zinc-500">
+                초록: 참석 · 회색: 불참
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {ALLOWED_MEMBERS.map((memberName) => {
+                const attending = attendingPool.includes(memberName);
+                return (
+                  <button
+                    key={memberName}
+                    type="button"
+                    onClick={() => toggleAttendee(memberName)}
+                    className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all border flex items-center justify-center gap-1.5 ${
+                      attending
+                        ? "bg-[#1ED760]/20 border-[#1ED760]/60 text-[#1ED760]"
+                        : "bg-white/[0.03] border-white/10 text-zinc-500 line-through"
+                    }`}
+                  >
+                    <span>{memberName}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {poolChanged && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSaveAttendeesAndReshuffle}
+                className="w-full py-3 rounded-full bg-[#FFD600] text-black font-black text-sm hover:brightness-110 active:scale-[0.99] transition-all shadow-[0_6px_20px_rgba(255,214,0,0.3)]"
+              >
+                참석자 {attendingPool.length}명 반영 & 마니또 새로 배정하기
+              </button>
+            )}
+          </div>
+
           {showManitoTable && manitoList.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
               {manitoList.map((row) => (
                 <div
                   key={row.giver_name}

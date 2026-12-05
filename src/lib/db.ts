@@ -8,6 +8,7 @@ import {
   ADMIN_NAME,
   ALLOWED_MEMBERS,
   ANIMALS,
+  DEFAULT_MANITO_EXCLUDED,
   DEFAULT_QUESTIONS,
   getMemberThemeIndex,
 } from "./constants";
@@ -73,14 +74,15 @@ interface LocalStore {
 const LOCAL_DB_PATH = path.join(process.cwd(), ".local-db.json");
 
 /**
- * Generates a single random 15-member cycle (Fisher-Yates shuffle -> m[i] gives to m[(i+1)%n]).
- * Mathematically guarantees:
- * 1) No member ever gets themselves (giver !== receiver)
- * 2) Zero overlap — every member gives to 1 unique person and receives from 1 unique person
- * 3) No trivial 2-person mutual pairs
+ * Generates a single random derangement cycle for the attending participants
+ * (Fisher-Yates shuffle -> m[i] gives to m[(i+1)%n]).
+ * Guarantees: 0 self-assignments, 0 overlaps, 1:1 bijection.
  */
-function generateManitoCycle(): ManitoAssignmentRecord[] {
-  const pool = [...ALLOWED_MEMBERS];
+function generateManitoCycle(participants?: readonly string[]): ManitoAssignmentRecord[] {
+  const defaultPool = ALLOWED_MEMBERS.filter(
+    (name) => !DEFAULT_MANITO_EXCLUDED.includes(name)
+  );
+  const pool = [...(participants && participants.length >= 2 ? participants : defaultPool)];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = crypto.randomInt(0, i + 1);
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -1217,7 +1219,7 @@ export const db = {
     return true;
   },
 
-  // ---------------- MANITO (ZERO-OVERLAP 15-MEMBER CYCLE) ----------------
+  // ---------------- MANITO (ZERO-OVERLAP ATTENDEE CYCLE) ----------------
   async ensureManitoAssignments(): Promise<ManitoAssignmentRecord[]> {
     if (isSupabaseConfigured()) {
       const sb = getSupabase();
@@ -1226,13 +1228,11 @@ export const db = {
         .select("*")
         .order("giver_name", { ascending: true });
       if (error) {
-        // Table may not exist yet before user runs SQL migration
         throw error;
       }
-      if (existing && existing.length === ALLOWED_MEMBERS.length) {
+      if (existing && existing.length >= 2) {
         return existing as ManitoAssignmentRecord[];
       }
-      // Replace any partial state with a clean complete 15-member cycle
       await sb.from("manito_assignments").delete().neq("giver_name", "__none__");
       const cycle = generateManitoCycle();
       const { data: inserted, error: insErr } = await sb
@@ -1250,10 +1250,7 @@ export const db = {
     }
 
     const store = readLocalStore();
-    if (
-      !store.manito_assignments ||
-      store.manito_assignments.length !== ALLOWED_MEMBERS.length
-    ) {
+    if (!store.manito_assignments || store.manito_assignments.length < 2) {
       store.manito_assignments = generateManitoCycle();
       writeLocalStore(store);
     }
@@ -1266,7 +1263,10 @@ export const db = {
   },
 
   async revealManitoForMember(giverName: string): Promise<ManitoAssignmentRecord | null> {
-    await this.ensureManitoAssignments();
+    const all = await this.ensureManitoAssignments();
+    if (!all.some((a) => a.giver_name === giverName)) {
+      return null;
+    }
     if (isSupabaseConfigured()) {
       const { data, error } = await getSupabase()
         .from("manito_assignments")
@@ -1293,8 +1293,23 @@ export const db = {
     return [...all].sort((a, b) => a.giver_name.localeCompare(b.giver_name, "ko"));
   },
 
-  async reshuffleManitoAssignments(): Promise<ManitoAssignmentRecord[]> {
-    const cycle = generateManitoCycle();
+  async reshuffleManitoAssignments(
+    participants?: string[]
+  ): Promise<ManitoAssignmentRecord[]> {
+    let targetPool = participants;
+    if (!targetPool) {
+      // Preserve currently attending pool if already configured, else use default 12
+      try {
+        const current = await this.getAllManitoAssignments();
+        if (current.length >= 2) {
+          targetPool = current.map((a) => a.giver_name);
+        }
+      } catch {
+        // fallback to default
+      }
+    }
+
+    const cycle = generateManitoCycle(targetPool);
     if (isSupabaseConfigured()) {
       const sb = getSupabase();
       await sb.from("manito_assignments").delete().neq("giver_name", "__none__");

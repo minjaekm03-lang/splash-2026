@@ -11,15 +11,13 @@ export async function GET() {
 
     const assignment = await db.getManitoForMember(session.name);
     if (!assignment) {
-      return NextResponse.json(
-        { error: "마니또 배정 정보를 불러올 수 없습니다." },
-        { status: 500 }
-      );
+      return NextResponse.json({ excluded: true, manito: null });
     }
 
     const receiverUser = await db.getUserByName(assignment.receiver_name);
 
     return NextResponse.json({
+      excluded: false,
       manito: {
         receiver_name: assignment.receiver_name,
         revealed: assignment.revealed,
@@ -52,15 +50,13 @@ export async function POST() {
 
     const assignment = await db.revealManitoForMember(session.name);
     if (!assignment) {
-      return NextResponse.json(
-        { error: "마니또 배정에 실패했습니다." },
-        { status: 500 }
-      );
+      return NextResponse.json({ excluded: true, manito: null });
     }
 
     const receiverUser = await db.getUserByName(assignment.receiver_name);
 
     return NextResponse.json({
+      excluded: false,
       manito: {
         receiver_name: assignment.receiver_name,
         revealed: true,

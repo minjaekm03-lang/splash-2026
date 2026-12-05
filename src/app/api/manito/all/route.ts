@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { MANITO_VIEWERS } from "@/lib/constants";
+import { ALLOWED_MEMBERS, MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 export async function GET() {
@@ -19,7 +19,14 @@ export async function GET() {
     }
 
     const assignments = await db.getAllManitoAssignments();
-    return NextResponse.json({ assignments });
+    const participantSet = new Set(assignments.map((a) => a.giver_name));
+    const excluded = ALLOWED_MEMBERS.filter((name) => !participantSet.has(name));
+
+    return NextResponse.json({
+      assignments,
+      participants: Array.from(participantSet),
+      excluded,
+    });
   } catch (err) {
     console.error("GET /api/manito/all error:", err);
     return NextResponse.json(

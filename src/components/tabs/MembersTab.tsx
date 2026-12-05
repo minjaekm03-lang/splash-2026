@@ -23,17 +23,19 @@ export function MembersTab({
 
   // My Manito (privacy blurred by default so neighbors don't peek!)
   const [manitoName, setManitoName] = useState<string | null>(null);
+  const [manitoExcluded, setManitoExcluded] = useState(false);
   const [manitoVisible, setManitoVisible] = useState(false);
   const [manitoLoading, setManitoLoading] = useState(false);
   const [manitoRevealedOnce, setManitoRevealedOnce] = useState(false);
 
-  // Full 15-member Manito Table Modal (strictly ONLY for 김민재 & 원지영)
+  // Full Manito Table Modal (strictly ONLY for 김민재 & 원지영)
   const canViewAllManito = MANITO_VIEWERS.includes(currentUser.name);
   const [allManitoOpen, setAllManitoOpen] = useState(false);
   const [allManitoLoading, setAllManitoLoading] = useState(false);
   const [allManitoList, setAllManitoList] = useState<
     { giver_name: string; receiver_name: string; revealed: boolean }[]
   >([]);
+  const [allManitoExcluded, setAllManitoExcluded] = useState<string[]>([]);
 
   const handleOpenAllManito = async () => {
     setAllManitoOpen(true);
@@ -43,6 +45,7 @@ export function MembersTab({
       if (res.ok) {
         const data = await res.json();
         setAllManitoList(data.assignments || []);
+        setAllManitoExcluded(data.excluded || []);
       }
     } finally {
       setAllManitoLoading(false);
@@ -58,7 +61,10 @@ export function MembersTab({
     fetch("/api/manito", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.manito) {
+        if (data?.excluded) {
+          setManitoExcluded(true);
+        } else if (data?.manito) {
+          setManitoExcluded(false);
           setManitoName(data.manito.receiver_name);
           setManitoRevealedOnce(Boolean(data.manito.revealed));
         }
@@ -103,7 +109,8 @@ export function MembersTab({
 
   return (
     <div className="space-y-4 pb-8">
-      {/* ================= MY MANITO PRIVACY CARD ================= */}
+      {/* ================= MY MANITO PRIVACY CARD (hidden if excluded from party) ================= */}
+      {(!manitoExcluded || canViewAllManito) && (
       <div className="rounded-[24px] bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/12 to-[#14141A] border border-[#FFD600]/30 p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-[#FFD600]/20 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
@@ -113,7 +120,11 @@ export function MembersTab({
             <p className="text-[11px] font-extrabold text-[#FFD600]">
               2026 송년회 마니또 (당일 선물 대상)
             </p>
-            {manitoVisible && manitoName ? (
+            {manitoExcluded ? (
+              <p className="text-xs font-bold text-zinc-400 mt-0.5">
+                현재 불참 처리되어 배정 대상에서 제외됨
+              </p>
+            ) : manitoVisible && manitoName ? (
               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                 <span className="text-base sm:text-lg font-black text-white">
                   {manitoName}님
@@ -148,32 +159,35 @@ export function MembersTab({
               전체표
             </button>
           )}
-          <button
-            type="button"
-            disabled={manitoLoading}
-            onClick={handleToggleManito}
-            className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
-              manitoVisible
-                ? "bg-white/12 text-zinc-200 border border-white/15"
-                : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
-            }`}
-          >
-            {manitoLoading ? (
-              "확인 중..."
-            ) : manitoVisible ? (
-              <>
-                <EyeOff className="w-3.5 h-3.5" />
-                숨기기
-              </>
-            ) : (
-              <>
-                <Eye className="w-3.5 h-3.5" />
-                확인하기
-              </>
-            )}
-          </button>
+          {!manitoExcluded && (
+            <button
+              type="button"
+              disabled={manitoLoading}
+              onClick={handleToggleManito}
+              className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
+                manitoVisible
+                  ? "bg-white/12 text-zinc-200 border border-white/15"
+                  : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
+              }`}
+            >
+              {manitoLoading ? (
+                "확인 중..."
+              ) : manitoVisible ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5" />
+                  숨기기
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5" />
+                  확인하기
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+      )}
 
       {/* Hero Banner */}
       <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#1ED760]/25 via-[#00E5FF]/15 to-[#14141A] border border-white/12 p-5 sm:p-6">
@@ -283,7 +297,7 @@ export function MembersTab({
                     김민재 · 원지영 전용
                   </span>
                   <h3 className="text-lg font-black text-white mt-1.5">
-                    15명 전체 마니또 배정표
+                    송년회 마니또 배정표 ({allManitoList.length}명 참석)
                   </h3>
                   <p className="text-[11px] text-zinc-400">
                     왼쪽(주는 사람) → 오른쪽(선물 받는 마니또)
@@ -320,6 +334,14 @@ export function MembersTab({
                       </span>
                     </div>
                   ))
+                )}
+                {!allManitoLoading && allManitoExcluded.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-white/10 text-xs text-zinc-400 px-1">
+                    불참 (마니또 제외):{" "}
+                    <span className="font-bold text-zinc-300">
+                      {allManitoExcluded.join(", ")}
+                    </span>
+                  </div>
                 )}
               </div>
             </motion.div>
