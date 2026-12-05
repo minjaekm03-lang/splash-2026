@@ -393,44 +393,6 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
               </div>
             </motion.div>
           </AnimatePresence>
-
-          {/* All Questions Jump List */}
-          <div className="rounded-3xl bg-[#121217] border border-white/[0.07] p-4 space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-500 px-1">
-              전체 질문 바로가기 ({answeredCount}/{questions.length} 완료)
-            </p>
-            <div className="space-y-1">
-              {questions.map((q, idx) => {
-                const vote = myVotes.get(q.id);
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => setCurrentIndex(idx)}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs transition-colors ${
-                      idx === currentIndex
-                        ? "bg-white/10 text-white font-bold"
-                        : "hover:bg-white/[0.04] text-zinc-400"
-                    }`}
-                  >
-                    <span className="truncate">
-                      <span className="font-display font-bold mr-2 text-zinc-500">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      {q.text}
-                    </span>
-                    {vote ? (
-                      <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] font-bold text-[10px]">
-                        {vote.target_name || "작성됨"}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[10px] text-zinc-600">미응답</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 

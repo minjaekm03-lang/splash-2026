@@ -387,7 +387,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {(paper.is_mine || currentUser.is_admin) && (
+                        {paper.is_mine && (
                           <button
                             type="button"
                             onClick={() => handleDeleteNote(paper.id)}

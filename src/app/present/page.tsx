@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
-  Eye,
   Lock,
   PartyPopper,
   Sparkles,
@@ -30,7 +29,7 @@ export default function PresentPage() {
   const [results, setResults] = useState<QuestionResult[]>([]);
   // slideIndex = -1 is Opening Cover, 0..results.length-1 are questions
   const [slideIndex, setSlideIndex] = useState(-1);
-  // revealStage: 0 hidden -> 1 (3rd) -> 2 (2nd) -> 3 (1st + confetti + 4th~end + all reasons!)
+  // revealStage: 0 (question only) -> 3 (1st/2nd/3rd podium + confetti + 4th~end + all reasons in 1 click!)
   const [revealStage, setRevealStage] = useState(0);
 
   useEffect(() => {
@@ -119,15 +118,9 @@ export default function PresentPage() {
       return;
     }
 
-    const count = currentResult.rankings.length;
     if (revealStage < 3) {
-      let nextStage = revealStage + 1;
-      if (nextStage === 1 && count < 3) nextStage = count < 2 ? 3 : 2;
-      if (nextStage === 2 && count < 2) nextStage = 3;
-      setRevealStage(nextStage);
-      if (nextStage === 3) {
-        fireCelebration();
-      }
+      setRevealStage(3);
+      fireCelebration();
       return;
     }
 
@@ -268,14 +261,9 @@ export default function PresentPage() {
         ? "다음 질문으로"
         : "피날레 폭죽 터뜨리기 🎉";
     }
-    const count = currentResult.rankings.length;
-    if (revealStage === 0) {
-      if (count >= 3) return "🥉 3위 (동메달) 공개!";
-      if (count === 2) return "🥈 2위 (은메달) 공개!";
-      return "🥇 1위 (금메달) 공개!";
+    if (revealStage < 3) {
+      return "🎉 결과 한 번에 공개!";
     }
-    if (revealStage === 1) return "🥈 2위 (은메달) 공개!";
-    if (revealStage === 2) return "🥇 1위 (금메달) 대공개!";
     return slideIndex < results.length - 1 ? "다음 질문으로" : "마지막 질문입니다";
   };
 
@@ -425,20 +413,6 @@ export default function PresentPage() {
             </button>
 
             <div className="flex items-center gap-2.5">
-              {!isFreeQuestion && revealStage < 3 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRevealStage(3);
-                    fireCelebration();
-                  }}
-                  className="hidden sm:inline-flex px-4 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-xs font-extrabold text-zinc-200 items-center gap-1.5"
-                >
-                  <Eye className="w-4 h-4" />
-                  전체 바로 공개
-                </button>
-              )}
-
               <button
                 type="button"
                 onClick={handleAdvance}

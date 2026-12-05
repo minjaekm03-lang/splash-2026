@@ -128,9 +128,11 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "메시지를 찾을 수 없습니다." }, { status: 404 });
     }
 
-    const user = await db.getUserById(session.userId);
-    if (target.author_id !== session.userId && !user?.is_admin) {
-      return NextResponse.json({ error: "삭제 권한이 없습니다." }, { status: 403 });
+    if (target.author_id !== session.userId) {
+      return NextResponse.json(
+        { error: "본인이 작성한 롤링페이퍼만 삭제할 수 있습니다." },
+        { status: 403 }
+      );
     }
 
     await db.deleteRollingPaper(id);
