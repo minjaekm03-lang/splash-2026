@@ -9,10 +9,18 @@ import {
   Loader2,
   MessageCircle,
   Send,
+  Smile,
   Trash2,
   X,
 } from "lucide-react";
 import type { PublicComment, PublicPost, PublicUser } from "@/lib/types";
+
+const BOARD_EMOJIS = [
+  "🏊‍♂️", "🏊‍♀️", "🫧", "🌊", "🏆", "🥂", "🍺", "🍗",
+  "🎉", "🔥", "😂", "🤣", "😍", "🥹", "👏", "🙌",
+  "👍", "❤️", "💚", "🫶", "🫡", "🤔", "😱", "😭",
+  "🥳", "🎁", "🕶️", "⚡️", "✨", "💪", "🍻", "👀",
+] as const;
 
 interface BoardTabProps {
   currentUser: PublicUser;
@@ -101,6 +109,10 @@ export function BoardTab({ currentUser }: BoardTabProps) {
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [replyTargets, setReplyTargets] = useState<Record<string, PublicComment | null>>({});
   const [savingPostId, setSavingPostId] = useState<string | null>(null);
+
+  // Emoji picker states (composer & per-post comment)
+  const [postEmojiOpen, setPostEmojiOpen] = useState(false);
+  const [commentEmojiPostId, setCommentEmojiPostId] = useState<string | null>(null);
 
   const loadPosts = useCallback(async () => {
     try {
@@ -214,6 +226,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
       if (res.ok) {
         setCommentInputs((prev) => ({ ...prev, [postId]: "" }));
         setReplyTargets((prev) => ({ ...prev, [postId]: null }));
+        setCommentEmojiPostId(null);
         await loadPosts();
       }
     } finally {
@@ -308,6 +321,20 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setPostEmojiOpen((v) => !v)}
+              className={`px-3 py-2 rounded-full border text-xs font-extrabold flex items-center gap-1 transition-all ${
+                postEmojiOpen
+                  ? "bg-[#FFD600]/20 border-[#FFD600]/50 text-[#FFD600]"
+                  : "bg-white/[0.08] hover:bg-white/[0.15] border-white/12 text-zinc-100"
+              }`}
+            >
+              <Smile className="w-3.5 h-3.5" />
+              이모티콘
+            </button>
+
             <span className="text-[11px] text-zinc-400 hidden sm:inline">
               {newContent.length} / 600
             </span>
@@ -320,11 +347,37 @@ export function BoardTab({ currentUser }: BoardTabProps) {
               uploadingImage ||
               (!newContent.trim() && !uploadedImageUrl)
             }
+            onClick={() => setPostEmojiOpen(false)}
             className="px-5 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all shadow-[0_6px_20px_rgba(30,215,96,0.3)]"
           >
             {submitting ? "올리는 중..." : "익명으로 올리기"}
           </button>
         </div>
+
+        {/* Post Composer Emoji Picker Tray */}
+        <AnimatePresence>
+          {postEmojiOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="grid grid-cols-8 gap-1 p-2.5 rounded-2xl bg-black/50 border border-white/12">
+                {BOARD_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => setNewContent((prev) => prev + emoji)}
+                    className="h-9 rounded-xl hover:bg-white/12 active:scale-90 text-xl flex items-center justify-center transition-all"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </form>
 
       {/* Inline Feed: Posts + Photos + Comments + Replies all on one screen */}
@@ -581,7 +634,23 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="댓글 이모티콘 열기"
+                        onClick={() =>
+                          setCommentEmojiPostId((prev) =>
+                            prev === post.id ? null : post.id
+                          )
+                        }
+                        className={`h-9 w-9 rounded-full border flex items-center justify-center shrink-0 transition-all ${
+                          commentEmojiPostId === post.id
+                            ? "bg-[#FFD600]/20 border-[#FFD600]/50 text-[#FFD600]"
+                            : "bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-zinc-300"
+                        }`}
+                      >
+                        <Smile className="w-4 h-4" />
+                      </button>
                       <input
                         type="text"
                         value={inputValue}
@@ -596,7 +665,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                             ? `${activeReply.author_nickname}님에게 대댓글...`
                             : "익명 댓글 달기..."
                         }
-                        className="flex-1 rounded-full bg-white/[0.06] border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+                        className="flex-1 min-w-0 rounded-full bg-white/[0.06] border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
                       />
                       <button
                         type="submit"
@@ -606,6 +675,26 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                         <Send className="w-3.5 h-3.5" />
                       </button>
                     </div>
+
+                    {commentEmojiPostId === post.id && (
+                      <div className="grid grid-cols-8 gap-1 p-2 rounded-2xl bg-black/55 border border-white/10">
+                        {BOARD_EMOJIS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() =>
+                              setCommentInputs((prev) => ({
+                                ...prev,
+                                [post.id]: (prev[post.id] || "") + emoji,
+                              }))
+                            }
+                            className="h-8 rounded-lg hover:bg-white/12 active:scale-90 text-lg flex items-center justify-center transition-all"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </form>
                 </div>
               </motion.article>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
+  Home,
   KeyRound,
   Layers,
   Lock,
@@ -285,6 +286,26 @@ export default function HomePage() {
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {/* Home Button (House Icon) */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("main");
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                }
+              }}
+              aria-label="메인 화면"
+              title="메인 화면"
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all shrink-0 active:scale-95 ${
+                activeTab === "main"
+                  ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_0_14px_rgba(30,215,96,0.45)]"
+                  : "bg-white/[0.07] hover:bg-white/[0.14] border-white/12 text-zinc-200 hover:text-white"
+              }`}
+            >
+              <Home className="w-4 h-4" />
+            </button>
+
             {/* Admin Button — ONLY visible to 김민재 */}
             {user.is_admin && (
               <Link
