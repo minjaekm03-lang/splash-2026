@@ -134,3 +134,8 @@ alter table public.comments enable row level security;
 alter table public.threads enable row level security;
 alter table public.messages enable row level security;
 alter table public.rolling_papers enable row level security;
+
+-- 서버(service_role) 접근 권한 부여 (Supabase 신규 프로젝트 기본 설정 대응)
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
