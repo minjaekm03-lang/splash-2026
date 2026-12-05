@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
+import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
 import type {
   ManitoAssignmentRecord,
   MemberCardData,
@@ -641,6 +642,9 @@ export function MainHomeTab({
         </div>
         <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
+
+      {/* Home Screen Install Guide (auto-hides once installed as standalone app) */}
+      <InstallAppGuideButton />
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
       <AnimatePresence>

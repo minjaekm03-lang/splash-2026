@@ -17,6 +17,19 @@ const syne = Syne({
 export const metadata: Metadata = {
   title: "2026 SPLASH | 수영모임 송년회 어워즈",
   description: "우리 수영모임 15명의 2026 송년회 — 프로필 카드, 어워즈, 익명 라운지 & 쪽지",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "SPLASH",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
