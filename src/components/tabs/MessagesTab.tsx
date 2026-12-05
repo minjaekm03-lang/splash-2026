@@ -34,8 +34,9 @@ export function MessagesTab({
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // Active Chat Room
+  // Active Chat Room (either an existing DB thread OR a local draft before first message is sent!)
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [draftRecipient, setDraftRecipient] = useState<string | null>(null);
   const [activeHeader, setActiveHeader] = useState<{
     id: string;
     my_role: "initiator" | "recipient";
@@ -73,20 +74,41 @@ export function MessagesTab({
 
   const startChatWithMember = useCallback(
     async (recipientName: string) => {
-      const res = await fetch("/api/threads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient_name: recipientName }),
-      });
+      setPickerOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      }
+
+      // Check latest threads to see if we already started a real conversation with this member
+      const res = await fetch("/api/threads", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setPickerOpen(false);
-        setActiveThreadId(data.thread.id);
-        await loadChatMessages(data.thread.id);
-        await loadThreads();
+        const list: PublicThreadSummary[] = data.threads || [];
+        setThreads(list);
+        const existing = list.find(
+          (t) => t.my_role === "initiator" && t.display_name === recipientName
+        );
+        if (existing) {
+          setDraftRecipient(null);
+          setActiveThreadId(existing.id);
+          await loadChatMessages(existing.id);
+          return;
+        }
       }
+
+      // Open a pure client-side draft chat — DO NOT create a DB thread until the first message is actually sent!
+      setActiveThreadId(null);
+      setDraftRecipient(recipientName);
+      setMessages([]);
+      setActiveHeader({
+        id: "draft",
+        my_role: "initiator",
+        display_name: recipientName,
+        display_emoji: "🏊",
+        is_partner_anonymous: false,
+      });
     },
-    [loadChatMessages, loadThreads]
+    [loadChatMessages]
   );
 
   useEffect(() => {
@@ -123,18 +145,38 @@ export function MessagesTab({
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeThreadId || !inputText.trim() || sending) return;
+    if ((!activeThreadId && !draftRecipient) || !inputText.trim() || sending) return;
     const text = inputText.trim();
     setInputText("");
     setSending(true);
     try {
+      if (!activeThreadId && draftRecipient) {
+        // First real message: create thread + message atomically!
+        const res = await fetch("/api/threads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recipient_name: draftRecipient,
+            initial_message: text,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setDraftRecipient(null);
+          setActiveThreadId(data.thread.id);
+          await loadChatMessages(data.thread.id);
+          await loadThreads();
+        }
+        return;
+      }
+
       const res = await fetch(`/api/threads/${activeThreadId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text }),
       });
       if (res.ok) {
-        await loadChatMessages(activeThreadId);
+        await loadChatMessages(activeThreadId!);
         await loadThreads();
       }
     } finally {
@@ -143,7 +185,7 @@ export function MessagesTab({
   };
 
   // ================= KAKAO-STYLE CHAT ROOM VIEW =================
-  if (activeThreadId && activeHeader) {
+  if ((activeThreadId || draftRecipient) && activeHeader) {
     return (
       <div className="flex flex-col h-[calc(100vh-175px)] min-h-[480px] rounded-[28px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
         {/* Chat Room Sticky Header */}
@@ -153,6 +195,7 @@ export function MessagesTab({
               type="button"
               onClick={() => {
                 setActiveThreadId(null);
+                setDraftRecipient(null);
                 setActiveHeader(null);
                 loadThreads();
               }}

@@ -26,9 +26,14 @@ export async function GET() {
       msgsByThread.set(m.thread_id, arr);
     }
 
+    // Only include threads that actually have at least 1 sent message!
+    const nonEmptyThreads = threads.filter(
+      (t) => (msgsByThread.get(t.id)?.length || 0) > 0
+    );
+
     // Assign stable anonymous numbering (익명 1, 익명 2...) by created_at for incoming threads
     // NEVER expose board nickname or animal emoji so sender cannot be cross-referenced with the board!
-    const incomingSorted = threads
+    const incomingSorted = nonEmptyThreads
       .filter((t) => t.initiator_id !== user.id)
       .sort(
         (a, b) =>
@@ -37,7 +42,7 @@ export async function GET() {
     const anonNumberByThread = new Map<string, number>();
     incomingSorted.forEach((t, idx) => anonNumberByThread.set(t.id, idx + 1));
 
-    const summaries: PublicThreadSummary[] = threads.map((t) => {
+    const summaries: PublicThreadSummary[] = nonEmptyThreads.map((t) => {
       const isInitiator = t.initiator_id === user.id;
       const threadMsgs = msgsByThread.get(t.id) || [];
       const lastMsg = threadMsgs[threadMsgs.length - 1];
