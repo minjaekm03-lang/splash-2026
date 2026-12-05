@@ -390,30 +390,69 @@ export function MainHomeTab({
         </button>
 
         {/* Awards Shortcut */}
-        <button
-          type="button"
-          onClick={() => onNavigateTab("awards")}
-          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#FFD600]/45 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/18 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600]">
-              <Trophy className="w-4 h-4" />
-            </div>
-            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              2026 어워즈
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
-              {myVotesCount !== null
-                ? myVotesCount >= totalQuestions
-                  ? "투표 완료! 🎉"
-                  : `내 투표 ${myVotesCount}/${totalQuestions}개`
-                : "12개 부문 투표하기"}
-            </div>
-          </div>
-        </button>
+        {(() => {
+          const awardsIncomplete =
+            myVotesCount !== null && myVotesCount < totalQuestions;
+          const awardsDone =
+            myVotesCount !== null && myVotesCount >= totalQuestions;
+          const remaining =
+            myVotesCount !== null ? Math.max(0, totalQuestions - myVotesCount) : 0;
+
+          return (
+            <button
+              type="button"
+              onClick={() => onNavigateTab("awards")}
+              className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border ${
+                awardsIncomplete
+                  ? "bg-[#1C1422] hover:bg-[#23182B] border-[#FF2E93]/55 shadow-[0_8px_26px_rgba(255,46,147,0.16)]"
+                  : "bg-[#14141C] hover:bg-[#191924] border-white/10 hover:border-[#FFD600]/45"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="relative w-9 h-9 rounded-xl bg-[#FFD600]/18 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
+                  <Trophy className="w-4 h-4" />
+                  {awardsIncomplete && (
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF2E93] ring-2 ring-[#1C1422] animate-pulse" />
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {awardsIncomplete && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#FF2E93] text-white text-[10px] font-black tracking-tight shadow-[0_0_10px_rgba(255,46,147,0.6)]">
+                      투표 미완료
+                    </span>
+                  )}
+                  {awardsDone && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] text-[10px] font-black">
+                      완료 ✓
+                    </span>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+                </div>
+              </div>
+              <div className="mt-3">
+                <div className="text-sm sm:text-base font-black text-white">
+                  2026 어워즈
+                </div>
+                <div
+                  className={`text-[11px] font-bold mt-0.5 ${
+                    awardsIncomplete
+                      ? "text-[#FF8EC4]"
+                      : awardsDone
+                      ? "text-[#1ED760]"
+                      : "text-zinc-400"
+                  }`}
+                >
+                  {myVotesCount !== null
+                    ? awardsDone
+                      ? "투표 완료! 🎉"
+                      : `${myVotesCount}/${totalQuestions} 완료 · ${remaining}개 남음`
+                    : "12개 부문 투표하기"}
+                </div>
+              </div>
+            </button>
+          );
+        })()}
 
         {/* Rolling Paper Shortcut */}
         <button

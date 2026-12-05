@@ -8,6 +8,8 @@ interface ExportSlipStyle {
   border: string;
 }
 
+export const ROLLING_EXPORT_PAGE_SIZE = 6;
+
 const EXPORT_SLIPS: readonly ExportSlipStyle[] = [
   {
     bg: "#1ED760",
@@ -98,13 +100,24 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-export async function downloadRollingPaperImage(options: {
+async function renderSingleRollingPageBlob(options: {
   memberName: string;
   memberIdx: string;
   accentColor: string;
-  papers: PublicRollingPaper[];
-}): Promise<void> {
-  const { memberName, memberIdx, accentColor, papers } = options;
+  pagePapers: PublicRollingPaper[];
+  totalNotes: number;
+  pageIndex: number;
+  totalPages: number;
+}): Promise<Blob> {
+  const {
+    memberName,
+    memberIdx,
+    accentColor,
+    pagePapers,
+    totalNotes,
+    pageIndex,
+    totalPages,
+  } = options;
 
   const WIDTH = 1080;
   const PAD_X = 64;
@@ -120,13 +133,12 @@ export async function downloadRollingPaperImage(options: {
   const FONT_FAMILY =
     "'Pretendard', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif";
 
-  // Measure pass
   const measureCanvas = document.createElement("canvas");
   const mCtx = measureCanvas.getContext("2d");
   if (!mCtx) throw new Error("Canvas context unavailable");
   mCtx.font = `700 24px ${FONT_FAMILY}`;
 
-  const layoutCards = papers.map((paper, idx) => {
+  const layoutCards = pagePapers.map((paper, idx) => {
     const lines = wrapKoreanLines(mCtx, paper.content.trim(), CARD_W - CARD_PAD_X * 2);
     const contentH = Math.max(lines.length, 3) * LINE_H;
     const height = Math.max(220, CARD_PAD_TOP + contentH + CARD_PAD_BOTTOM);
@@ -138,7 +150,6 @@ export async function downloadRollingPaperImage(options: {
     return { paper, lines, height, style, idx };
   });
 
-  // Pack into 2 masonry columns
   const colY = [HEADER_H, HEADER_H];
   const positioned = layoutCards.map((item) => {
     const col = colY[0] <= colY[1] ? 0 : 1;
@@ -213,8 +224,11 @@ export async function downloadRollingPaperImage(options: {
   ctx.font = `900 74px ${FONT_FAMILY}`;
   ctx.fillText(`TO. ${memberName}`, PAD_X, 166);
 
-  // Notes count badge on right
-  const badgeText = `${String(papers.length).padStart(2, "0")} NOTES`;
+  // Notes count badge (+ page indicator when multi-page)
+  const badgeText =
+    totalPages > 1
+      ? `${String(pageIndex + 1).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`
+      : `${String(totalNotes).padStart(2, "0")} NOTES`;
   ctx.font = `900 22px ${FONT_FAMILY}`;
   const badgeW = ctx.measureText(badgeText).width + 44;
   drawRoundedRect(ctx, WIDTH - PAD_X - badgeW, 118, badgeW, 48, 24);
@@ -224,6 +238,14 @@ export async function downloadRollingPaperImage(options: {
   ctx.textAlign = "center";
   ctx.fillText(badgeText, WIDTH - PAD_X - badgeW / 2, 150);
   ctx.textAlign = "left";
+
+  if (totalPages > 1) {
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = `800 18px ${FONT_FAMILY}`;
+    ctx.textAlign = "right";
+    ctx.fillText(`TOTAL ${totalNotes} NOTES`, WIDTH - PAD_X, 94);
+    ctx.textAlign = "left";
+  }
 
   // Header divider
   ctx.strokeStyle = "rgba(255,255,255,0.14)";
@@ -245,7 +267,6 @@ export async function downloadRollingPaperImage(options: {
     ctx.translate(cx, cy);
     ctx.rotate(rot);
 
-    // Drop shadow
     ctx.shadowColor = "rgba(0,0,0,0.55)";
     ctx.shadowBlur = 28;
     ctx.shadowOffsetY = 14;
@@ -254,7 +275,6 @@ export async function downloadRollingPaperImage(options: {
     ctx.fillStyle = card.style.bg;
     ctx.fill();
 
-    // Reset shadow for border & content
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
@@ -305,15 +325,15 @@ export async function downloadRollingPaperImage(options: {
   ctx.fillText("2026.12.18 수우가", WIDTH - PAD_X, HEIGHT - 42);
   ctx.textAlign = "left";
 
-  // Trigger download
-  const blob: Blob = await new Promise((resolve, reject) => {
+  return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("이미지 생성 실패"))),
       "image/png"
     );
   });
+}
 
-  const filename = `2026-SPLASH-롤링페이퍼-${memberName}.png`;
+function triggerBlobDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -321,5 +341,52 @@ export async function downloadRollingPaperImage(options: {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/**
+ * Splits rolling papers into pages of up to 6 notes per PNG
+ * and downloads all pages sequentially so 7+ notes never stretch or clip!
+ */
+export async function downloadRollingPaperImage(options: {
+  memberName: string;
+  memberIdx: string;
+  accentColor: string;
+  papers: PublicRollingPaper[];
+}): Promise<number> {
+  const { memberName, memberIdx, accentColor, papers } = options;
+  if (papers.length === 0) return 0;
+
+  const chunks: PublicRollingPaper[][] = [];
+  for (let i = 0; i < papers.length; i += ROLLING_EXPORT_PAGE_SIZE) {
+    chunks.push(papers.slice(i, i + ROLLING_EXPORT_PAGE_SIZE));
+  }
+
+  const totalPages = chunks.length;
+
+  for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
+    const blob = await renderSingleRollingPageBlob({
+      memberName,
+      memberIdx,
+      accentColor,
+      pagePapers: chunks[pageIndex],
+      totalNotes: papers.length,
+      pageIndex,
+      totalPages,
+    });
+
+    const filename =
+      totalPages === 1
+        ? `2026-SPLASH-롤링페이퍼-${memberName}.png`
+        : `2026-SPLASH-롤링페이퍼-${memberName}-${pageIndex + 1}.png`;
+
+    triggerBlobDownload(blob, filename);
+
+    // Pause briefly between consecutive downloads so browsers don't drop files
+    if (pageIndex < totalPages - 1) {
+      await new Promise((r) => setTimeout(r, 420));
+    }
+  }
+
+  return totalPages;
 }
