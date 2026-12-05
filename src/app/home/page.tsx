@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Beer,
   Bell,
   Home,
   KeyRound,
   Layers,
+  LayoutGrid,
+  Lightbulb,
   Lock,
   LogOut,
   MessageCircle,
@@ -17,6 +20,7 @@ import {
   StickyNote,
   Trophy,
   UserPen,
+  Waves,
   X,
 } from "lucide-react";
 import { MainHomeTab } from "@/components/tabs/MainHomeTab";
@@ -27,6 +31,7 @@ import { AwardsTab } from "@/components/tabs/AwardsTab";
 import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
 import { BoardTab } from "@/components/tabs/BoardTab";
 import { MessagesTab } from "@/components/tabs/MessagesTab";
+import { PartyMiniGamesStage } from "@/components/present/PartyMiniGamesStage";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS } from "@/lib/constants";
@@ -47,7 +52,8 @@ type TabId =
   | "board"
   | "messages"
   | "bucket"
-  | "suggestions";
+  | "suggestions"
+  | "games";
 
 export default function HomePage() {
   const router = useRouter();
@@ -252,12 +258,26 @@ export default function HomePage() {
     );
   }
 
-  const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
+  const navItems: {
+    id: TabId;
+    label: string;
+    icon: React.ReactNode;
+    isActive?: boolean;
+  }[] = [
     { id: "members", label: "멤버카드", icon: <Layers className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "awards", label: "어워즈", icon: <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "rolling", label: "롤링페이퍼", icon: <StickyNote className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "board", label: "게시판", icon: <MessageSquare className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "messages", label: "쪽지", icon: <MessageCircle className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    {
+      id: "bucket",
+      label: "더보기",
+      icon: <LayoutGrid className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />,
+      isActive:
+        activeTab === "bucket" ||
+        activeTab === "suggestions" ||
+        activeTab === "games",
+    },
   ];
 
   return (
@@ -415,27 +435,91 @@ export default function HomePage() {
             onStartAnonymousChat={handleStartAnonymousChat}
           />
         )}
-        {activeTab === "bucket" && (
-          <BucketListTab
-            currentUser={user}
-            onBackMain={() => {
-              setActiveTab("main");
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-              }
-            }}
-          />
-        )}
-        {activeTab === "suggestions" && (
-          <SuggestionsTab
-            currentUser={user}
-            onBackMain={() => {
-              setActiveTab("main");
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-              }
-            }}
-          />
+        {(activeTab === "bucket" ||
+          activeTab === "suggestions" ||
+          activeTab === "games") && (
+          <div className="space-y-4">
+            {/* Clean 3-Menu Switcher inside 더보기 */}
+            <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-full bg-[#14141C] border border-white/12 shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("bucket");
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+                className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
+                  activeTab === "bucket"
+                    ? "bg-[#00E5FF] text-black shadow-[0_4px_16px_rgba(0,229,255,0.35)]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Waves className="w-3.5 h-3.5 shrink-0" />
+                버킷리스트
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("suggestions");
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+                className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
+                  activeTab === "suggestions"
+                    ? "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.35)]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                익명 건의함
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("games");
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+                className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
+                  activeTab === "games"
+                    ? "bg-[#FF2E93] text-white shadow-[0_4px_16px_rgba(255,46,147,0.35)]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Beer className="w-3.5 h-3.5 shrink-0" />
+                미니게임
+              </button>
+            </div>
+
+            {activeTab === "bucket" && (
+              <BucketListTab
+                currentUser={user}
+                onBackMain={() => {
+                  setActiveTab("main");
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+              />
+            )}
+            {activeTab === "suggestions" && (
+              <SuggestionsTab
+                currentUser={user}
+                onBackMain={() => {
+                  setActiveTab("main");
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+              />
+            )}
+            {activeTab === "games" && (
+              <PartyMiniGamesStage isAdmin={user.is_admin} />
+            )}
+          </div>
         )}
         {activeTab === "members" && (
           <MembersTab
@@ -459,10 +543,13 @@ export default function HomePage() {
       </main>
 
       {/* ================= BOTTOM FLOATING SPOTIFY DOCK ================= */}
-      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-lg">
-        <div className="grid grid-cols-5 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/94 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-16px)] max-w-xl">
+        <div className="grid grid-cols-6 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/94 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
           {navItems.map((item) => {
-            const active = activeTab === item.id;
+            const active =
+              item.isActive !== undefined
+                ? item.isActive
+                : activeTab === item.id;
             return (
               <button
                 key={item.id}
@@ -473,7 +560,7 @@ export default function HomePage() {
                     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
                   }
                 }}
-                className={`relative py-2 sm:py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
+                className={`relative py-2 sm:py-2.5 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
                   active ? "text-black" : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -492,7 +579,7 @@ export default function HomePage() {
                     </span>
                   )}
                 </span>
-                <span className="relative z-10 text-[9.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
+                <span className="relative z-10 text-[8.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>
               </button>

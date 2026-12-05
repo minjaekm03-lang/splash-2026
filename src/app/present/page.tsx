@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft,
-  Beer,
   ChevronLeft,
   ChevronRight,
   Delete,
@@ -21,7 +20,6 @@ import {
 import { PodiumView } from "@/components/PodiumView";
 import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
 import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
-import { PartyMiniGamesStage } from "@/components/present/PartyMiniGamesStage";
 import { getPalette } from "@/lib/constants";
 import type { ManitoAssignmentRecord, QuestionResult } from "@/lib/types";
 
@@ -36,9 +34,9 @@ export default function PresentPage() {
   const [manitoAssignments, setManitoAssignments] = useState<
     ManitoAssignmentRecord[]
   >([]);
-  const [stageMode, setStageMode] = useState<
-    "awards" | "manito" | "random" | "games"
-  >("awards");
+  const [stageMode, setStageMode] = useState<"awards" | "manito" | "random">(
+    "awards"
+  );
   // slideIndex = -1 is Opening Cover, 0..results.length-1 are questions
   const [slideIndex, setSlideIndex] = useState(-1);
   // revealStage: 0 (question only) -> 3 (1st/2nd/3rd podium + confetti + 4th~end + all reasons)
@@ -457,15 +455,15 @@ export default function PresentPage() {
           <span className="hidden sm:inline">나가기</span>
         </Link>
 
-        {/* 4-Mode Stage Switcher */}
-        <div className="inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-full bg-white/[0.06] border border-white/12 overflow-x-auto max-w-full">
+        {/* 3-Mode Stage Switcher */}
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/12">
           <button
             type="button"
             onClick={() => {
               setStageMode("awards");
               scrollToTopClean();
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
               stageMode === "awards"
                 ? "bg-[#1ED760] text-black shadow-md"
                 : "text-zinc-300 hover:text-white"
@@ -480,14 +478,14 @@ export default function PresentPage() {
               setStageMode("manito");
               scrollToTopClean();
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
               stageMode === "manito"
                 ? "bg-[#FFD600] text-black shadow-md"
                 : "text-zinc-300 hover:text-white"
             }`}
           >
             <Gift className="w-3.5 h-3.5" />
-            마니또
+            마니또 공개
           </button>
           <button
             type="button"
@@ -495,7 +493,7 @@ export default function PresentPage() {
               setStageMode("random");
               scrollToTopClean();
             }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
               stageMode === "random"
                 ? "bg-[#00E5FF] text-black shadow-md"
                 : "text-zinc-300 hover:text-white"
@@ -504,24 +502,9 @@ export default function PresentPage() {
             <Dices className="w-3.5 h-3.5" />
             자리/팀
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStageMode("games");
-              scrollToTopClean();
-            }}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
-              stageMode === "games"
-                ? "bg-[#FF2E93] text-white shadow-md"
-                : "text-zinc-300 hover:text-white"
-            }`}
-          >
-            <Beer className="w-3.5 h-3.5" />
-            미니게임
-          </button>
         </div>
 
-        <div className="hidden sm:block text-xs font-display font-bold text-zinc-400 shrink-0 min-w-[42px] text-right">
+        <div className="text-xs font-display font-bold text-zinc-400 shrink-0 min-w-[42px] text-right">
           {stageMode === "awards"
             ? slideIndex === -1
               ? "시작"
@@ -530,8 +513,6 @@ export default function PresentPage() {
                 ).padStart(2, "0")}`
             : stageMode === "manito"
             ? `${manitoAssignments.length}명`
-            : stageMode === "games"
-            ? "PLAY"
             : "LIVE"}
         </div>
       </header>
@@ -575,8 +556,6 @@ export default function PresentPage() {
           <RandomSeatTeamStage
             defaultParticipants={manitoAssignments.map((a) => a.giver_name)}
           />
-        ) : stageMode === "games" ? (
-          <PartyMiniGamesStage />
         ) : (
         <AnimatePresence mode="wait">
           {slideIndex === -1 ? (

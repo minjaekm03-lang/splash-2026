@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
+  Beer,
   ChevronRight,
   Eye,
   EyeOff,
@@ -35,7 +36,8 @@ type NavTabId =
   | "board"
   | "messages"
   | "bucket"
-  | "suggestions";
+  | "suggestions"
+  | "games";
 
 interface MainHomeTabProps {
   currentUser: PublicUser;
@@ -617,6 +619,28 @@ export function MainHomeTab({
           </div>
         </button>
       </div>
+
+      {/* Suuga Party Mini-Games Shortcut */}
+      <button
+        type="button"
+        onClick={() => onNavigateTab("games")}
+        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/18 via-[#FFD600]/12 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8] shrink-0">
+            <Beer className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-black text-white">
+              수우가 미니게임 팩 🍻
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-300 truncate">
+              진실·원샷 카드 · 폭탄 돌리기 · 초성 퀴즈 바로 플레이!
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+      </button>
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
       <AnimatePresence>

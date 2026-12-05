@@ -13,6 +13,10 @@ import {
   getMemberThemeIndex,
 } from "./constants";
 import { hashPin, isPinResetRequired } from "./auth";
+import {
+  DEFAULT_MINIGAME_CONFIG,
+  type MiniGameConfig,
+} from "./minigameDefaults";
 import type {
   AppSettings,
   CommentRecord,
@@ -302,6 +306,7 @@ async function ensureSupabaseSeeded(): Promise<void> {
 const IMG_PREFIX = "__IMG__:";
 const BUCKET_PREFIX = "__BUCKET__:";
 const SUGGEST_PREFIX = "__SUGGEST__:";
+const MINIGAME_TITLE = "__MINIGAME_DATA__";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -311,8 +316,12 @@ function isSuggestRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(SUGGEST_PREFIX);
 }
 
+function isMiniGameRow(raw: { title?: string | null }): boolean {
+  return raw.title === MINIGAME_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
-  return isBucketRow(raw) || isSuggestRow(raw);
+  return isBucketRow(raw) || isSuggestRow(raw) || isMiniGameRow(raw);
 }
 
 function decodePostRecord(raw: PostRecord): PostRecord {
@@ -1063,6 +1072,98 @@ export const db = {
     };
   },
 
+  // ---------------- CUSTOM MINI-GAMES CONFIG ----------------
+  async getMiniGameConfig(): Promise<MiniGameConfig> {
+    let rawContent: string | null = null;
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", MINIGAME_TITLE)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      rawContent = (data as { content?: string } | null)?.content || null;
+    } else {
+      const found = readLocalStore().posts.find((p) => isMiniGameRow(p));
+      rawContent = found?.content || null;
+    }
+
+    if (rawContent) {
+      try {
+        const parsed = JSON.parse(rawContent) as Partial<MiniGameConfig>;
+        return {
+          cards: Array.isArray(parsed.cards)
+            ? parsed.cards
+            : DEFAULT_MINIGAME_CONFIG.cards,
+          bombTopics: Array.isArray(parsed.bombTopics)
+            ? parsed.bombTopics
+            : DEFAULT_MINIGAME_CONFIG.bombTopics,
+          chosungQuizzes: Array.isArray(parsed.chosungQuizzes)
+            ? parsed.chosungQuizzes
+            : DEFAULT_MINIGAME_CONFIG.chosungQuizzes,
+        };
+      } catch {
+        // fallback to defaults
+      }
+    }
+    return DEFAULT_MINIGAME_CONFIG;
+  },
+
+  async saveMiniGameConfig(
+    adminUserId: string,
+    config: MiniGameConfig
+  ): Promise<MiniGameConfig> {
+    const serialized = JSON.stringify(config);
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", MINIGAME_TITLE)
+        .limit(1)
+        .maybeSingle();
+
+      if (existing && (existing as { id: string }).id) {
+        const { error } = await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+        if (error) throw error;
+      } else {
+        const { error } = await sb.from("posts").insert({
+          author_id: adminUserId,
+          author_nickname: "관리자",
+          author_emoji: "🍻",
+          title: MINIGAME_TITLE,
+          content: serialized,
+          likes: [],
+        });
+        if (error) throw error;
+      }
+      return config;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isMiniGameRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: adminUserId,
+        author_nickname: "관리자",
+        author_emoji: "🍻",
+        title: MINIGAME_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
+    return config;
+  },
+
   async getPostById(id: string): Promise<PostRecord | null> {
     if (isSupabaseConfigured()) {
       const { data } = await getSupabase()
@@ -1755,7 +1856,7 @@ export const db = {
       await sb.from("messages").delete().neq("id", nil);
       await sb.from("threads").delete().neq("id", nil);
       await sb.from("comments").delete().neq("id", nil);
-      await sb.from("posts").delete().neq("id", nil);
+      await sb.from("posts").delete().neq("title", MINIGAME_TITLE);
       await sb.from("votes").delete().neq("id", nil);
       await sb.from("rolling_papers").delete().neq("id", nil);
 
@@ -1792,7 +1893,7 @@ export const db = {
 
     const store = readLocalStore();
     store.votes = [];
-    store.posts = [];
+    store.posts = store.posts.filter((p) => isMiniGameRow(p));
     store.comments = [];
     store.threads = [];
     store.messages = [];
