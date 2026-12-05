@@ -360,7 +360,7 @@ export function PartyMiniGamesStage({
           </div>
           <div className="space-y-1.5">
             <div className="font-display text-[11px] font-black tracking-[0.18em] uppercase text-[#FF7AB8]">
-              SUUGA PARTY GAMES
+              2026 SPLASH GAMES
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white">
               송년회 당일 공개됩니다!
@@ -390,10 +390,10 @@ export function PartyMiniGamesStage({
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-[#FF7AB8]">
               <Beer className="w-3.5 h-3.5" />
-              SUUGA PARTY GAMES
+              2026 SPLASH GAMES
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white mt-0.5">
-              수우가 미니게임 팩 🍻
+              미니게임 팩 🍻
             </h2>
           </div>
 

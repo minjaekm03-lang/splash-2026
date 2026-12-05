@@ -152,7 +152,7 @@ export default function AdminPage() {
         } else if (key === "minigames_open") {
           showToast(
             value
-              ? "🍻 모든 멤버에게 수우가 미니게임 팩이 공개되었습니다!"
+              ? "🍻 모든 멤버에게 미니게임 팩이 공개되었습니다!"
               : "🔒 미니게임 팩을 다시 비공개(운영진 전용)로 잠갔습니다."
           );
         } else if (key === "voting_closed") {

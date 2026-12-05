@@ -664,7 +664,7 @@ export function MainHomeTab({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-black text-white">
-                수우가 미니게임 팩 🍻
+                미니게임 팩 🍻
               </span>
               {minigamesLocked && (
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400">
