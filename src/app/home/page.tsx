@@ -24,6 +24,7 @@ import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
 import { BoardTab } from "@/components/tabs/BoardTab";
 import { MessagesTab } from "@/components/tabs/MessagesTab";
 import { PinInput } from "@/components/PinInput";
+import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS } from "@/lib/constants";
 import type { PublicThreadSummary, PublicUser } from "@/lib/types";
 
@@ -659,6 +660,22 @@ export default function HomePage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Mandatory PIN Reset Modal after Admin Reset */}
+      {user.pin_reset_required && (
+        <ForcePinResetModal
+          userName={user.name}
+          onComplete={(updated) => {
+            setUser((prev) =>
+              updated
+                ? updated
+                : prev
+                ? { ...prev, pin_reset_required: false }
+                : prev
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

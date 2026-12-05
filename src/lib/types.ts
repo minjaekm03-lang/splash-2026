@@ -24,6 +24,7 @@ export interface PublicUser {
   nickname_locked: boolean;
   is_admin: boolean;
   profile_completed: boolean;
+  pin_reset_required?: boolean;
   mbti: string;
   age: string;
   favorite_pool: string;

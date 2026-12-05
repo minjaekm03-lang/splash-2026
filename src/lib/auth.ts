@@ -7,14 +7,27 @@ function getSecret(): string {
   return process.env.SESSION_SECRET || "dev-secret-last-lap-2026-swim-club-key";
 }
 
+const RESET_PIN_PREFIX = "RESET:";
+
 export function hashPin(pin: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(pin, salt, 32).toString("hex");
   return `${salt}:${derived}`;
 }
 
+export function hashResetPin(pin: string): string {
+  return `${RESET_PIN_PREFIX}${hashPin(pin)}`;
+}
+
+export function isPinResetRequired(storedHash: string): boolean {
+  return typeof storedHash === "string" && storedHash.startsWith(RESET_PIN_PREFIX);
+}
+
 export function verifyPin(pin: string, storedHash: string): boolean {
-  const parts = storedHash.split(":");
+  const normalized = isPinResetRequired(storedHash)
+    ? storedHash.slice(RESET_PIN_PREFIX.length)
+    : storedHash;
+  const parts = normalized.split(":");
   if (parts.length !== 2) return false;
   const [salt, keyHex] = parts;
   const derived = crypto.scryptSync(pin, salt, 32);

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Lock, Sparkles, UserPlus, LogIn, Waves } from "lucide-react";
 import { PinInput } from "@/components/PinInput";
+import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
+import type { PublicUser } from "@/lib/types";
 
 interface RosterItem {
   name: string;
@@ -24,6 +26,7 @@ export default function AuthPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [resetPendingUser, setResetPendingUser] = useState<PublicUser | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -38,8 +41,12 @@ export default function AuthPage() {
         if (meRes.ok) {
           const meData = await meRes.json();
           if (meData.user) {
-            router.replace(meData.user.profile_completed ? "/home" : "/onboarding");
-            return;
+            if (meData.user.pin_reset_required) {
+              setResetPendingUser(meData.user);
+            } else {
+              router.replace(meData.user.profile_completed ? "/home" : "/onboarding");
+              return;
+            }
           }
         }
         if (rosterRes.ok) {
@@ -114,6 +121,12 @@ export default function AuthPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "오류가 발생했습니다.");
+        setLoading(false);
+        return;
+      }
+
+      if (data.user.pin_reset_required) {
+        setResetPendingUser(data.user);
         setLoading(false);
         return;
       }
@@ -364,6 +377,17 @@ export default function AuthPage() {
           </form>
         </motion.div>
       </div>
+
+      {resetPendingUser && (
+        <ForcePinResetModal
+          userName={resetPendingUser.name}
+          onComplete={(updatedUser) => {
+            const target = updatedUser || resetPendingUser;
+            setResetPendingUser(null);
+            router.replace(target.profile_completed ? "/home" : "/onboarding");
+          }}
+        />
+      )}
     </main>
   );
 }

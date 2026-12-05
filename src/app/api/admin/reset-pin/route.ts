@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, hashPin } from "@/lib/auth";
+import { getSession, hashResetPin } from "@/lib/auth";
 import { ADMIN_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
 
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "회원을 찾을 수 없습니다." }, { status: 404 });
     }
 
-    await db.updateUserPin(target.id, hashPin(newPin));
+    await db.updateUserPin(target.id, hashResetPin(newPin));
     return NextResponse.json({
       ok: true,
       name: target.name,

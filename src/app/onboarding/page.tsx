@@ -16,6 +16,7 @@ import {
   Waves,
 } from "lucide-react";
 import { FlipMemberCard } from "@/components/FlipMemberCard";
+import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { ADJECTIVES, ALLOWED_MEMBERS, ANIMALS, BIRTH_YEARS } from "@/lib/constants";
 import type { PublicUser } from "@/lib/types";
 
@@ -517,6 +518,21 @@ export default function OnboardingPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {user.pin_reset_required && (
+        <ForcePinResetModal
+          userName={user.name}
+          onComplete={(updated) => {
+            setUser((prev) =>
+              updated
+                ? updated
+                : prev
+                ? { ...prev, pin_reset_required: false }
+                : prev
+            );
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -154,7 +154,7 @@ export default function AdminPage() {
   const handleResetPin = async (member: AdminMemberStatus) => {
     if (!member.userId) return;
     const customPin = window.prompt(
-      `${member.name}님의 새 비밀번호(숫자 4자리)를 입력하세요.\n그냥 확인을 누르면 0000으로 초기화됩니다.`,
+      `${member.name}님의 임시 비밀번호(숫자 4자리)를 입력하세요.\n그냥 확인을 누르면 '0000'으로 초기화되며, 다음 로그인 시 본인이 새 비밀번호를 재설정하게 됩니다.`,
       "0000"
     );
     if (customPin === null) return;
@@ -172,7 +172,9 @@ export default function AdminPage() {
         body: JSON.stringify({ userId: member.userId, newPin: cleanPin }),
       });
       if (res.ok) {
-        showToast(`🔑 ${member.name}님의 비밀번호가 '${cleanPin}'(으)로 초기화되었어요!`);
+        showToast(
+          `🔑 ${member.name}님의 비밀번호가 '${cleanPin}'(으)로 초기화되었어요! 로그인 시 새 비밀번호 재설정이 안내됩니다.`
+        );
       }
     } finally {
       setBusy(false);

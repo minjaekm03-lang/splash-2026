@@ -12,7 +12,7 @@ import {
   DEFAULT_QUESTIONS,
   getMemberThemeIndex,
 } from "./constants";
-import { hashPin } from "./auth";
+import { hashPin, isPinResetRequired } from "./auth";
 import type {
   AppSettings,
   CommentRecord,
@@ -329,6 +329,7 @@ export function toPublicUser(u: UserRecord): PublicUser {
     nickname_locked: Boolean(u.nickname_locked),
     is_admin: u.is_admin,
     profile_completed: u.profile_completed,
+    pin_reset_required: isPinResetRequired(u.pin_hash),
     mbti: u.mbti || "",
     age: u.age || "",
     favorite_pool: u.favorite_pool,

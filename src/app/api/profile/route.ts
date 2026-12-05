@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, hashPin, verifyPin } from "@/lib/auth";
+import { getSession, hashPin, isPinResetRequired, verifyPin } from "@/lib/auth";
 import { db, toPublicUser } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -126,15 +126,27 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "사용자를 찾을 수 없습니다." }, { status: 404 });
     }
 
-    if (!verifyPin(currentPin, user.pin_hash)) {
+    const forcedReset = isPinResetRequired(user.pin_hash);
+    if (forcedReset) {
+      if (newPin === "0000") {
+        return NextResponse.json(
+          { error: "임시 비밀번호(0000) 외의 숫자 4자리를 설정해 주세요!" },
+          { status: 400 }
+        );
+      }
+    } else if (!verifyPin(currentPin, user.pin_hash)) {
       return NextResponse.json(
         { error: "현재 비밀번호가 올바르지 않습니다." },
         { status: 401 }
       );
     }
 
-    await db.updateUserPin(user.id, hashPin(newPin));
-    return NextResponse.json({ ok: true });
+    const nextHash = hashPin(newPin);
+    await db.updateUserPin(user.id, nextHash);
+    return NextResponse.json({
+      ok: true,
+      user: toPublicUser({ ...user, pin_hash: nextHash }),
+    });
   } catch (err) {
     console.error("PATCH /api/profile error:", err);
     return NextResponse.json(
