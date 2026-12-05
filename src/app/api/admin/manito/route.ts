@@ -46,14 +46,11 @@ export async function POST(req: Request) {
     try {
       const body = await req.json();
       if (Array.isArray(body?.participants)) {
-        const cleaned = Array.from(
-          new Set(
-            body.participants.filter(
-              (n: unknown): n is string =>
-                typeof n === "string" && ALLOWED_MEMBERS.includes(n)
-            )
-          )
+        const filtered: string[] = (body.participants as unknown[]).filter(
+          (n): n is string =>
+            typeof n === "string" && ALLOWED_MEMBERS.includes(n)
         );
+        const cleaned: string[] = Array.from(new Set<string>(filtered));
         if (cleaned.length < 2) {
           return NextResponse.json(
             { error: "마니또 참석자는 최소 2명 이상이어야 합니다!" },
