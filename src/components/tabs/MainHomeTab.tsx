@@ -564,7 +564,7 @@ export function MainHomeTab({
             <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
               {unreadCount > 0
                 ? `새 쪽지 ${unreadCount}개 도착!`
-                : "누구에게나 1:1 익명 대화 🔒"}
+                : "익명에 기대어 아무말 대잔치"}
             </div>
           </div>
         </button>
