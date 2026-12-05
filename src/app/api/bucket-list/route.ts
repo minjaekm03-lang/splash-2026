@@ -1,0 +1,173 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { db } from "@/lib/db";
+import type { PublicBucketItem } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+const ALLOWED_CATEGORIES = [
+  "🏊 수영",
+  "✈️ 원정·MT",
+  "🏆 대회·챌린지",
+  "🍻 회식·친목",
+];
+
+export async function GET() {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const rows = await db.getBucketItems();
+    const items: PublicBucketItem[] = rows.map((r) => ({
+      id: r.id,
+      category: r.category,
+      content: r.content,
+      author_nickname: r.author_nickname,
+      author_emoji: r.author_emoji,
+      vote_count: r.likes.length,
+      voted_by_me: r.likes.includes(session.userId),
+      is_mine: r.author_id === session.userId,
+      created_at: r.created_at,
+    }));
+
+    return NextResponse.json({ items });
+  } catch (err) {
+    console.error("GET /api/bucket-list error:", err);
+    return NextResponse.json(
+      { error: "버킷리스트를 불러오지 못했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const user = await db.getUserById(session.userId);
+    if (!user) {
+      return NextResponse.json({ error: "사용자를 찾을 수 없습니다." }, { status: 404 });
+    }
+
+    const body = await req.json();
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+    const rawCat = typeof body.category === "string" ? body.category.trim() : "";
+    const category = ALLOWED_CATEGORIES.includes(rawCat)
+      ? rawCat
+      : ALLOWED_CATEGORIES[0];
+
+    if (!content || content.length < 2) {
+      return NextResponse.json(
+        { error: "버킷리스트 내용을 2자 이상 입력해 주세요!" },
+        { status: 400 }
+      );
+    }
+    if (content.length > 140) {
+      return NextResponse.json(
+        { error: "140자 이내로 작성해 주세요!" },
+        { status: 400 }
+      );
+    }
+
+    const created = await db.createBucketItem({
+      author_id: user.id,
+      author_nickname: user.nickname,
+      author_emoji: user.nickname_emoji,
+      category,
+      content,
+    });
+
+    const item: PublicBucketItem = {
+      id: created.id,
+      category: created.category,
+      content: created.content,
+      author_nickname: created.author_nickname,
+      author_emoji: created.author_emoji,
+      vote_count: created.likes.length,
+      voted_by_me: true,
+      is_mine: true,
+      created_at: created.created_at,
+    };
+
+    return NextResponse.json({ item }, { status: 201 });
+  } catch (err) {
+    console.error("POST /api/bucket-list error:", err);
+    return NextResponse.json(
+      { error: "버킷리스트 등록에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) {
+      return NextResponse.json({ error: "항목 ID가 필요합니다." }, { status: 400 });
+    }
+
+    const updated = await db.togglePostLike(id, session.userId);
+    if (!updated) {
+      return NextResponse.json({ error: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      vote_count: updated.likes.length,
+      voted_by_me: updated.likes.includes(session.userId),
+    });
+  } catch (err) {
+    console.error("PATCH /api/bucket-list error:", err);
+    return NextResponse.json(
+      { error: "투표 처리 중 오류가 발생했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) {
+      return NextResponse.json({ error: "항목 ID가 필요합니다." }, { status: 400 });
+    }
+
+    const existing = await db.getPostById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
+
+    if (existing.author_id !== session.userId && !session.isAdmin) {
+      return NextResponse.json(
+        { error: "본인이 작성한 항목만 삭제할 수 있어요." },
+        { status: 403 }
+      );
+    }
+
+    await db.deletePost(id);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/bucket-list error:", err);
+    return NextResponse.json(
+      { error: "삭제 중 오류가 발생했습니다." },
+      { status: 500 }
+    );
+  }
+}

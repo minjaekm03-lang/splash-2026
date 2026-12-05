@@ -300,6 +300,11 @@ async function ensureSupabaseSeeded(): Promise<void> {
 // ============================================================
 
 const IMG_PREFIX = "__IMG__:";
+const BUCKET_PREFIX = "__BUCKET__:";
+
+function isBucketRow(raw: { title?: string | null }): boolean {
+  return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
+}
 
 function decodePostRecord(raw: PostRecord): PostRecord {
   if (raw.image_url) return raw;
@@ -833,13 +838,123 @@ export const db = {
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return ((data || []) as PostRecord[]).map(decodePostRecord);
+      return ((data || []) as PostRecord[])
+        .filter((row) => !isBucketRow(row))
+        .map(decodePostRecord);
     }
     return [...readLocalStore().posts]
+      .filter((row) => !isBucketRow(row))
       .map(decodePostRecord)
       .sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
+  },
+
+  // ---------------- 2027 CLUB BUCKET LIST ----------------
+  async getBucketItems(): Promise<
+    Array<{
+      id: string;
+      author_id: string;
+      author_nickname: string;
+      author_emoji: string;
+      category: string;
+      content: string;
+      likes: string[];
+      created_at: string;
+    }>
+  > {
+    let rows: PostRecord[] = [];
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .select("*")
+        .like("title", `${BUCKET_PREFIX}%`)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      rows = (data || []) as PostRecord[];
+    } else {
+      rows = readLocalStore().posts.filter((row) => isBucketRow(row));
+    }
+
+    return rows
+      .map((r) => ({
+        id: r.id,
+        author_id: r.author_id,
+        author_nickname: r.author_nickname,
+        author_emoji: r.author_emoji,
+        category: r.title.slice(BUCKET_PREFIX.length) || "🏊 수영",
+        content: r.content,
+        likes: r.likes || [],
+        created_at: r.created_at,
+      }))
+      .sort((a, b) => {
+        if (b.likes.length !== a.likes.length) {
+          return b.likes.length - a.likes.length;
+        }
+        return (
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
+  },
+
+  async createBucketItem(payload: {
+    author_id: string;
+    author_nickname: string;
+    author_emoji: string;
+    category: string;
+    content: string;
+  }) {
+    const encodedTitle = `${BUCKET_PREFIX}${payload.category}`;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .insert({
+          author_id: payload.author_id,
+          author_nickname: payload.author_nickname,
+          author_emoji: payload.author_emoji,
+          title: encodedTitle,
+          content: payload.content,
+          likes: [payload.author_id], // creator automatically upvotes their own idea!
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      const r = data as PostRecord;
+      return {
+        id: r.id,
+        author_id: r.author_id,
+        author_nickname: r.author_nickname,
+        author_emoji: r.author_emoji,
+        category: payload.category,
+        content: r.content,
+        likes: r.likes || [payload.author_id],
+        created_at: r.created_at,
+      };
+    }
+
+    const store = readLocalStore();
+    const row: PostRecord = {
+      id: crypto.randomUUID(),
+      author_id: payload.author_id,
+      author_nickname: payload.author_nickname,
+      author_emoji: payload.author_emoji,
+      title: encodedTitle,
+      content: payload.content,
+      likes: [payload.author_id],
+      created_at: new Date().toISOString(),
+    };
+    store.posts.unshift(row);
+    writeLocalStore(store);
+    return {
+      id: row.id,
+      author_id: row.author_id,
+      author_nickname: row.author_nickname,
+      author_emoji: row.author_emoji,
+      category: payload.category,
+      content: row.content,
+      likes: row.likes,
+      created_at: row.created_at,
+    };
   },
 
   async getPostById(id: string): Promise<PostRecord | null> {

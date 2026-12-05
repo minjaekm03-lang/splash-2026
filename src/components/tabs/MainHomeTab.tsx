@@ -16,16 +16,18 @@ import {
   Sparkles,
   StickyNote,
   Trophy,
+  Waves,
   X,
 } from "lucide-react";
 import { MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import type {
   ManitoAssignmentRecord,
   MemberCardData,
+  PublicBucketItem,
   PublicUser,
 } from "@/lib/types";
 
-type NavTabId = "members" | "awards" | "rolling" | "board" | "messages";
+type NavTabId = "members" | "awards" | "rolling" | "board" | "messages" | "bucket";
 
 interface MainHomeTabProps {
   currentUser: PublicUser;
@@ -85,6 +87,8 @@ export function MainHomeTab({
   const [myVotesCount, setMyVotesCount] = useState<number | null>(null);
   const [totalQuestions, setTotalQuestions] = useState(12);
   const [myRollingCount, setMyRollingCount] = useState<number | null>(null);
+  const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
+  const [bucketCount, setBucketCount] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
@@ -102,7 +106,10 @@ export function MainHomeTab({
       fetch("/api/rolling-papers", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-    ]).then(([mData, memData, voteData, rollData]) => {
+      fetch("/api/bucket-list", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([mData, memData, voteData, rollData, bucketData]) => {
       if (!active) return;
 
       if (mData?.excluded) {
@@ -128,6 +135,12 @@ export function MainHomeTab({
 
       if (rollData?.counts) {
         setMyRollingCount(rollData.counts[currentUser.name] || 0);
+      }
+
+      if (bucketData?.items) {
+        const bList: PublicBucketItem[] = bucketData.items;
+        setBucketCount(bList.length);
+        setTopBucket(bList[0] || null);
       }
     });
 
@@ -526,6 +539,37 @@ export function MainHomeTab({
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+      </button>
+
+      {/* 2027 Club Bucket List Wide Shortcut */}
+      <button
+        type="button"
+        onClick={() => onNavigateTab("bucket")}
+        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#00E5FF]/12 via-[#1ED760]/10 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/35 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF] shrink-0">
+            <Waves className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-black text-white">
+                2027 모임 버킷리스트
+              </span>
+              {bucketCount > 0 && (
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#00E5FF]/20 text-[#00E5FF]">
+                  {bucketCount}개
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-300 truncate mt-0.5">
+              {topBucket
+                ? `👑 현재 1위: ${topBucket.content} (👍 ${topBucket.vote_count})`
+                : "내년 수영모임에서 하고 싶은 일 제안 & 투표하기!"}
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
