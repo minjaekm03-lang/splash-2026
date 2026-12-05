@@ -211,6 +211,16 @@ export interface PublicBucketItem {
   created_at: string;
 }
 
+export interface PublicSuggestionItem {
+  id: string;
+  category: string;
+  content: string;
+  vote_count: number;
+  voted_by_me: boolean;
+  is_mine: boolean;
+  created_at: string;
+}
+
 export interface ManitoAssignmentRecord {
   giver_name: string;
   receiver_name: string;

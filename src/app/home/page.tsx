@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { MainHomeTab } from "@/components/tabs/MainHomeTab";
 import { BucketListTab } from "@/components/tabs/BucketListTab";
+import { SuggestionsTab } from "@/components/tabs/SuggestionsTab";
 import { MembersTab } from "@/components/tabs/MembersTab";
 import { AwardsTab } from "@/components/tabs/AwardsTab";
 import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
@@ -38,7 +39,15 @@ const MBTI_TYPES = [
   "ISFP", "ISFJ", "ISTP", "ISTJ",
 ] as const;
 
-type TabId = "main" | "members" | "awards" | "rolling" | "board" | "messages" | "bucket";
+type TabId =
+  | "main"
+  | "members"
+  | "awards"
+  | "rolling"
+  | "board"
+  | "messages"
+  | "bucket"
+  | "suggestions";
 
 export default function HomePage() {
   const router = useRouter();
@@ -408,6 +417,17 @@ export default function HomePage() {
         )}
         {activeTab === "bucket" && (
           <BucketListTab
+            currentUser={user}
+            onBackMain={() => {
+              setActiveTab("main");
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              }
+            }}
+          />
+        )}
+        {activeTab === "suggestions" && (
+          <SuggestionsTab
             currentUser={user}
             onBackMain={() => {
               setActiveTab("main");

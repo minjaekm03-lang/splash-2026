@@ -9,6 +9,7 @@ import {
   EyeOff,
   Gift,
   Layers,
+  Lightbulb,
   ListChecks,
   MessageCircle,
   MessageSquare,
@@ -27,7 +28,14 @@ import type {
   PublicUser,
 } from "@/lib/types";
 
-type NavTabId = "members" | "awards" | "rolling" | "board" | "messages" | "bucket";
+type NavTabId =
+  | "members"
+  | "awards"
+  | "rolling"
+  | "board"
+  | "messages"
+  | "bucket"
+  | "suggestions";
 
 interface MainHomeTabProps {
   currentUser: PublicUser;
@@ -89,6 +97,7 @@ export function MainHomeTab({
   const [myRollingCount, setMyRollingCount] = useState<number | null>(null);
   const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
   const [bucketCount, setBucketCount] = useState<number>(0);
+  const [suggestionCount, setSuggestionCount] = useState<number>(0);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +118,10 @@ export function MainHomeTab({
       fetch("/api/bucket-list", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-    ]).then(([mData, memData, voteData, rollData, bucketData]) => {
+      fetch("/api/suggestions", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData]) => {
       if (!active) return;
 
       if (mData?.excluded) {
@@ -141,6 +153,10 @@ export function MainHomeTab({
         const bList: PublicBucketItem[] = bucketData.items;
         setBucketCount(bList.length);
         setTopBucket(bList[0] || null);
+      }
+
+      if (suggestData?.items) {
+        setSuggestionCount(suggestData.items.length || 0);
       }
     });
 
@@ -541,36 +557,66 @@ export function MainHomeTab({
         <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
 
-      {/* 2027 Club Bucket List Wide Shortcut */}
-      <button
-        type="button"
-        onClick={() => onNavigateTab("bucket")}
-        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#00E5FF]/12 via-[#1ED760]/10 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/35 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF] shrink-0">
-            <Waves className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-black text-white">
-                2027 모임 버킷리스트
-              </span>
+      {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("bucket")}
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/14 via-[#1ED760]/10 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/35 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF]">
+              <Waves className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-1">
               {bucketCount > 0 && (
                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#00E5FF]/20 text-[#00E5FF]">
                   {bucketCount}개
                 </span>
               )}
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-300 truncate mt-0.5">
-              {topBucket
-                ? `👑 현재 1위: ${topBucket.content} (👍 ${topBucket.vote_count})`
-                : "내년 수영모임에서 하고 싶은 일 제안 & 투표하기!"}
+              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
             </div>
           </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-      </button>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              2027 버킷리스트
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
+              {topBucket
+                ? `👑 ${topBucket.content}`
+                : "내년 모임 아이디어 투표"}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("suggestions")}
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/14 via-[#FF7A00]/10 to-[#14141C] hover:brightness-110 border border-[#FFD600]/35 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
+              <Lightbulb className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-1">
+              {suggestionCount > 0 && (
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
+                  {suggestionCount}건
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              익명 건의함
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
+              모임 운영 · 개선 의견 제안
+            </div>
+          </div>
+        </button>
+      </div>
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
       <AnimatePresence>

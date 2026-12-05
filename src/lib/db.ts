@@ -301,9 +301,18 @@ async function ensureSupabaseSeeded(): Promise<void> {
 
 const IMG_PREFIX = "__IMG__:";
 const BUCKET_PREFIX = "__BUCKET__:";
+const SUGGEST_PREFIX = "__SUGGEST__:";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
+}
+
+function isSuggestRow(raw: { title?: string | null }): boolean {
+  return typeof raw.title === "string" && raw.title.startsWith(SUGGEST_PREFIX);
+}
+
+function isSpecialBoardRow(raw: { title?: string | null }): boolean {
+  return isBucketRow(raw) || isSuggestRow(raw);
 }
 
 function decodePostRecord(raw: PostRecord): PostRecord {
@@ -839,11 +848,11 @@ export const db = {
         .order("created_at", { ascending: false });
       if (error) throw error;
       return ((data || []) as PostRecord[])
-        .filter((row) => !isBucketRow(row))
+        .filter((row) => !isSpecialBoardRow(row))
         .map(decodePostRecord);
     }
     return [...readLocalStore().posts]
-      .filter((row) => !isBucketRow(row))
+      .filter((row) => !isSpecialBoardRow(row))
       .map(decodePostRecord)
       .sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -950,6 +959,103 @@ export const db = {
       author_id: row.author_id,
       author_nickname: row.author_nickname,
       author_emoji: row.author_emoji,
+      category: payload.category,
+      content: row.content,
+      likes: row.likes,
+      created_at: row.created_at,
+    };
+  },
+
+  // ---------------- ANONYMOUS CLUB SUGGESTIONS ----------------
+  async getSuggestions(): Promise<
+    Array<{
+      id: string;
+      author_id: string;
+      category: string;
+      content: string;
+      likes: string[];
+      created_at: string;
+    }>
+  > {
+    let rows: PostRecord[] = [];
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .select("*")
+        .like("title", `${SUGGEST_PREFIX}%`)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      rows = (data || []) as PostRecord[];
+    } else {
+      rows = readLocalStore().posts.filter((row) => isSuggestRow(row));
+    }
+
+    return rows
+      .map((r) => ({
+        id: r.id,
+        author_id: r.author_id,
+        category: r.title.slice(SUGGEST_PREFIX.length) || "💬 기타 건의",
+        content: r.content,
+        likes: r.likes || [],
+        created_at: r.created_at,
+      }))
+      .sort((a, b) => {
+        if (b.likes.length !== a.likes.length) {
+          return b.likes.length - a.likes.length;
+        }
+        return (
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
+  },
+
+  async createSuggestion(payload: {
+    author_id: string;
+    category: string;
+    content: string;
+  }) {
+    const encodedTitle = `${SUGGEST_PREFIX}${payload.category}`;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .insert({
+          author_id: payload.author_id,
+          author_nickname: "익명",
+          author_emoji: "💡",
+          title: encodedTitle,
+          content: payload.content,
+          likes: [payload.author_id],
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      const r = data as PostRecord;
+      return {
+        id: r.id,
+        author_id: r.author_id,
+        category: payload.category,
+        content: r.content,
+        likes: r.likes || [payload.author_id],
+        created_at: r.created_at,
+      };
+    }
+
+    const store = readLocalStore();
+    const row: PostRecord = {
+      id: crypto.randomUUID(),
+      author_id: payload.author_id,
+      author_nickname: "익명",
+      author_emoji: "💡",
+      title: encodedTitle,
+      content: payload.content,
+      likes: [payload.author_id],
+      created_at: new Date().toISOString(),
+    };
+    store.posts.unshift(row);
+    writeLocalStore(store);
+    return {
+      id: row.id,
+      author_id: row.author_id,
       category: payload.category,
       content: row.content,
       likes: row.likes,
