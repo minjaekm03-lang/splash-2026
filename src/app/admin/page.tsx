@@ -75,9 +75,14 @@ export default function AdminPage() {
   const [newQuestionTag, setNewQuestionTag] = useState("SPECIAL AWARD");
   const [newQuestionType, setNewQuestionType] = useState<"member" | "free">("member");
 
-  // Manito admin state (attendee toggles + spoiler-hidden table)
+  // Manito admin state (attendee toggles + smart minimal-change report + spoiler-hidden table)
   const [attendingPool, setAttendingPool] = useState<string[]>([]);
   const [savedPool, setSavedPool] = useState<string[]>([]);
+  const [manitoChangeReport, setManitoChangeReport] = useState<{
+    changedExisting: string[];
+    addedMembers: string[];
+    removedMembers: string[];
+  } | null>(null);
   const [showManitoTable, setShowManitoTable] = useState(false);
   const [manitoList, setManitoList] = useState<
     { giver_name: string; receiver_name: string; revealed: boolean }[]
@@ -234,14 +239,14 @@ export default function AdminPage() {
     attendingPool.length !== savedPool.length ||
     attendingPool.some((n) => !savedPool.includes(n));
 
-  const handleSaveAttendeesAndReshuffle = async () => {
+  const handleSaveAttendeesSmart = async () => {
     if (attendingPool.length < 2) {
       showToast("⚠️ 마니또 참석자는 최소 2명 이상이어야 합니다.");
       return;
     }
     if (
       !window.confirm(
-        `선택한 참석자 ${attendingPool.length}명으로 마니또 풀을 업데이트하고 중복 없이 새로 배정할까요?\n(제외된 인원은 마니또에서 빠집니다)`
+        `선택한 참석자 ${attendingPool.length}명으로 스마트 최소 변경을 적용할까요?\n\n기존 참석자들의 마니또는 최대한 그대로 유지하고, 필요한 최소 인원(보통 1명)만 바뀝니다!`
       )
     ) {
       return;
@@ -251,12 +256,17 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/manito", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participants: attendingPool }),
+        body: JSON.stringify({ mode: "smart", participants: attendingPool }),
       });
       const result = await res.json();
       if (res.ok) {
         setAttendingPool(result.participants || attendingPool);
         setSavedPool(result.participants || attendingPool);
+        setManitoChangeReport({
+          changedExisting: result.changedExisting || [],
+          addedMembers: result.addedMembers || [],
+          removedMembers: result.removedMembers || [],
+        });
         setShowManitoTable(false);
         setManitoList([]);
         showToast(`🎁 ${result.message}`);
@@ -271,7 +281,7 @@ export default function AdminPage() {
   const handleReshuffleManito = async () => {
     if (
       !window.confirm(
-        `현재 참석자 ${savedPool.length}명 전체 마니또를 중복 없이 새로 랜덤 배정할까요?`
+        `주의! 현재 참석자 ${savedPool.length}명 전체 마니또를 처음부터 완전히 새로 섞을까요?\n(이미 확인한 사람들도 전원 새 마니또로 바뀝니다)`
       )
     ) {
       return;
@@ -281,10 +291,11 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/manito", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participants: savedPool }),
+        body: JSON.stringify({ mode: "reshuffle", participants: savedPool }),
       });
       const result = await res.json();
       if (res.ok) {
+        setManitoChangeReport(null);
         showToast(`🎁 ${result.message}`);
         setShowManitoTable(false);
         setManitoList([]);
@@ -830,11 +841,40 @@ export default function AdminPage() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleSaveAttendeesAndReshuffle}
+                onClick={handleSaveAttendeesSmart}
                 className="w-full py-3 rounded-full bg-[#FFD600] text-black font-black text-sm hover:brightness-110 active:scale-[0.99] transition-all shadow-[0_6px_20px_rgba(255,214,0,0.3)]"
               >
-                참석자 {attendingPool.length}명 반영 & 마니또 새로 배정하기
+                참석자 {attendingPool.length}명 스마트 반영 (최소 인원만 변경)
               </button>
+            )}
+
+            {manitoChangeReport && (
+              <div className="rounded-2xl bg-[#1ED760]/12 border border-[#1ED760]/40 p-3.5 space-y-1.5 text-xs">
+                <div className="font-black text-[#1ED760]">
+                  ✅ 스마트 최소 변경 완료! (나머지 멤버는 기존 마니또 그대로 유지)
+                </div>
+                {manitoChangeReport.addedMembers.length > 0 && (
+                  <p className="text-zinc-200">
+                    • 새로 추가됨:{" "}
+                    <strong className="text-white">
+                      {manitoChangeReport.addedMembers.join(", ")}
+                    </strong>
+                  </p>
+                )}
+                {manitoChangeReport.removedMembers.length > 0 && (
+                  <p className="text-zinc-200">
+                    • 불참 제외됨:{" "}
+                    <strong className="text-white">
+                      {manitoChangeReport.removedMembers.join(", ")}
+                    </strong>
+                  </p>
+                )}
+                <p className="text-[#FFE875] font-bold pt-0.5">
+                  {manitoChangeReport.changedExisting.length > 0
+                    ? `📢 마니또가 바뀐 기존 멤버: ${manitoChangeReport.changedExisting.join(", ")} → 이 분께만 다시 확인하라고 알려주세요!`
+                    : "🎉 기존 멤버 중 마니또가 바뀐 사람이 아무도 없습니다!"}
+                </p>
+              </div>
             )}
           </div>
 

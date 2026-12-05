@@ -1332,6 +1332,171 @@ export const db = {
     return cycle;
   },
 
+  /**
+   * Smart Minimal-Change Manito Pool Update (Cycle Surgery):
+   * - Removing B from (A -> B -> C) simply links (A -> C): ONLY A changes!
+   * - Adding X splices (A -> X -> B), preferring an already-changed A or an unrevealed A:
+   *   at most 1 existing member changes (or 0 among people who already viewed theirs)!
+   */
+  async updateManitoParticipantsSmart(nextParticipants: string[]): Promise<{
+    assignments: ManitoAssignmentRecord[];
+    changedExisting: string[];
+    addedMembers: string[];
+    removedMembers: string[];
+  }> {
+    const current = await this.getAllManitoAssignments();
+    const currentSet = new Set(current.map((a) => a.giver_name));
+    const nextSet = new Set(nextParticipants);
+
+    const removedMembers = current
+      .map((a) => a.giver_name)
+      .filter((n) => !nextSet.has(n));
+    const addedMembers = nextParticipants.filter((n) => !currentSet.has(n));
+
+    if (removedMembers.length === 0 && addedMembers.length === 0) {
+      return {
+        assignments: current,
+        changedExisting: [],
+        addedMembers: [],
+        removedMembers: [],
+      };
+    }
+
+    const originalNextOf = new Map<string, string>();
+    const nextOf = new Map<string, string>();
+    const revealedOf = new Map<string, boolean>();
+    for (const row of current) {
+      originalNextOf.set(row.giver_name, row.receiver_name);
+      nextOf.set(row.giver_name, row.receiver_name);
+      revealedOf.set(row.giver_name, row.revealed);
+    }
+
+    const alreadyTouched = new Set<string>();
+    let fallbackToFresh = false;
+
+    // 1. Remove dropouts: stitch predecessor -> successor
+    for (const rem of removedMembers) {
+      const successor = nextOf.get(rem);
+      let predecessor: string | null = null;
+      for (const [g, r] of nextOf.entries()) {
+        if (r === rem) {
+          predecessor = g;
+          break;
+        }
+      }
+      nextOf.delete(rem);
+      revealedOf.delete(rem);
+
+      if (!predecessor || !successor || predecessor === successor) {
+        // Pool collapsed to <= 1 member during removal; will handle cleanly below
+        fallbackToFresh = true;
+      } else {
+        nextOf.set(predecessor, successor);
+        revealedOf.set(predecessor, false);
+        alreadyTouched.add(predecessor);
+      }
+    }
+
+    // 2. Splice newly added attendees into the cycle with minimal disruption
+    if (!fallbackToFresh && nextOf.size >= 2) {
+      for (const newcomer of addedMembers) {
+        const candidates = Array.from(nextOf.keys());
+        // Priority 1: someone already modified in this batch (keeps total affected minimal!)
+        let anchor = candidates.find((c) => alreadyTouched.has(c));
+        // Priority 2: someone who hasn't revealed their Manito yet (0 disruption!)
+        if (!anchor) {
+          const unrevealed = candidates.filter((c) => !revealedOf.get(c));
+          if (unrevealed.length > 0) {
+            anchor = unrevealed[crypto.randomInt(0, unrevealed.length)];
+          }
+        }
+        // Priority 3: random existing participant
+        if (!anchor) {
+          anchor = candidates[crypto.randomInt(0, candidates.length)];
+        }
+
+        const oldTarget = nextOf.get(anchor)!;
+        nextOf.set(anchor, newcomer);
+        revealedOf.set(anchor, false);
+        alreadyTouched.add(anchor);
+
+        nextOf.set(newcomer, oldTarget);
+        revealedOf.set(newcomer, false);
+      }
+    } else {
+      fallbackToFresh = true;
+    }
+
+    // 3. Strict mathematical invariant check (0 self-loops, 1:1 unique bijection)
+    if (!fallbackToFresh) {
+      const keys = Array.from(nextOf.keys());
+      const vals = Array.from(nextOf.values());
+      const valid =
+        keys.length === nextParticipants.length &&
+        new Set(vals).size === nextParticipants.length &&
+        keys.every((k) => nextSet.has(k)) &&
+        vals.every((v) => nextSet.has(v)) &&
+        keys.every((k) => nextOf.get(k) !== k);
+      if (!valid) {
+        fallbackToFresh = true;
+      }
+    }
+
+    const now = new Date().toISOString();
+    let finalRows: ManitoAssignmentRecord[];
+    if (fallbackToFresh) {
+      finalRows = generateManitoCycle(nextParticipants);
+    } else {
+      finalRows = Array.from(nextOf.entries())
+        .map(([giver_name, receiver_name]) => ({
+          giver_name,
+          receiver_name,
+          revealed: Boolean(revealedOf.get(giver_name)),
+          created_at: now,
+        }))
+        .sort((a, b) => a.giver_name.localeCompare(b.giver_name, "ko"));
+    }
+
+    // Persist to Supabase or local JSON store
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      await sb.from("manito_assignments").delete().neq("giver_name", "__none__");
+      const { data, error } = await sb
+        .from("manito_assignments")
+        .insert(
+          finalRows.map((r) => ({
+            giver_name: r.giver_name,
+            receiver_name: r.receiver_name,
+            revealed: r.revealed,
+          }))
+        )
+        .select("*");
+      if (error) throw error;
+      finalRows = ((data || finalRows) as ManitoAssignmentRecord[]).sort((a, b) =>
+        a.giver_name.localeCompare(b.giver_name, "ko")
+      );
+    } else {
+      const store = readLocalStore();
+      store.manito_assignments = finalRows;
+      writeLocalStore(store);
+    }
+
+    const changedExisting = finalRows
+      .filter(
+        (r) =>
+          originalNextOf.has(r.giver_name) &&
+          originalNextOf.get(r.giver_name) !== r.receiver_name
+      )
+      .map((r) => r.giver_name);
+
+    return {
+      assignments: finalRows,
+      changedExisting,
+      addedMembers,
+      removedMembers,
+    };
+  },
+
   // ---------------- ADMIN DATA RESET ----------------
   async resetData(scope: "activity" | "full"): Promise<void> {
     const now = new Date().toISOString();
