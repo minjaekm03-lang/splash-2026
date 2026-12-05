@@ -280,9 +280,9 @@ export function MessagesTab({
       <div className="rounded-[28px] bg-gradient-to-br from-[#00E5FF]/25 via-[#2563EB]/20 to-[#14141A] border border-white/12 p-5 flex items-center justify-between gap-3">
         <div className="space-y-1">
           <h2 className="text-2xl font-black text-white">익명 쪽지</h2>
-          <p className="text-xs text-zinc-300">
-            실명으로 대상을 골라 보내면, 상대방 화면에는{" "}
-            <strong className="text-white">익명</strong>으로만 표시돼요.
+          <p className="text-xs text-zinc-300 leading-relaxed">
+            평소에 익명으로 하고 싶었던 말이나 궁금한 점을 편하게 물어보세요!{" "}
+            <strong className="text-white">익명 절대 보장 🔒</strong>
           </p>
         </div>
 
