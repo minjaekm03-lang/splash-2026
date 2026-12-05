@@ -411,7 +411,7 @@ export default function PresentPage() {
       </div>
 
       {/* Top Stage Bar */}
-      <header className="sticky top-0 z-20 px-4 sm:px-8 h-16 flex items-center justify-between border-b border-white/10 bg-black/60 backdrop-blur-xl">
+      <header className="sticky top-0 z-20 px-4 sm:px-8 h-12 flex items-center justify-between border-b border-white/10 bg-black/60 backdrop-blur-xl">
         <Link
           href="/home"
           className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white"
@@ -438,7 +438,7 @@ export default function PresentPage() {
 
       {/* Story Progress Bar */}
       {slideIndex >= 0 && (
-        <div className="relative z-20 px-4 sm:px-8 pt-3 flex gap-1.5 max-w-5xl w-full mx-auto">
+        <div className="relative z-20 px-4 sm:px-8 pt-2 flex gap-1.5 max-w-5xl w-full mx-auto">
           {results.map((r, idx) => (
             <button
               key={r.question.id}
@@ -464,7 +464,7 @@ export default function PresentPage() {
       <main
         className={`relative z-10 flex-1 flex flex-col ${
           slideIndex === -1 ? "justify-center" : "justify-start"
-        } max-w-5xl w-full mx-auto px-4 sm:px-8 py-6 pb-28`}
+        } max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3 pb-24`}
         style={{ overflowAnchor: "none" }}
       >
         <AnimatePresence mode="wait">
@@ -513,18 +513,18 @@ export default function PresentPage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
-              className="space-y-6"
+              className="space-y-3.5"
               style={{ overflowAnchor: "none" }}
             >
               <div
-                className={`rounded-[32px] bg-gradient-to-br ${activePalette.gradient} p-6 sm:p-8 border border-white/20 shadow-2xl text-center`}
-                style={{ boxShadow: `0 20px 60px -15px ${activePalette.glow}` }}
+                className={`rounded-[22px] bg-gradient-to-br ${activePalette.gradient} px-5 py-3.5 sm:px-6 sm:py-4 border border-white/20 shadow-xl text-center`}
+                style={{ boxShadow: `0 14px 40px -14px ${activePalette.glow}` }}
               >
-                <span className="inline-block font-display text-xs sm:text-sm font-black tracking-wider px-3.5 py-1 rounded-full bg-black/35 text-white mb-3">
+                <span className="inline-block font-display text-[11px] font-black tracking-wider px-2.5 py-0.5 rounded-full bg-black/35 text-white mb-1.5">
                   질문 {String(slideIndex + 1).padStart(2, "0")} /{" "}
                   {String(results.length).padStart(2, "0")}
                 </span>
-                <h2 className="text-2xl sm:text-4xl font-black text-white leading-tight drop-shadow-[0_3px_14px_rgba(0,0,0,0.3)]">
+                <h2 className="text-lg sm:text-2xl font-black text-white leading-snug drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
                   {currentResult.question.text}
                 </h2>
               </div>
@@ -541,12 +541,12 @@ export default function PresentPage() {
 
       {/* Fixed Bottom MC Control Dock (fixed instead of sticky so expanding content never pulls scroll!) */}
       {slideIndex >= 0 && (
-        <footer className="fixed bottom-0 left-0 right-0 z-20 px-4 sm:px-8 py-4 border-t border-white/10 bg-black/80 backdrop-blur-xl">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <footer className="fixed bottom-0 left-0 right-0 z-20 px-4 sm:px-6 py-3 border-t border-white/10 bg-black/85 backdrop-blur-xl">
+          <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={handleBack}
-              className="px-4 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-sm font-bold text-white flex items-center gap-1.5 transition-colors"
+              className="px-4 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-sm font-bold text-white flex items-center gap-1.5 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
               이전
@@ -555,7 +555,7 @@ export default function PresentPage() {
             <button
               type="button"
               onClick={handleAdvance}
-              className="px-6 sm:px-8 py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,215,96,0.4)] flex items-center gap-1.5"
+              className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,215,96,0.4)] flex items-center gap-1.5"
             >
               {revealButtonLabel()}
               {revealStage >= 3 && slideIndex < results.length - 1 && (

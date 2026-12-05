@@ -89,64 +89,60 @@ export function PodiumView({
   const candidatesWithReasons = rankings.filter((r) => r.reasons.length > 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* ================= OLYMPIC PODIUM (1st Gold, 2nd Silver, 3rd Bronze) ================= */}
       <div
-        className={`relative rounded-[30px] bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 ${
-          large ? "px-6 pt-12 pb-8" : "px-3 pt-10 pb-6"
+        className={`relative rounded-[26px] bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 ${
+          large ? "px-4 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5" : "px-3 pt-7 pb-5"
         } overflow-hidden`}
       >
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-44 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
 
-        <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 max-w-2xl mx-auto">
+        <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 max-w-xl mx-auto">
           {/* ---------- 2ND PLACE (SILVER - LEFT) ---------- */}
           <div className="flex flex-col items-center">
             <AnimatePresence>
               {second && show2nd ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 36, scale: 0.9 }}
+                  initial={{ opacity: 0, y: 28, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ type: "spring", stiffness: 220, damping: 20 }}
                   className="w-full flex flex-col items-center"
                 >
-                  <div className="mb-2 text-center">
-                    <span className={`${large ? "text-3xl" : "text-2xl"} block mb-0.5`}>
+                  <div className="mb-1.5 text-center">
+                    <span className={`${large ? "text-xl sm:text-2xl" : "text-xl"} block leading-none mb-0.5`}>
                       🥈
                     </span>
                     <div
                       className={`${
-                        large ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
-                      } font-black text-white`}
+                        large ? "text-base sm:text-xl" : "text-base"
+                      } font-black text-white leading-tight`}
                     >
                       {second.name}
                     </div>
-                    <div className="text-xs font-bold text-slate-300 mt-0.5">
+                    <div className="text-[11px] font-bold text-slate-300 mt-0.5">
                       {second.count}표 · {second.percentage}%
                     </div>
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-32 sm:h-36" : "h-24 sm:h-28"
-                    } rounded-t-2xl bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 flex flex-col items-center justify-center shadow-[0_-8px_28px_rgba(148,163,184,0.28)]`}
+                      large ? "h-20 sm:h-24" : "h-20 sm:h-24"
+                    } rounded-t-2xl bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 flex flex-col items-center justify-center shadow-[0_-8px_24px_rgba(148,163,184,0.28)]`}
                   >
-                    <span className="font-poster text-3xl sm:text-4xl font-extrabold text-slate-900/80">
+                    <span className="font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/80 leading-none">
                       2
                     </span>
-                    <span className="text-[10px] font-black tracking-widest uppercase text-slate-900/70">
+                    <span className="text-[10px] font-black text-slate-900/70 mt-0.5">
                       은메달
                     </span>
                   </div>
                 </motion.div>
               ) : (
                 <div className="w-full flex flex-col items-center opacity-25">
-                  <div className="mb-2 text-zinc-500 text-sm font-bold">
+                  <div className="mb-1.5 text-zinc-500 text-xs font-bold">
                     {second ? "???" : "-"}
                   </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-32 sm:h-36" : "h-24 sm:h-28"
-                    } rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center`}
-                  >
+                  <div className="w-full h-20 sm:h-24 rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
                     <span className="font-poster text-2xl text-white/30">2</span>
                   </div>
                 </div>
@@ -159,56 +155,52 @@ export function PodiumView({
             <AnimatePresence>
               {first && show1stAndAll ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 50, scale: 0.85 }}
+                  initial={{ opacity: 0, y: 36, scale: 0.88 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ type: "spring", stiffness: 200, damping: 16 }}
                   className="w-full flex flex-col items-center"
                 >
-                  <div className="mb-2.5 text-center relative">
+                  <div className="mb-2 text-center relative">
                     <motion.div
-                      animate={{ y: [0, -4, 0] }}
+                      animate={{ y: [0, -3, 0] }}
                       transition={{ repeat: Infinity, duration: 2.4 }}
-                      className="inline-flex items-center justify-center mb-1"
+                      className="inline-flex items-center justify-center mb-0.5"
                     >
-                      <Crown className="w-6 h-6 text-[#FFD600] drop-shadow-[0_0_12px_rgba(255,214,0,0.8)]" />
+                      <Crown className="w-5 h-5 text-[#FFD600] drop-shadow-[0_0_12px_rgba(255,214,0,0.8)]" />
                     </motion.div>
-                    <div className={`${large ? "text-4xl" : "text-3xl"} leading-none mb-1`}>
+                    <div className={`${large ? "text-2xl sm:text-3xl" : "text-2xl"} leading-none mb-0.5`}>
                       🥇
                     </div>
                     <div
                       className={`${
-                        large ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl"
-                      } font-black text-[#FFE875] drop-shadow-[0_2px_14px_rgba(255,214,0,0.45)]`}
+                        large ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"
+                      } font-black text-[#FFE875] leading-tight drop-shadow-[0_2px_12px_rgba(255,214,0,0.45)]`}
                     >
                       {first.name}
                     </div>
-                    <div className="text-xs sm:text-sm font-extrabold text-[#FFD600] mt-0.5">
+                    <div className="text-xs font-extrabold text-[#FFD600] mt-0.5">
                       {first.count}표 · {first.percentage}%
                     </div>
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-44 sm:h-48" : "h-32 sm:h-36"
-                    } rounded-t-2xl bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] flex flex-col items-center justify-center shadow-[0_-12px_40px_rgba(255,214,0,0.42)]`}
+                      large ? "h-28 sm:h-32" : "h-28 sm:h-32"
+                    } rounded-t-2xl bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] flex flex-col items-center justify-center shadow-[0_-10px_36px_rgba(255,214,0,0.42)]`}
                   >
-                    <span className="font-poster text-4xl sm:text-5xl font-extrabold text-amber-950/85">
+                    <span className="font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/85 leading-none">
                       1
                     </span>
-                    <span className="text-[11px] font-black tracking-widest uppercase text-amber-950/75">
+                    <span className="text-[10px] font-black text-amber-950/75 mt-0.5">
                       금메달
                     </span>
                   </div>
                 </motion.div>
               ) : (
                 <div className="w-full flex flex-col items-center opacity-30">
-                  <div className="mb-3 text-[#FFD600] text-base font-black animate-pulse">
+                  <div className="mb-2 text-[#FFD600] text-sm font-black animate-pulse">
                     ???
                   </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-44 sm:h-48" : "h-32 sm:h-36"
-                    } rounded-t-2xl bg-[#FFD600]/15 border-t border-[#FFD600]/30 flex items-center justify-center`}
-                  >
+                  <div className="w-full h-28 sm:h-32 rounded-t-2xl bg-[#FFD600]/15 border-t border-[#FFD600]/30 flex items-center justify-center">
                     <span className="font-poster text-3xl text-[#FFD600]/40">1</span>
                   </div>
                 </div>
@@ -221,50 +213,46 @@ export function PodiumView({
             <AnimatePresence>
               {third && show3rd ? (
                 <motion.div
-                  initial={{ opacity: 0, y: 30, scale: 0.9 }}
+                  initial={{ opacity: 0, y: 24, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ type: "spring", stiffness: 220, damping: 20 }}
                   className="w-full flex flex-col items-center"
                 >
-                  <div className="mb-2 text-center">
-                    <span className={`${large ? "text-3xl" : "text-2xl"} block mb-0.5`}>
+                  <div className="mb-1.5 text-center">
+                    <span className={`${large ? "text-xl sm:text-2xl" : "text-xl"} block leading-none mb-0.5`}>
                       🥉
                     </span>
                     <div
                       className={`${
-                        large ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
-                      } font-black text-white`}
+                        large ? "text-base sm:text-xl" : "text-base"
+                      } font-black text-white leading-tight`}
                     >
                       {third.name}
                     </div>
-                    <div className="text-xs font-bold text-amber-300/90 mt-0.5">
+                    <div className="text-[11px] font-bold text-amber-300/90 mt-0.5">
                       {third.count}표 · {third.percentage}%
                     </div>
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-24 sm:h-28" : "h-18 sm:h-20"
-                    } rounded-t-2xl bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 flex flex-col items-center justify-center shadow-[0_-8px_24px_rgba(234,88,12,0.28)]`}
+                      large ? "h-14 sm:h-16" : "h-14 sm:h-16"
+                    } rounded-t-2xl bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 flex flex-col items-center justify-center shadow-[0_-8px_22px_rgba(234,88,12,0.28)]`}
                   >
-                    <span className="font-poster text-2xl sm:text-3xl font-extrabold text-orange-950/85">
+                    <span className="font-poster text-xl sm:text-2xl font-extrabold text-orange-950/85 leading-none">
                       3
                     </span>
-                    <span className="text-[10px] font-black tracking-widest uppercase text-orange-950/75">
+                    <span className="text-[9px] font-black text-orange-950/75 mt-0.5">
                       동메달
                     </span>
                   </div>
                 </motion.div>
               ) : (
                 <div className="w-full flex flex-col items-center opacity-25">
-                  <div className="mb-2 text-zinc-500 text-sm font-bold">
+                  <div className="mb-1.5 text-zinc-500 text-xs font-bold">
                     {third ? "???" : "-"}
                   </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-24 sm:h-28" : "h-18 sm:h-20"
-                    } rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center`}
-                  >
-                    <span className="font-poster text-2xl text-white/30">3</span>
+                  <div className="w-full h-14 sm:h-16 rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
+                    <span className="font-poster text-xl text-white/30">3</span>
                   </div>
                 </div>
               )}
@@ -273,8 +261,8 @@ export function PodiumView({
         </div>
 
         {/* Podium Floor Line */}
-        <div className="max-w-2xl mx-auto h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-        <p className="text-center text-xs font-semibold text-zinc-400 mt-3">
+        <div className="max-w-xl mx-auto h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        <p className="text-center text-[11px] font-semibold text-zinc-400 mt-2">
           총 {totalVotes}표 참여
         </p>
       </div>
