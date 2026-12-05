@@ -34,6 +34,7 @@ export default function OnboardingPage() {
 
   // Profile fields
   const [nickname, setNickname] = useState("");
+  const [nicknameEmoji, setNicknameEmoji] = useState("🦦");
   const [mbti, setMbti] = useState("");
   const [age, setAge] = useState("");
   const [favoritePool, setFavoritePool] = useState("");
@@ -63,6 +64,7 @@ export default function OnboardingPage() {
         }
         setUser(data.user);
         setNickname(data.user.nickname || "");
+        setNicknameEmoji(data.user.nickname_emoji || "🦦");
       })
       .catch(() => router.replace("/"));
   }, [router]);
@@ -71,6 +73,15 @@ export default function OnboardingPage() {
     const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
     const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
     setNickname(`${adj} ${animal.name}`);
+    setNicknameEmoji(animal.emoji);
+  };
+
+  const handleNicknameChange = (val: string) => {
+    setNickname(val);
+    const matched = ANIMALS.find((a) => val.includes(a.name));
+    if (matched) {
+      setNicknameEmoji(matched.emoji);
+    }
   };
 
   const handleSubmitProfile = async (e: React.FormEvent) => {
@@ -95,6 +106,7 @@ export default function OnboardingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nickname: nickname.trim(),
+          nickname_emoji: nicknameEmoji,
           mbti: mbti.trim().toUpperCase(),
           age: age.trim(),
           favorite_pool: favoritePool.trim(),
@@ -243,7 +255,7 @@ export default function OnboardingPage() {
                   <div className="rounded-2xl bg-white/[0.04] border border-white/12 p-4 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                        <span>{user.nickname_emoji}</span>
+                        <span className="text-lg leading-none">{nicknameEmoji}</span>
                         <span>익명 게시판 닉네임</span>
                       </label>
                       <button
@@ -260,7 +272,7 @@ export default function OnboardingPage() {
                       type="text"
                       maxLength={14}
                       value={nickname}
-                      onChange={(e) => setNickname(e.target.value)}
+                      onChange={(e) => handleNicknameChange(e.target.value)}
                       placeholder="익명 게시판에서 쓸 닉네임 (2~14자)"
                       className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-3 text-sm font-bold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
                     />

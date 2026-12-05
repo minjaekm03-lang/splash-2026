@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, hashPin, isPinResetRequired, verifyPin } from "@/lib/auth";
+import { ANIMALS } from "@/lib/constants";
 import { db, toPublicUser } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
       typeof body.goal_2027 === "string" ? body.goal_2027.trim() : "";
     const requestedNickname =
       typeof body.nickname === "string" ? body.nickname.trim() : "";
+    const requestedEmoji =
+      typeof body.nickname_emoji === "string" ? body.nickname_emoji.trim() : "";
 
     if (!mbti || !age || !favorite_pool || !current_obsession || !goal_2027) {
       return NextResponse.json(
@@ -35,6 +38,7 @@ export async function POST(req: Request) {
     }
 
     let finalNickname: string | undefined = undefined;
+    let finalNicknameEmoji: string | undefined = undefined;
     let shouldLockNickname = false;
 
     if (!existingUser.nickname_locked) {
@@ -60,6 +64,9 @@ export async function POST(req: Request) {
       }
 
       finalNickname = nextNick;
+      const matchedAnimal = ANIMALS.find((a) => nextNick.includes(a.name));
+      finalNicknameEmoji =
+        requestedEmoji || matchedAnimal?.emoji || existingUser.nickname_emoji;
       shouldLockNickname = true;
     } else if (
       requestedNickname &&
@@ -78,6 +85,7 @@ export async function POST(req: Request) {
       current_obsession,
       goal_2027,
       nickname: finalNickname,
+      nickname_emoji: finalNicknameEmoji,
       lockNickname: shouldLockNickname,
     });
 

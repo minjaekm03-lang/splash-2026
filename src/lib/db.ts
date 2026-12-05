@@ -482,6 +482,7 @@ export const db = {
       current_obsession: string;
       goal_2027: string;
       nickname?: string;
+      nickname_emoji?: string;
       lockNickname?: boolean;
     }
   ): Promise<UserRecord | null> {
@@ -497,6 +498,9 @@ export const db = {
       if (payload.nickname) {
         updates.nickname = payload.nickname;
       }
+      if (payload.nickname_emoji) {
+        updates.nickname_emoji = payload.nickname_emoji;
+      }
       if (payload.lockNickname) {
         updates.nickname_locked = true;
       }
@@ -509,19 +513,29 @@ export const db = {
         .single();
       if (error) throw error;
 
-      if (payload.nickname) {
+      if (payload.nickname || payload.nickname_emoji) {
+        const postUpdates: Record<string, unknown> = {};
+        const threadUpdates: Record<string, unknown> = {};
+        if (payload.nickname) {
+          postUpdates.author_nickname = payload.nickname;
+          threadUpdates.initiator_nickname = payload.nickname;
+        }
+        if (payload.nickname_emoji) {
+          postUpdates.author_emoji = payload.nickname_emoji;
+          threadUpdates.initiator_emoji = payload.nickname_emoji;
+        }
         await Promise.all([
           getSupabase()
             .from("posts")
-            .update({ author_nickname: payload.nickname })
+            .update(postUpdates)
             .eq("author_id", userId),
           getSupabase()
             .from("comments")
-            .update({ author_nickname: payload.nickname })
+            .update(postUpdates)
             .eq("author_id", userId),
           getSupabase()
             .from("threads")
-            .update({ initiator_nickname: payload.nickname })
+            .update(threadUpdates)
             .eq("initiator_id", userId),
         ]);
       }
@@ -549,6 +563,18 @@ export const db = {
       }
       for (const t of store.threads) {
         if (t.initiator_id === userId) t.initiator_nickname = payload.nickname;
+      }
+    }
+    if (payload.nickname_emoji) {
+      user.nickname_emoji = payload.nickname_emoji;
+      for (const p of store.posts) {
+        if (p.author_id === userId) p.author_emoji = payload.nickname_emoji;
+      }
+      for (const c of store.comments) {
+        if (c.author_id === userId) c.author_emoji = payload.nickname_emoji;
+      }
+      for (const t of store.threads) {
+        if (t.initiator_id === userId) t.initiator_emoji = payload.nickname_emoji;
       }
     }
     if (payload.lockNickname) {
