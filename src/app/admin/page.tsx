@@ -14,6 +14,7 @@ import {
   Lock,
   Plus,
   Presentation,
+  RotateCcw,
   ShieldAlert,
   Trash2,
   Unlock,
@@ -203,6 +204,40 @@ export default function AdminPage() {
     }
   };
 
+  const handleResetData = async (scope: "activity" | "full") => {
+    const confirmText =
+      scope === "full"
+        ? "정말 [전체 초기화]를 진행할까요?\n\n김민재(관리자) 계정과 12개 질문만 남고,\n테스트 회원·투표·게시판·롤링페이퍼·익명쪽지가 전부 삭제됩니다!"
+        : "정말 [활동 데이터만 초기화]를 진행할까요?\n\n가입된 회원은 그대로 두고,\n투표·게시판·롤링페이퍼·익명쪽지만 전부 삭제됩니다!";
+
+    if (!window.confirm(confirmText)) return;
+    if (scope === "full") {
+      const check = window.prompt('실수 방지를 위해 "초기화"라고 입력해 주세요:');
+      if (check?.trim() !== "초기화") {
+        showToast("초기화가 취소되었습니다.");
+        return;
+      }
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/reset-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope }),
+      });
+      const result = await res.json();
+      if (res.ok) {
+        showToast(`🧹 ${result.message}`);
+        await loadOverview();
+      } else {
+        showToast(`⚠️ ${result.error || "초기화 실패"}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0B0B0E] flex items-center justify-center">
@@ -283,6 +318,9 @@ export default function AdminPage() {
               <h1 className="text-2xl sm:text-3xl font-black text-white">
                 송년회 당일 컨트롤 패널
               </h1>
+              <p className="text-xs text-zinc-400 mt-1">
+                발표 화면 입장 비밀번호: <strong className="text-[#FFD600] font-display">2026</strong> (당일 현장에서 공유!)
+              </p>
             </div>
 
             <Link
@@ -609,6 +647,48 @@ export default function AdminPage() {
             </div>
           </section>
         )}
+        {/* ================= 5. TEST DATA RESET ZONE ================= */}
+        <section className="rounded-[30px] bg-[#1A1217] border border-[#FF2E93]/35 p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-5 h-5 text-[#FF2E93]" />
+            <div>
+              <h2 className="text-lg font-black text-white">테스트 내용 초기화</h2>
+              <p className="text-xs text-zinc-400">
+                테스트가 끝나고 실제 모임원들에게 공유하기 전에 데이터를 깔끔하게 비울 수 있어요.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleResetData("activity")}
+              className="rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 p-4 text-left transition-all disabled:opacity-40"
+            >
+              <div className="text-sm font-black text-white">
+                활동 데이터만 초기화
+              </div>
+              <p className="text-xs text-zinc-400 mt-1">
+                가입된 회원·프로필은 유지하고, 투표·게시판·롤링페이퍼·쪽지만 비웁니다.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleResetData("full")}
+              className="rounded-2xl bg-[#FF2E93]/18 hover:bg-[#FF2E93]/30 border border-[#FF2E93]/50 p-4 text-left transition-all disabled:opacity-40"
+            >
+              <div className="text-sm font-black text-[#FF8EC4]">
+                전체 초기화 (처음 상태로)
+              </div>
+              <p className="text-xs text-zinc-300 mt-1">
+                김민재(2917)와 12개 질문만 남기고 테스트 회원과 모든 내용을 싹 비웁니다.
+              </p>
+            </button>
+          </div>
+        </section>
       </main>
     </div>
   );

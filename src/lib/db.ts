@@ -1190,4 +1190,69 @@ export const db = {
     writeLocalStore(store);
     return true;
   },
+
+  // ---------------- ADMIN DATA RESET ----------------
+  async resetData(scope: "activity" | "full"): Promise<void> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      // Delete activity tables (using neq on uuid with nil-uuid deletes all rows cleanly)
+      const nil = "00000000-0000-0000-0000-000000000000";
+      await sb.from("messages").delete().neq("id", nil);
+      await sb.from("threads").delete().neq("id", nil);
+      await sb.from("comments").delete().neq("id", nil);
+      await sb.from("posts").delete().neq("id", nil);
+      await sb.from("votes").delete().neq("id", nil);
+      await sb.from("rolling_papers").delete().neq("id", nil);
+
+      await sb
+        .from("app_settings")
+        .update({ voting_closed: false, results_revealed: false, updated_at: now })
+        .eq("id", 1);
+
+      if (scope === "full") {
+        // Delete all non-admin users, and reset admin's profile completion cleanly
+        await sb.from("users").delete().neq("name", ADMIN_NAME);
+        await sb
+          .from("users")
+          .update({
+            profile_completed: false,
+            nickname_locked: false,
+            mbti: "",
+            age: "",
+            favorite_pool: "",
+            current_obsession: "",
+            goal_2027: "",
+          })
+          .eq("name", ADMIN_NAME);
+      }
+      return;
+    }
+
+    const store = readLocalStore();
+    store.votes = [];
+    store.posts = [];
+    store.comments = [];
+    store.threads = [];
+    store.messages = [];
+    store.rolling_papers = [];
+    store.settings = {
+      voting_closed: false,
+      results_revealed: false,
+      updated_at: now,
+    };
+    if (scope === "full") {
+      store.users = store.users.filter((u) => u.name === ADMIN_NAME);
+      for (const u of store.users) {
+        u.profile_completed = false;
+        u.nickname_locked = false;
+        u.mbti = "";
+        u.age = "";
+        u.favorite_pool = "";
+        u.current_obsession = "";
+        u.goal_2027 = "";
+      }
+    }
+    writeLocalStore(store);
+  },
 };

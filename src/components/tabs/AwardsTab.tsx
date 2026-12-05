@@ -196,15 +196,13 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
           </button>
         </div>
 
-        {(resultsRevealed || currentUser.is_admin) && (
-          <Link
-            href="/present"
-            className="px-3 sm:px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-[0_6px_22px_rgba(255,46,147,0.35)] hover:brightness-110 transition-all shrink-0 whitespace-nowrap"
-          >
-            <Presentation className="w-3.5 h-3.5 shrink-0" />
-            발표 모드
-          </Link>
-        )}
+        <Link
+          href="/present"
+          className="px-3 sm:px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-[0_6px_22px_rgba(255,46,147,0.35)] hover:brightness-110 transition-all shrink-0 whitespace-nowrap"
+        >
+          <Presentation className="w-3.5 h-3.5 shrink-0" />
+          발표 화면
+        </Link>
       </div>
 
       {/* ================= SUB-TAB 1: VOTING STORY FLOW ================= */}
@@ -455,13 +453,20 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                   송년회 현장에서 다 같이 두근두근 공개할 예정이에요.
                 </p>
               </div>
-              <div className="relative z-10 pt-2">
+              <div className="relative z-10 pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                <Link
+                  href="/present"
+                  className="px-6 py-3 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white font-black text-sm hover:brightness-110 transition-all flex items-center gap-1.5 shadow-[0_8px_24px_rgba(255,46,147,0.35)]"
+                >
+                  <Presentation className="w-4 h-4" />
+                  비밀번호로 발표 화면 입장하기
+                </Link>
                 <button
                   type="button"
                   onClick={() => setSubTab("vote")}
-                  className="px-6 py-3 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 transition-all"
+                  className="px-5 py-3 rounded-full bg-white/[0.08] text-white font-bold text-sm hover:bg-white/[0.15] transition-all"
                 >
-                  내 투표 확인 / 수정하러 가기 ({answeredCount}/{questions.length})
+                  내 투표 확인 ({answeredCount}/{questions.length})
                 </button>
               </div>
             </div>

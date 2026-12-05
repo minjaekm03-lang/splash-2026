@@ -66,7 +66,7 @@ export async function GET() {
       questions,
       posts: posts.map((p) => ({
         id: p.id,
-        title: p.title,
+        title: p.title || p.content,
         author_nickname: p.author_nickname,
         author_emoji: p.author_emoji,
         like_count: p.likes.length,

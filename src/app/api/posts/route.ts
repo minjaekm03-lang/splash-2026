@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import type { PublicPost } from "@/lib/types";
-
+import type { PublicComment, PublicPost } from "@/lib/types";
 
 export async function GET() {
   try {
@@ -16,23 +15,38 @@ export async function GET() {
       db.getAllComments(),
     ]);
 
-    const commentCountByPost = new Map<string, number>();
+    const commentsByPost = new Map<string, PublicComment[]>();
     for (const c of allComments) {
-      commentCountByPost.set(c.post_id, (commentCountByPost.get(c.post_id) || 0) + 1);
+      const list = commentsByPost.get(c.post_id) || [];
+      list.push({
+        id: c.id,
+        post_id: c.post_id,
+        parent_id: c.parent_id,
+        author_nickname: c.author_nickname,
+        author_emoji: c.author_emoji,
+        content: c.content,
+        created_at: c.created_at,
+        is_mine: c.author_id === session.userId,
+      });
+      commentsByPost.set(c.post_id, list);
     }
 
-    const publicPosts: PublicPost[] = posts.map((p) => ({
-      id: p.id,
-      author_nickname: p.author_nickname,
-      author_emoji: p.author_emoji,
-      title: p.title,
-      content: p.content,
-      like_count: p.likes.length,
-      liked_by_me: p.likes.includes(session.userId),
-      comment_count: commentCountByPost.get(p.id) || 0,
-      created_at: p.created_at,
-      is_mine: p.author_id === session.userId,
-    }));
+    const publicPosts: PublicPost[] = posts.map((p) => {
+      const postComments = commentsByPost.get(p.id) || [];
+      return {
+        id: p.id,
+        author_nickname: p.author_nickname,
+        author_emoji: p.author_emoji,
+        title: p.title,
+        content: p.content,
+        like_count: p.likes.length,
+        liked_by_me: p.likes.includes(session.userId),
+        comment_count: postComments.length,
+        created_at: p.created_at,
+        is_mine: p.author_id === session.userId,
+        comments: postComments,
+      };
+    });
 
     return NextResponse.json({ posts: publicPosts });
   } catch (err) {
@@ -60,9 +74,9 @@ export async function POST(req: Request) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const content = typeof body.content === "string" ? body.content.trim() : "";
 
-    if (!title || !content) {
+    if (!content) {
       return NextResponse.json(
-        { error: "제목과 내용을 모두 입력해 주세요." },
+        { error: "내용을 입력해 주세요." },
         { status: 400 }
       );
     }
@@ -86,6 +100,7 @@ export async function POST(req: Request) {
       comment_count: 0,
       created_at: created.created_at,
       is_mine: true,
+      comments: [],
     };
 
     return NextResponse.json({ post: publicPost }, { status: 201 });

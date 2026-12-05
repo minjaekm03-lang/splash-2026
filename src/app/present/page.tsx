@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
@@ -14,15 +13,20 @@ import {
   PartyPopper,
   Sparkles,
   Trophy,
+  Unlock,
 } from "lucide-react";
+import { PinInput } from "@/components/PinInput";
 import { PodiumView } from "@/components/PodiumView";
 import { getPalette } from "@/lib/constants";
 import type { QuestionResult } from "@/lib/types";
 
 export default function PresentPage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [locked, setLocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [passcode, setPasscode] = useState("");
+  const [passError, setPassError] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+
   const [results, setResults] = useState<QuestionResult[]>([]);
   // slideIndex = -1 is Opening Cover, 0..results.length-1 are questions
   const [slideIndex, setSlideIndex] = useState(-1);
@@ -30,21 +34,43 @@ export default function PresentPage() {
   const [revealStage, setRevealStage] = useState(0);
 
   useEffect(() => {
-    fetch("/api/results", { cache: "no-store" })
-      .then(async (r) => {
-        if (r.status === 401) {
-          router.replace("/");
-          return;
-        }
-        const data = await r.json();
-        if (!data.revealed && !data.previewAsAdmin) {
-          setLocked(true);
-        } else {
+    fetch("/api/present/unlock", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.unlocked) {
+          setUnlocked(true);
           setResults(data.results || []);
         }
       })
       .finally(() => setLoading(false));
-  }, [router]);
+  }, []);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(passcode)) {
+      setPassError("입장 비밀번호 숫자 4자리를 입력해 주세요.");
+      return;
+    }
+    setUnlocking(true);
+    setPassError("");
+    try {
+      const res = await fetch("/api/present/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: passcode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPassError(data.error || "비밀번호가 틀렸습니다.");
+        setPasscode("");
+        return;
+      }
+      setUnlocked(true);
+      setResults(data.results || []);
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   const fireCelebration = useCallback(() => {
     confetti({
@@ -75,6 +101,7 @@ export default function PresentPage() {
   const isFreeQuestion = currentResult?.question.question_type === "free";
 
   const handleAdvance = useCallback(() => {
+    if (!unlocked) return;
     if (slideIndex === -1) {
       setSlideIndex(0);
       setRevealStage(0);
@@ -92,7 +119,6 @@ export default function PresentPage() {
       return;
     }
 
-    // Smart step reveal: 3rd -> 2nd -> 1st (+ 4th~end + all reasons all at once!)
     const count = currentResult.rankings.length;
     if (revealStage < 3) {
       let nextStage = revealStage + 1;
@@ -113,6 +139,7 @@ export default function PresentPage() {
       }
     }
   }, [
+    unlocked,
     slideIndex,
     currentResult,
     isFreeQuestion,
@@ -122,7 +149,7 @@ export default function PresentPage() {
   ]);
 
   const handleBack = useCallback(() => {
-    if (slideIndex <= -1) return;
+    if (!unlocked || slideIndex <= -1) return;
     if (slideIndex === 0) {
       setSlideIndex(-1);
       setRevealStage(0);
@@ -130,9 +157,10 @@ export default function PresentPage() {
     }
     setSlideIndex((i) => i - 1);
     setRevealStage(3);
-  }, [slideIndex]);
+  }, [unlocked, slideIndex]);
 
   useEffect(() => {
+    if (!unlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
@@ -144,7 +172,7 @@ export default function PresentPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleAdvance, handleBack]);
+  }, [unlocked, handleAdvance, handleBack]);
 
   if (loading) {
     return (
@@ -154,28 +182,81 @@ export default function PresentPage() {
     );
   }
 
-  if (locked) {
+  // ================= PASSCODE GATE (4-DIGIT CODE: 2026) =================
+  if (!unlocked) {
     return (
-      <div className="min-h-screen bg-[#09090C] flex flex-col items-center justify-center px-4 text-center space-y-5">
-        <div className="w-16 h-16 rounded-3xl bg-[#FFD600]/15 border border-[#FFD600]/40 flex items-center justify-center">
-          <Lock className="w-7 h-7 text-[#FFD600]" />
+      <main className="relative min-h-screen bg-[#09090D] noise-overlay text-white flex flex-col items-center justify-center px-4 py-8 overflow-hidden">
+        <div className="pointer-events-none fixed inset-0 overflow-hidden">
+          <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[500px] h-[360px] rounded-full bg-[#FFD600]/18 blur-[130px]" />
+          <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#FF2E93]/18 blur-[130px]" />
         </div>
-        <h1 className="text-2xl font-black text-white">
-          송년회 당일 공개 전입니다!
-        </h1>
-        <p className="text-sm text-zinc-400">
-          관리자(김민재)가 결과 공개를 활성화하면 발표 화면을 볼 수 있어요.
-        </p>
-        <Link
-          href="/home"
-          className="px-6 py-3 rounded-full bg-[#1ED760] text-black font-black text-sm"
-        >
-          라운지로 돌아가기
-        </Link>
-      </div>
+
+        <div className="relative z-10 w-full max-w-sm space-y-6">
+          <Link
+            href="/home"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-white"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            라운지로 돌아가기
+          </Link>
+
+          <motion.form
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            onSubmit={handleUnlock}
+            className="rounded-[32px] bg-[#14141C]/95 backdrop-blur-2xl border border-white/15 p-6 sm:p-7 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
+          >
+            <div className="text-center space-y-2.5">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FFD600]/15 border border-[#FFD600]/40 flex items-center justify-center">
+                <Lock className="w-6 h-6 text-[#FFD600]" />
+              </div>
+              <h1 className="font-poster text-2xl font-extrabold text-white">
+                2026 SPLASH 발표 화면
+              </h1>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                송년회 현장에서 공개되는 입장 비밀번호 4자리를 입력하면
+                <br />
+                어워즈 결과 발표 화면을 보실 수 있어요!
+              </p>
+            </div>
+
+            <PinInput
+              label="발표 화면 입장 비밀번호 (숫자 4자리)"
+              value={passcode}
+              onChange={(val) => {
+                setPasscode(val);
+                setPassError("");
+              }}
+              autoFocus
+            />
+
+            {passError && (
+              <div className="rounded-2xl bg-[#FF2E93]/12 border border-[#FF2E93]/40 px-3.5 py-2.5 text-xs font-semibold text-[#FF7AB8] text-center">
+                ⚠️ {passError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={unlocking || passcode.length < 4}
+              className="w-full py-4 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all shadow-[0_10px_28px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+            >
+              {unlocking ? (
+                <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />
+              ) : (
+                <>
+                  <Unlock className="w-4 h-4" />
+                  입장하기
+                </>
+              )}
+            </button>
+          </motion.form>
+        </div>
+      </main>
     );
   }
 
+  // ================= UNLOCKED PRESENTATION STAGE =================
   const activePalette = currentResult
     ? getPalette(currentResult.question.theme_index)
     : getPalette(0);
@@ -200,7 +281,6 @@ export default function PresentPage() {
 
   return (
     <div className="relative min-h-screen bg-[#09090D] noise-overlay text-white flex flex-col overflow-x-hidden">
-      {/* Dynamic Ambient Stage Lights */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className="absolute -top-36 left-1/2 -translate-x-1/2 w-[700px] h-[420px] rounded-full blur-[150px] transition-colors duration-700 opacity-30"
@@ -209,7 +289,7 @@ export default function PresentPage() {
         <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-[#FF2E93]/15 blur-[140px]" />
       </div>
 
-      {/* ================= TOP STAGE BAR ================= */}
+      {/* Top Stage Bar */}
       <header className="relative z-20 px-4 sm:px-8 h-16 flex items-center justify-between border-b border-white/10 bg-black/40 backdrop-blur-xl">
         <Link
           href="/home"
@@ -258,11 +338,10 @@ export default function PresentPage() {
         </div>
       )}
 
-      {/* ================= MAIN STAGE CANVAS ================= */}
+      {/* Main Stage Canvas */}
       <main className="relative z-10 flex-1 flex flex-col justify-center max-w-5xl w-full mx-auto px-4 sm:px-8 py-6">
         <AnimatePresence mode="wait">
           {slideIndex === -1 ? (
-            /* ---------- OPENING COVER SLIDE ---------- */
             <motion.div
               key="intro"
               initial={{ opacity: 0, scale: 0.94 }}
@@ -302,7 +381,6 @@ export default function PresentPage() {
               </div>
             </motion.div>
           ) : currentResult ? (
-            /* ---------- QUESTION PODIUM / FINALE SLIDE ---------- */
             <motion.div
               key={currentResult.question.id}
               initial={{ opacity: 0, y: 20 }}
@@ -310,7 +388,6 @@ export default function PresentPage() {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-6"
             >
-              {/* Question Billboard (clean, no English cringe tags) */}
               <div
                 className={`rounded-[32px] bg-gradient-to-br ${activePalette.gradient} p-6 sm:p-8 border border-white/20 shadow-2xl text-center`}
                 style={{ boxShadow: `0 20px 60px -15px ${activePalette.glow}` }}
@@ -324,7 +401,6 @@ export default function PresentPage() {
                 </h2>
               </div>
 
-              {/* Podium + 4th~End + All Reasons automatically displayed together */}
               <PodiumView
                 result={currentResult}
                 revealStage={isFreeQuestion ? 3 : revealStage}
@@ -335,7 +411,7 @@ export default function PresentPage() {
         </AnimatePresence>
       </main>
 
-      {/* ================= BOTTOM MC CONTROL DOCK ================= */}
+      {/* Bottom MC Control Dock */}
       {slideIndex >= 0 && (
         <footer className="sticky bottom-0 z-20 px-4 sm:px-8 py-4 border-t border-white/10 bg-black/75 backdrop-blur-xl">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
