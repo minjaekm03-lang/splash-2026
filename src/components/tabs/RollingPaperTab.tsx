@@ -564,8 +564,8 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
           <h2 className="text-2xl font-black text-white tracking-tight">
             익명 롤링페이퍼
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-300">
-            멤버를 선택해 2026년 한마디를 익명으로 남겨보세요.
+          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            올 한 해 함께한 멤버들에게 하고 싶었던 말을 익명 롤링페이퍼로 남겨주세요!
           </p>
         </div>
 
