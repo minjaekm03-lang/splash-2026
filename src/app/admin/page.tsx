@@ -126,7 +126,12 @@ export default function AdminPage() {
   }, [loadOverview]);
 
   const handleToggleSetting = async (
-    key: "voting_closed" | "results_revealed" | "rolling_papers_revealed",
+    key:
+      | "awards_open"
+      | "voting_closed"
+      | "results_revealed"
+      | "rolling_papers_revealed"
+      | "minigames_open",
     value: boolean
   ) => {
     setBusy(true);
@@ -138,7 +143,19 @@ export default function AdminPage() {
       });
       if (res.ok) {
         await loadOverview();
-        if (key === "voting_closed") {
+        if (key === "awards_open") {
+          showToast(
+            value
+              ? "🏆 모든 멤버에게 어워즈 투표가 오픈되었습니다!"
+              : "🔒 어워즈 투표를 다시 비공개(운영진 전용)로 잠갔습니다."
+          );
+        } else if (key === "minigames_open") {
+          showToast(
+            value
+              ? "🍻 모든 멤버에게 수우가 미니게임 팩이 공개되었습니다!"
+              : "🔒 미니게임 팩을 다시 비공개(운영진 전용)로 잠갔습니다."
+          );
+        } else if (key === "voting_closed") {
           showToast(value ? "🔒 투표가 마감되었습니다!" : "🔓 투표가 다시 열렸습니다!");
         } else if (key === "results_revealed") {
           showToast(
@@ -459,6 +476,99 @@ export default function AdminPage() {
               <Presentation className="w-4 h-4" />
               당일 발표용 화면 열기
             </Link>
+          </div>
+
+          {/* Pre-Launch Visibility Gates: Awards Open & Mini-Games Open */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* Awards Open Gate */}
+            <div
+              className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                settings.awards_open
+                  ? "bg-[#FFD600]/15 border-[#FFD600]/50"
+                  : "bg-white/[0.04] border-white/10"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-[#FFD600]">OPEN 1 · 사전 공개</div>
+                  <h2 className="text-lg font-black text-white mt-0.5">
+                    어워즈 투표 공개
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {settings.awards_open
+                      ? "모든 멤버가 어워즈 질문을 보고 투표할 수 있어요!"
+                      : "현재 김민재 · 원지영만 열람 가능 (나머지는 비공개 잠금)"}
+                  </p>
+                </div>
+                {settings.awards_open ? (
+                  <Unlock className="w-6 h-6 text-[#FFD600] shrink-0" />
+                ) : (
+                  <Lock className="w-6 h-6 text-zinc-400 shrink-0" />
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleToggleSetting("awards_open", !settings.awards_open)
+                }
+                className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                  settings.awards_open
+                    ? "bg-white/15 text-white border border-white/20"
+                    : "bg-[#FFD600] text-black shadow-[0_6px_20px_rgba(255,214,0,0.35)]"
+                }`}
+              >
+                {settings.awards_open
+                  ? "어워즈 다시 비공개로 잠그기"
+                  : "🏆 전체 멤버에게 어워즈 오픈"}
+              </button>
+            </div>
+
+            {/* Mini-Games Open Gate */}
+            <div
+              className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                settings.minigames_open
+                  ? "bg-[#FF2E93]/15 border-[#FF2E93]/50"
+                  : "bg-white/[0.04] border-white/10"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-[#FF7AB8]">OPEN 2 · 당일 공개</div>
+                  <h2 className="text-lg font-black text-white mt-0.5">
+                    미니게임 팩 공개
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {settings.minigames_open
+                      ? "모든 멤버가 진실·원샷 / 폭탄 / 라이어 게임을 플레이할 수 있어요!"
+                      : "현재 김민재 · 원지영만 열람 가능 (구체적인 질문 비공개 잠금)"}
+                  </p>
+                </div>
+                {settings.minigames_open ? (
+                  <Unlock className="w-6 h-6 text-[#FF7AB8] shrink-0" />
+                ) : (
+                  <Lock className="w-6 h-6 text-zinc-400 shrink-0" />
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleToggleSetting("minigames_open", !settings.minigames_open)
+                }
+                className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                  settings.minigames_open
+                    ? "bg-white/15 text-white border border-white/20"
+                    : "bg-[#FF2E93] text-white shadow-[0_6px_20px_rgba(255,46,147,0.35)]"
+                }`}
+              >
+                {settings.minigames_open
+                  ? "미니게임 다시 비공개로 잠그기"
+                  : "🍻 전체 멤버에게 미니게임 공개"}
+              </button>
+            </div>
           </div>
 
           {/* Primary Switches: Voting Close, Results Reveal & Rolling Paper Reveal */}

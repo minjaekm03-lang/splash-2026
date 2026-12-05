@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { ALLOWED_MEMBERS } from "@/lib/constants";
+import { ALLOWED_MEMBERS, MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 
@@ -11,13 +11,32 @@ export async function GET() {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
 
-    const [questions, myVotes, settings] = await Promise.all([
+    const settings = await db.getSettings();
+    const isOrganizer =
+      session.isAdmin || MANITO_VIEWERS.includes(session.name);
+
+    if (!settings.awards_open && !isOrganizer) {
+      return NextResponse.json({
+        locked: true,
+        previewAsOrganizer: false,
+        questions: [],
+        myVotes: [],
+        settings,
+      });
+    }
+
+    const [questions, myVotes] = await Promise.all([
       db.getQuestions(),
       db.getVotesByUser(session.userId),
-      db.getSettings(),
     ]);
 
-    return NextResponse.json({ questions, myVotes, settings });
+    return NextResponse.json({
+      locked: false,
+      previewAsOrganizer: !settings.awards_open && isOrganizer,
+      questions,
+      myVotes,
+      settings,
+    });
   } catch (err) {
     console.error("GET /api/votes error:", err);
     return NextResponse.json(
@@ -35,6 +54,14 @@ export async function POST(req: Request) {
     }
 
     const settings = await db.getSettings();
+    const isOrganizer =
+      session.isAdmin || MANITO_VIEWERS.includes(session.name);
+    if (!settings.awards_open && !isOrganizer) {
+      return NextResponse.json(
+        { error: "어워즈 투표는 아직 오픈 전이에요! 오픈 후 참여해 주세요." },
+        { status: 403 }
+      );
+    }
     if (settings.voting_closed) {
       return NextResponse.json(
         { error: "관리자가 투표를 마감했습니다. 더 이상 수정할 수 없어요!" },

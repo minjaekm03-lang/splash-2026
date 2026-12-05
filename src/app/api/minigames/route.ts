@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { ADMIN_NAME } from "@/lib/constants";
+import { ADMIN_NAME, MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import type {
   CustomDrinkCard,
@@ -24,8 +24,24 @@ export async function GET() {
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
+    const settings = await db.getSettings();
+    const isOrganizer =
+      session.isAdmin || MANITO_VIEWERS.includes(session.name);
+
+    if (!settings.minigames_open && !isOrganizer) {
+      return NextResponse.json({
+        locked: true,
+        previewAsOrganizer: false,
+        config: { cards: [], bombTopics: [], customLiarWords: [] },
+      });
+    }
+
     const config = await db.getMiniGameConfig();
-    return NextResponse.json({ config });
+    return NextResponse.json({
+      locked: false,
+      previewAsOrganizer: !settings.minigames_open && isOrganizer,
+      config,
+    });
   } catch (err) {
     console.error("GET /api/minigames error:", err);
     return NextResponse.json(

@@ -308,6 +308,7 @@ const BUCKET_PREFIX = "__BUCKET__:";
 const SUGGEST_PREFIX = "__SUGGEST__:";
 const MINIGAME_TITLE = "__MINIGAME_DATA__";
 const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
+const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -325,12 +326,17 @@ function isRollingRevealRow(raw: { title?: string | null }): boolean {
   return raw.title === ROLLING_REVEAL_TITLE;
 }
 
+function isExtraFlagsRow(raw: { title?: string | null }): boolean {
+  return raw.title === EXTRA_FLAGS_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
     isSuggestRow(raw) ||
     isMiniGameRow(raw) ||
-    isRollingRevealRow(raw)
+    isRollingRevealRow(raw) ||
+    isExtraFlagsRow(raw)
   );
 }
 
@@ -602,107 +608,182 @@ export const db = {
   },
 
   // ---------------- SETTINGS ----------------
-  async getRollingPapersRevealed(): Promise<boolean> {
+  async getExtraFlags(): Promise<{
+    rolling_papers_revealed: boolean;
+    awards_open: boolean;
+    minigames_open: boolean;
+  }> {
+    const defaults = {
+      rolling_papers_revealed: false,
+      awards_open: false,
+      minigames_open: false,
+    };
+
     if (isSupabaseConfigured()) {
-      const { data } = await getSupabase()
-        .from("posts")
-        .select("content")
-        .eq("title", ROLLING_REVEAL_TITLE)
-        .limit(1)
-        .maybeSingle();
-      return (data as { content?: string } | null)?.content === "true";
+      const sb = getSupabase();
+      const [{ data: extraRow }, { data: legacyRollingRow }] = await Promise.all([
+        sb
+          .from("posts")
+          .select("content")
+          .eq("title", EXTRA_FLAGS_TITLE)
+          .limit(1)
+          .maybeSingle(),
+        sb
+          .from("posts")
+          .select("content")
+          .eq("title", ROLLING_REVEAL_TITLE)
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      const legacyRolling =
+        (legacyRollingRow as { content?: string } | null)?.content === "true";
+
+      if (extraRow && (extraRow as { content?: string }).content) {
+        try {
+          const parsed = JSON.parse(
+            (extraRow as { content: string }).content
+          ) as Partial<typeof defaults>;
+          return {
+            rolling_papers_revealed:
+              typeof parsed.rolling_papers_revealed === "boolean"
+                ? parsed.rolling_papers_revealed
+                : legacyRolling,
+            awards_open: Boolean(parsed.awards_open),
+            minigames_open: Boolean(parsed.minigames_open),
+          };
+        } catch {
+          // fallback
+        }
+      }
+      return { ...defaults, rolling_papers_revealed: legacyRolling };
     }
+
     const store = readLocalStore();
-    const row = store.posts.find((p) => isRollingRevealRow(p));
-    return row ? row.content === "true" : Boolean(store.settings.rolling_papers_revealed);
+    const extraRow = store.posts.find((p) => isExtraFlagsRow(p));
+    const legacyRow = store.posts.find((p) => isRollingRevealRow(p));
+    const legacyRolling = legacyRow
+      ? legacyRow.content === "true"
+      : Boolean(store.settings.rolling_papers_revealed);
+    if (extraRow?.content) {
+      try {
+        const parsed = JSON.parse(extraRow.content) as Partial<typeof defaults>;
+        return {
+          rolling_papers_revealed:
+            typeof parsed.rolling_papers_revealed === "boolean"
+              ? parsed.rolling_papers_revealed
+              : legacyRolling,
+          awards_open: Boolean(parsed.awards_open),
+          minigames_open: Boolean(parsed.minigames_open),
+        };
+      } catch {
+        // fallback
+      }
+    }
+    return {
+      rolling_papers_revealed: legacyRolling,
+      awards_open: Boolean(store.settings.awards_open),
+      minigames_open: Boolean(store.settings.minigames_open),
+    };
   },
 
-  async setRollingPapersRevealed(
+  async updateExtraFlags(
     adminUserId: string,
-    revealed: boolean
-  ): Promise<boolean> {
-    const val = revealed ? "true" : "false";
+    partial: Partial<{
+      rolling_papers_revealed: boolean;
+      awards_open: boolean;
+      minigames_open: boolean;
+    }>
+  ): Promise<{
+    rolling_papers_revealed: boolean;
+    awards_open: boolean;
+    minigames_open: boolean;
+  }> {
+    const current = await this.getExtraFlags();
+    const next = { ...current, ...partial };
+    const serialized = JSON.stringify(next);
+
     if (isSupabaseConfigured()) {
       const sb = getSupabase();
       const { data: existing } = await sb
         .from("posts")
         .select("id")
-        .eq("title", ROLLING_REVEAL_TITLE)
+        .eq("title", EXTRA_FLAGS_TITLE)
         .limit(1)
         .maybeSingle();
 
       if (existing && (existing as { id: string }).id) {
         await sb
           .from("posts")
-          .update({ content: val })
+          .update({ content: serialized })
           .eq("id", (existing as { id: string }).id);
       } else {
         await sb.from("posts").insert({
           author_id: adminUserId,
           author_nickname: "관리자",
           author_emoji: "🔒",
-          title: ROLLING_REVEAL_TITLE,
-          content: val,
+          title: EXTRA_FLAGS_TITLE,
+          content: serialized,
           likes: [],
         });
       }
-      return revealed;
+      return next;
     }
 
     const store = readLocalStore();
-    store.settings.rolling_papers_revealed = revealed;
-    const existing = store.posts.find((p) => isRollingRevealRow(p));
+    store.settings.rolling_papers_revealed = next.rolling_papers_revealed;
+    store.settings.awards_open = next.awards_open;
+    store.settings.minigames_open = next.minigames_open;
+    const existing = store.posts.find((p) => isExtraFlagsRow(p));
     if (existing) {
-      existing.content = val;
+      existing.content = serialized;
     } else {
       store.posts.push({
         id: crypto.randomUUID(),
         author_id: adminUserId,
         author_nickname: "관리자",
         author_emoji: "🔒",
-        title: ROLLING_REVEAL_TITLE,
-        content: val,
+        title: EXTRA_FLAGS_TITLE,
+        content: serialized,
         likes: [],
         created_at: new Date().toISOString(),
       });
     }
     writeLocalStore(store);
-    return revealed;
+    return next;
   },
 
   async getSettings(): Promise<AppSettings> {
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
-      const [{ data }, rollingRevealed] = await Promise.all([
+      const [{ data }, extraFlags] = await Promise.all([
         getSupabase()
           .from("app_settings")
           .select("*")
           .eq("id", 1)
           .maybeSingle(),
-        this.getRollingPapersRevealed(),
+        this.getExtraFlags(),
       ]);
       if (data) {
         return {
           voting_closed: Boolean(data.voting_closed),
           results_revealed: Boolean(data.results_revealed),
-          rolling_papers_revealed: rollingRevealed,
+          ...extraFlags,
           updated_at: data.updated_at,
         };
       }
       return {
         voting_closed: false,
         results_revealed: false,
-        rolling_papers_revealed: rollingRevealed,
+        ...extraFlags,
         updated_at: new Date().toISOString(),
       };
     }
     const store = readLocalStore();
-    const row = store.posts.find((p) => isRollingRevealRow(p));
+    const extraFlags = await this.getExtraFlags();
     return {
       ...store.settings,
-      rolling_papers_revealed: row
-        ? row.content === "true"
-        : Boolean(store.settings.rolling_papers_revealed),
+      ...extraFlags,
     };
   },
 
@@ -712,27 +793,29 @@ export const db = {
     const now = new Date().toISOString();
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
-      const [{ data, error }, rollingRevealed] = await Promise.all([
+      const [{ data, error }, extraFlags] = await Promise.all([
         getSupabase()
           .from("app_settings")
           .update({ ...partial, updated_at: now })
           .eq("id", 1)
           .select("*")
           .single(),
-        this.getRollingPapersRevealed(),
+        this.getExtraFlags(),
       ]);
       if (error) throw error;
       return {
         voting_closed: Boolean(data.voting_closed),
         results_revealed: Boolean(data.results_revealed),
-        rolling_papers_revealed: rollingRevealed,
+        ...extraFlags,
         updated_at: data.updated_at,
       };
     }
     const store = readLocalStore();
+    const extraFlags = await this.getExtraFlags();
     store.settings = {
       ...store.settings,
       ...partial,
+      ...extraFlags,
       updated_at: now,
     };
     writeLocalStore(store);

@@ -42,6 +42,8 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState("");
   const [loading, setLoading] = useState(true);
+  const [awardsLocked, setAwardsLocked] = useState(false);
+  const [awardsPreviewAsOrganizer, setAwardsPreviewAsOrganizer] = useState(false);
 
   // Results state
   const [results, setResults] = useState<QuestionResult[]>([]);
@@ -65,6 +67,8 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
       ]);
       if (votesRes.ok) {
         const data = await votesRes.json();
+        setAwardsLocked(Boolean(data.locked));
+        setAwardsPreviewAsOrganizer(Boolean(data.previewAsOrganizer));
         const qList: QuestionRecord[] = data.questions || [];
         const vMap = new Map<string, VoteRecord>();
         for (const v of (data.myVotes || []) as VoteRecord[]) {
@@ -176,10 +180,41 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     );
   }
 
+  if (awardsLocked) {
+    return (
+      <div className="pb-8">
+        <div className="rounded-[30px] bg-gradient-to-br from-[#FFD600]/16 via-[#14141C] to-[#1ED760]/12 border border-white/12 p-10 sm:p-14 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-[#FFD600]/15 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600]">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-display text-[11px] font-black tracking-[0.18em] uppercase text-[#FFD600]">
+              2026 SPLASH AWARDS
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              어워즈 투표 준비 중입니다!
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-sm mx-auto">
+              곧 어워즈 부문이 오픈됩니다.
+              <br />
+              투표가 열리면 단톡방으로 바로 안내해 드릴게요! 🏆
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const palette = currentQuestion ? getPalette(currentQuestion.theme_index) : getPalette(0);
 
   return (
     <div className="space-y-5 pb-8">
+      {awardsPreviewAsOrganizer && (
+        <div className="rounded-2xl bg-[#FFD600]/14 border border-[#FFD600]/40 px-4 py-2.5 text-xs font-extrabold text-[#FFD600] flex items-center justify-center gap-1.5 text-center">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          현재 일반 멤버 비공개 상태 (운영진 김민재 · 원지영 미리보기 중)
+        </div>
+      )}
       {/* Top Mode Switcher */}
       <div className="flex items-center justify-between gap-2">
         <div

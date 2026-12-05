@@ -51,6 +51,8 @@ export interface AppSettings {
   voting_closed: boolean;
   results_revealed: boolean;
   rolling_papers_revealed?: boolean;
+  awards_open?: boolean;
+  minigames_open?: boolean;
   updated_at: string;
 }
 

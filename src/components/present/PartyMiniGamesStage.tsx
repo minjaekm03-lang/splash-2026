@@ -8,6 +8,7 @@ import {
   Bomb,
   Check,
   Flame,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
@@ -77,6 +78,8 @@ export function PartyMiniGamesStage({
   const [gameTab, setGameTab] = useState<GameTab>("cards");
   const [config, setConfig] = useState<MiniGameConfig>(DEFAULT_MINIGAME_CONFIG);
   const [loadingConfig, setLoadingConfig] = useState(true);
+  const [gamesLocked, setGamesLocked] = useState(false);
+  const [previewAsOrganizer, setPreviewAsOrganizer] = useState(false);
 
   // Admin inline editor state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -113,6 +116,8 @@ export function PartyMiniGamesStage({
       const res = await fetch("/api/minigames", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
+        setGamesLocked(Boolean(data.locked));
+        setPreviewAsOrganizer(Boolean(data.previewAsOrganizer));
         if (data?.config) {
           setConfig(data.config);
         }
@@ -346,8 +351,39 @@ export function PartyMiniGamesStage({
     }, durationMs);
   };
 
+  if (!loadingConfig && gamesLocked) {
+    return (
+      <div className="pb-8">
+        <div className="rounded-[30px] bg-gradient-to-br from-[#FF2E93]/18 via-[#14141C] to-[#FFD600]/12 border border-white/12 p-10 sm:p-14 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-display text-[11px] font-black tracking-[0.18em] uppercase text-[#FF7AB8]">
+              SUUGA PARTY GAMES
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              송년회 당일 공개됩니다!
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-sm mx-auto">
+              진실·원샷 카드, 폭탄 돌리기, 라이어 게임은
+              <br />
+              12월 18일 수우가 현장에서 함께 즐겨요! 🍻
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-8">
+      {previewAsOrganizer && (
+        <div className="rounded-2xl bg-[#FFD600]/14 border border-[#FFD600]/40 px-4 py-2.5 text-xs font-extrabold text-[#FFD600] flex items-center justify-center gap-1.5 text-center">
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          현재 일반 멤버 비공개 상태 (운영진 김민재 · 원지영 미리보기 중)
+        </div>
+      )}
       {/* Header & 3-Game Switcher */}
       <div className="rounded-[26px] bg-[#14141C] border border-white/12 p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -27,8 +27,23 @@ export async function PATCH(req: Request) {
       partial.results_revealed = body.results_revealed;
     }
 
+    const extraPartial: Partial<{
+      rolling_papers_revealed: boolean;
+      awards_open: boolean;
+      minigames_open: boolean;
+    }> = {};
     if (typeof body.rolling_papers_revealed === "boolean") {
-      await db.setRollingPapersRevealed(user.id, body.rolling_papers_revealed);
+      extraPartial.rolling_papers_revealed = body.rolling_papers_revealed;
+    }
+    if (typeof body.awards_open === "boolean") {
+      extraPartial.awards_open = body.awards_open;
+    }
+    if (typeof body.minigames_open === "boolean") {
+      extraPartial.minigames_open = body.minigames_open;
+    }
+
+    if (Object.keys(extraPartial).length > 0) {
+      await db.updateExtraFlags(user.id, extraPartial);
     }
 
     const settings =

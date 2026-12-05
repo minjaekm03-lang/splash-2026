@@ -97,6 +97,8 @@ export function MainHomeTab({
   const [totalMembers, setTotalMembers] = useState(15);
   const [myVotesCount, setMyVotesCount] = useState<number | null>(null);
   const [totalQuestions, setTotalQuestions] = useState(12);
+  const [awardsLocked, setAwardsLocked] = useState(false);
+  const [minigamesLocked, setMinigamesLocked] = useState(false);
   const [myRollingCount, setMyRollingCount] = useState<number | null>(null);
   const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
   const [bucketCount, setBucketCount] = useState<number>(0);
@@ -124,7 +126,10 @@ export function MainHomeTab({
       fetch("/api/suggestions", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData]) => {
+      fetch("/api/minigames", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData, miniData]) => {
       if (!active) return;
 
       if (mData?.excluded) {
@@ -142,10 +147,22 @@ export function MainHomeTab({
       }
 
       if (voteData) {
-        const qList = voteData.questions || [];
-        const vMap = voteData.myVotes || {};
-        setTotalQuestions(qList.length || 12);
-        setMyVotesCount(Object.keys(vMap).length);
+        if (voteData.locked) {
+          setAwardsLocked(true);
+          setMyVotesCount(null);
+        } else {
+          setAwardsLocked(false);
+          const qList = voteData.questions || [];
+          const vRaw = voteData.myVotes || [];
+          setTotalQuestions(qList.length || 12);
+          setMyVotesCount(
+            Array.isArray(vRaw) ? vRaw.length : Object.keys(vRaw).length
+          );
+        }
+      }
+
+      if (miniData) {
+        setMinigamesLocked(Boolean(miniData.locked));
       }
 
       if (rollData?.counts) {
@@ -424,9 +441,13 @@ export function MainHomeTab({
         {/* Awards Shortcut */}
         {(() => {
           const awardsIncomplete =
-            myVotesCount !== null && myVotesCount < totalQuestions;
+            !awardsLocked &&
+            myVotesCount !== null &&
+            myVotesCount < totalQuestions;
           const awardsDone =
-            myVotesCount !== null && myVotesCount >= totalQuestions;
+            !awardsLocked &&
+            myVotesCount !== null &&
+            myVotesCount >= totalQuestions;
           const remaining =
             myVotesCount !== null ? Math.max(0, totalQuestions - myVotesCount) : 0;
 
@@ -449,6 +470,11 @@ export function MainHomeTab({
                 </div>
 
                 <div className="flex items-center gap-1">
+                  {awardsLocked && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400 text-[10px] font-black">
+                      🔒 오픈 예정
+                    </span>
+                  )}
                   {awardsIncomplete && (
                     <span className="px-2 py-0.5 rounded-full bg-[#FF2E93] text-white text-[10px] font-black tracking-tight shadow-[0_0_10px_rgba(255,46,147,0.6)]">
                       투표 미완료
@@ -468,14 +494,18 @@ export function MainHomeTab({
                 </div>
                 <div
                   className={`text-[11px] font-bold mt-0.5 ${
-                    awardsIncomplete
+                    awardsLocked
+                      ? "text-zinc-500"
+                      : awardsIncomplete
                       ? "text-[#FF8EC4]"
                       : awardsDone
                       ? "text-[#1ED760]"
                       : "text-zinc-400"
                   }`}
                 >
-                  {myVotesCount !== null
+                  {awardsLocked
+                    ? "투표 오픈 준비 중"
+                    : myVotesCount !== null
                     ? awardsDone
                       ? "투표 완료! 🎉"
                       : `${myVotesCount}/${totalQuestions} 완료 · ${remaining}개 남음`
@@ -632,11 +662,20 @@ export function MainHomeTab({
             <Beer className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-black text-white">
-              수우가 미니게임 팩 🍻
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-black text-white">
+                수우가 미니게임 팩 🍻
+              </span>
+              {minigamesLocked && (
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400">
+                  🔒 당일 공개
+                </span>
+              )}
             </div>
             <div className="text-[11px] font-semibold text-zinc-300 truncate">
-              진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!
+              {minigamesLocked
+                ? "12월 18일 수우가 현장에서 오픈됩니다!"
+                : "진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!"}
             </div>
           </div>
         </div>
