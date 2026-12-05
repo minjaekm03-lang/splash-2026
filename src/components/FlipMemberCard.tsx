@@ -47,11 +47,17 @@ export function FlipMemberCard({
               : "from-zinc-700 via-zinc-800 to-zinc-900"
           } p-4 flex flex-col justify-between border ${
             member.profile_completed ? "border-white/15" : "border-white/10"
-          } shadow-xl transition-transform duration-300 group-hover:scale-[1.015]`}
+          } shadow-xl transition-opacity duration-150 ${
+            isFlipped ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
           style={{
             boxShadow: member.profile_completed
               ? `0 16px 40px -12px ${palette.glow}`
               : "0 12px 28px -10px rgba(0,0,0,0.65)",
+            transform: "rotateY(0deg) translateZ(1px)",
+            WebkitTransform: "rotateY(0deg) translateZ(1px)",
+            WebkitBackfaceVisibility: "hidden",
+            backfaceVisibility: "hidden",
           }}
         >
           {/* Abstract Spotify Kinetic Wave Graphic */}
@@ -147,9 +153,15 @@ export function FlipMemberCard({
 
         {/* ================= BACK FACE (Detailed Profile Card) ================= */}
         <div
-          className="absolute inset-0 backface-hidden rotate-y-180 rounded-[26px] overflow-hidden bg-[#14141A] border border-white/15 p-3 sm:p-4 flex flex-col justify-between gap-2 shadow-2xl"
+          className={`absolute inset-0 backface-hidden rounded-[26px] overflow-hidden bg-[#14141A] border border-white/15 p-3 sm:p-4 flex flex-col justify-between gap-2 shadow-2xl transition-opacity duration-150 ${
+            isFlipped ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
           style={{
             boxShadow: `0 18px 42px -14px ${palette.glow}`,
+            transform: "rotateY(180deg) translateZ(1px)",
+            WebkitTransform: "rotateY(180deg) translateZ(1px)",
+            WebkitBackfaceVisibility: "hidden",
+            backfaceVisibility: "hidden",
           }}
         >
           {/* Top Accent Strip */}
