@@ -189,62 +189,82 @@ function writeLocalStore(store: LocalStore): void {
 // ============================================================
 
 let supabaseSeeded = false;
+let supabaseSeedPromise: Promise<void> | null = null;
+
 async function ensureSupabaseSeeded(): Promise<void> {
   if (supabaseSeeded || !isSupabaseConfigured()) return;
-  const sb = getSupabase();
+  if (supabaseSeedPromise) return supabaseSeedPromise;
 
-  // 1. Ensure admin user 김민재 exists with initial PIN 2917
-  const { data: adminRow } = await sb
-    .from("users")
-    .select("id")
-    .eq("name", ADMIN_NAME)
-    .maybeSingle();
+  supabaseSeedPromise = (async () => {
+    const sb = getSupabase();
 
-  if (!adminRow) {
-    const { data: existingUsers } = await sb.from("users").select("nickname");
-    const existing = new Set((existingUsers || []).map((u: { nickname: string }) => u.nickname));
-    const { nickname, emoji } = pickUniqueNicknameFromList(existing);
-    await sb.from("users").insert({
-      name: ADMIN_NAME,
-      pin_hash: hashPin(ADMIN_INITIAL_PIN),
-      nickname,
-      nickname_emoji: emoji,
-      nickname_locked: false,
-      is_admin: true,
-      profile_completed: false,
-      mbti: "",
-      age: "",
-      favorite_pool: "",
-      current_obsession: "",
-      goal_2027: "",
-      card_theme: getMemberThemeIndex(ADMIN_NAME),
-    });
+    // 1. Ensure admin user 김민재 exists with initial PIN 2917 (name is UNIQUE)
+    const { data: adminRow } = await sb
+      .from("users")
+      .select("id")
+      .eq("name", ADMIN_NAME)
+      .maybeSingle();
+
+    if (!adminRow) {
+      const { data: existingUsers } = await sb.from("users").select("nickname");
+      const existing = new Set(
+        (existingUsers || []).map((u: { nickname: string }) => u.nickname)
+      );
+      const { nickname, emoji } = pickUniqueNicknameFromList(existing);
+      await sb.from("users").upsert(
+        {
+          name: ADMIN_NAME,
+          pin_hash: hashPin(ADMIN_INITIAL_PIN),
+          nickname,
+          nickname_emoji: emoji,
+          nickname_locked: false,
+          is_admin: true,
+          profile_completed: false,
+          mbti: "",
+          age: "",
+          favorite_pool: "",
+          current_obsession: "",
+          goal_2027: "",
+          card_theme: getMemberThemeIndex(ADMIN_NAME),
+        },
+        { onConflict: "name", ignoreDuplicates: true }
+      );
+    }
+
+    // 2. Ensure default 12 questions exist if table is empty (only insert missing texts)
+    const { data: existingQuestions } = await sb
+      .from("questions")
+      .select("id, text");
+
+    if (!existingQuestions || existingQuestions.length === 0) {
+      await sb.from("questions").insert(
+        DEFAULT_QUESTIONS.map((q) => ({
+          order_index: q.order_index,
+          text: q.text,
+          tag: q.tag,
+          question_type: q.question_type,
+          placeholder: q.placeholder,
+          theme_index: q.theme_index,
+        }))
+      );
+    }
+
+    // 3. Ensure app_settings row id=1 exists
+    await sb
+      .from("app_settings")
+      .upsert(
+        { id: 1, voting_closed: false, results_revealed: false },
+        { onConflict: "id", ignoreDuplicates: true }
+      );
+
+    supabaseSeeded = true;
+  })();
+
+  try {
+    await supabaseSeedPromise;
+  } finally {
+    supabaseSeedPromise = null;
   }
-
-  // 2. Ensure default 12 questions exist if table is empty
-  const { count } = await sb
-    .from("questions")
-    .select("*", { count: "exact", head: true });
-
-  if (!count || count === 0) {
-    await sb.from("questions").insert(
-      DEFAULT_QUESTIONS.map((q) => ({
-        order_index: q.order_index,
-        text: q.text,
-        tag: q.tag,
-        question_type: q.question_type,
-        placeholder: q.placeholder,
-        theme_index: q.theme_index,
-      }))
-    );
-  }
-
-  // 3. Ensure app_settings row id=1 exists
-  await sb
-    .from("app_settings")
-    .upsert({ id: 1, voting_closed: false, results_revealed: false }, { onConflict: "id", ignoreDuplicates: true });
-
-  supabaseSeeded = true;
 }
 
 // ============================================================
