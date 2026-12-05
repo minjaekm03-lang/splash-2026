@@ -510,7 +510,7 @@ export default function OnboardingPage() {
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <p className="text-[11px] text-zinc-500">
-                    메인 화면(멤버카드 탭)에서도 언제든 다시 확인할 수 있어요.
+                    메인 화면에서도 언제든 다시 확인할 수 있어요.
                   </p>
                 </div>
               )}

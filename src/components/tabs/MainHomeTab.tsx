@@ -1,0 +1,535 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import confetti from "canvas-confetti";
+import {
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Gift,
+  Layers,
+  ListChecks,
+  MessageCircle,
+  MessageSquare,
+  Send,
+  Sparkles,
+  StickyNote,
+  Trophy,
+  X,
+} from "lucide-react";
+import { MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
+import type {
+  ManitoAssignmentRecord,
+  MemberCardData,
+  PublicUser,
+} from "@/lib/types";
+
+type NavTabId = "members" | "awards" | "rolling" | "board" | "messages";
+
+interface MainHomeTabProps {
+  currentUser: PublicUser;
+  unreadCount: number;
+  onNavigateTab: (tab: NavTabId) => void;
+  onStartAnonymousChat: (memberName: string) => void;
+}
+
+function getDDayBadge(): { label: string; isToday: boolean } {
+  const now = new Date();
+  const kstOffsetMs = 9 * 60 * 60 * 1000;
+  const nowKst = new Date(now.getTime() + kstOffsetMs);
+  const todayUtcMidnight = Date.UTC(
+    nowKst.getUTCFullYear(),
+    nowKst.getUTCMonth(),
+    nowKst.getUTCDate()
+  );
+  const eventUtcMidnight = Date.UTC(
+    PARTY_EVENT.year,
+    PARTY_EVENT.month - 1,
+    PARTY_EVENT.day
+  );
+  const diffDays = Math.round(
+    (eventUtcMidnight - todayUtcMidnight) / (1000 * 60 * 60 * 24)
+  );
+
+  if (diffDays === 0) return { label: "D-DAY 🎉", isToday: true };
+  if (diffDays > 0) return { label: `D-${diffDays}`, isToday: false };
+  return { label: `D+${Math.abs(diffDays)}`, isToday: false };
+}
+
+export function MainHomeTab({
+  currentUser,
+  unreadCount,
+  onNavigateTab,
+  onStartAnonymousChat,
+}: MainHomeTabProps) {
+  const dday = useMemo(() => getDDayBadge(), []);
+
+  // Manito privacy state
+  const [manitoName, setManitoName] = useState<string | null>(null);
+  const [manitoRevealedOnce, setManitoRevealedOnce] = useState(false);
+  const [manitoVisible, setManitoVisible] = useState(false);
+  const [manitoLoading, setManitoLoading] = useState(false);
+  const [manitoExcluded, setManitoExcluded] = useState(false);
+
+  // Full Manito table modal (strictly 김민재 & 원지영 only)
+  const canViewAllManito =
+    currentUser.is_admin || MANITO_VIEWERS.includes(currentUser.name);
+  const [allManitoOpen, setAllManitoOpen] = useState(false);
+  const [allManitoList, setAllManitoList] = useState<ManitoAssignmentRecord[]>([]);
+  const [allManitoLoading, setAllManitoLoading] = useState(false);
+
+  // Lightweight live progress stats for quick cards
+  const [completedMembers, setCompletedMembers] = useState<number | null>(null);
+  const [totalMembers, setTotalMembers] = useState(15);
+  const [myVotesCount, setMyVotesCount] = useState<number | null>(null);
+  const [totalQuestions, setTotalQuestions] = useState(12);
+  const [myRollingCount, setMyRollingCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([
+      fetch("/api/manito", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch("/api/members", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch("/api/votes", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch("/api/rolling-papers", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([mData, memData, voteData, rollData]) => {
+      if (!active) return;
+
+      if (mData?.excluded) {
+        setManitoExcluded(true);
+      } else if (mData?.manito) {
+        setManitoExcluded(false);
+        setManitoName(mData.manito.receiver_name);
+        setManitoRevealedOnce(Boolean(mData.manito.revealed));
+      }
+
+      if (memData?.members) {
+        const list: MemberCardData[] = memData.members;
+        setTotalMembers(list.length || 15);
+        setCompletedMembers(list.filter((m) => m.profile_completed).length);
+      }
+
+      if (voteData) {
+        const qList = voteData.questions || [];
+        const vMap = voteData.myVotes || {};
+        setTotalQuestions(qList.length || 12);
+        setMyVotesCount(Object.keys(vMap).length);
+      }
+
+      if (rollData?.counts) {
+        setMyRollingCount(rollData.counts[currentUser.name] || 0);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser.name]);
+
+  const handleOpenAllManito = async () => {
+    if (!canViewAllManito) return;
+    setAllManitoOpen(true);
+    setAllManitoLoading(true);
+    try {
+      const res = await fetch("/api/manito/all", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setAllManitoList(data.assignments || []);
+      }
+    } finally {
+      setAllManitoLoading(false);
+    }
+  };
+
+  const handleToggleManito = async () => {
+    if (manitoVisible) {
+      setManitoVisible(false);
+      return;
+    }
+    if (!manitoRevealedOnce) {
+      setManitoLoading(true);
+      try {
+        const res = await fetch("/api/manito", { method: "POST" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.manito) {
+            setManitoName(data.manito.receiver_name);
+            setManitoRevealedOnce(true);
+            confetti({
+              particleCount: 65,
+              spread: 65,
+              origin: { y: 0.4 },
+              colors: ["#1ED760", "#FFD600", "#00E5FF", "#FFFFFF"],
+            });
+          }
+        }
+      } finally {
+        setManitoLoading(false);
+      }
+    }
+    setManitoVisible(true);
+  };
+
+  return (
+    <div className="space-y-4 pb-8">
+      {/* ================= 1. HERO PARTY SCHEDULE & NAVER MAP ================= */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#1ED760]/22 via-[#00E5FF]/14 to-[#14141C] border border-white/12 p-5 sm:p-6 shadow-[0_18px_48px_rgba(0,0,0,0.55)]"
+      >
+        <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-[#1ED760]/18 blur-[80px]" />
+
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2">
+              <span
+                className={`px-2.5 py-1 rounded-full font-display text-[11px] font-black tracking-wide ${
+                  dday.isToday
+                    ? "bg-[#FFD600] text-black shadow-[0_0_16px_rgba(255,214,0,0.5)]"
+                    : "bg-[#1ED760] text-black"
+                }`}
+              >
+                {dday.label}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold tracking-widest uppercase text-zinc-300">
+                <Sparkles className="w-3 h-3 text-[#1ED760]" />
+                2026 SPLASH
+              </span>
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight pt-1">
+              {currentUser.name}님, 환영해요!
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-300">
+              수영모임 송년회 어워즈에 오신 걸 환영합니다 🏊‍♂️
+            </p>
+          </div>
+        </div>
+
+        {/* Venue & Time Card with Circular Map Emoji Button */}
+        <div className="relative z-10 mt-5 rounded-2xl bg-black/45 backdrop-blur-md border border-white/12 px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[11px] font-extrabold text-[#1ED760] tracking-wide">
+              송년회 일시 · 장소
+            </div>
+            <div className="text-sm sm:text-base font-black text-white truncate">
+              {PARTY_EVENT.dateLabel}
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-zinc-300 truncate">
+              {PARTY_EVENT.venueName}{" "}
+              <span className="text-zinc-400 font-semibold">
+                ({PARTY_EVENT.venueSub})
+              </span>
+            </div>
+          </div>
+
+          <a
+            href={PARTY_EVENT.naverMapUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="네이버지도에서 수우가 위치 보기"
+            title="네이버지도에서 수우가 위치 보기"
+            className="w-12 h-12 rounded-full bg-[#03C75A]/20 hover:bg-[#03C75A]/35 active:scale-95 border border-[#03C75A]/55 flex items-center justify-center text-2xl shrink-0 transition-all shadow-[0_6px_20px_rgba(3,199,90,0.28)]"
+          >
+            🗺️
+          </a>
+        </div>
+      </motion.div>
+
+      {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
+      {(!manitoExcluded || canViewAllManito) && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+          className="rounded-[24px] bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/12 to-[#14141A] border border-[#FFD600]/30 p-4 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#FFD600]/20 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
+              <Gift className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold text-[#FFD600]">
+                2026 송년회 마니또 (당일 선물 대상)
+              </p>
+              {manitoExcluded ? (
+                <p className="text-xs font-bold text-zinc-400 mt-0.5">
+                  현재 불참 처리되어 배정 대상에서 제외됨
+                </p>
+              ) : manitoVisible && manitoName ? (
+                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                  <span className="text-base sm:text-lg font-black text-white">
+                    {manitoName}님
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onStartAnonymousChat(manitoName)}
+                    className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#1ED760] text-black inline-flex items-center gap-1 hover:brightness-110"
+                  >
+                    <Send className="w-3 h-3" />
+                    익명 쪽지
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
+                  {manitoRevealedOnce
+                    ? "주변 사람 주의! 눌러서 다시 확인"
+                    : "버튼을 눌러 내 마니또를 확인하세요!"}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canViewAllManito && (
+              <button
+                type="button"
+                onClick={handleOpenAllManito}
+                className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
+              >
+                <ListChecks className="w-3.5 h-3.5 text-[#1ED760]" />
+                전체표
+              </button>
+            )}
+            {!manitoExcluded && (
+              <button
+                type="button"
+                disabled={manitoLoading}
+                onClick={handleToggleManito}
+                className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
+                  manitoVisible
+                    ? "bg-white/12 text-zinc-200 border border-white/15"
+                    : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
+                }`}
+              >
+                {manitoLoading ? (
+                  "확인 중..."
+                ) : manitoVisible ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    숨기기
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    확인하기
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* Members Card Shortcut */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab("members")}
+          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#1ED760]/45 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-[#1ED760]/18 border border-[#1ED760]/40 flex items-center justify-center text-[#1ED760]">
+              <Layers className="w-4 h-4" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              멤버카드
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+              {completedMembers !== null
+                ? `프로필 완성 ${completedMembers}/${totalMembers}명`
+                : "15명 3D 프로필 구경"}
+            </div>
+          </div>
+        </button>
+
+        {/* Awards Shortcut */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab("awards")}
+          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#FFD600]/45 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/18 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600]">
+              <Trophy className="w-4 h-4" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              2026 어워즈
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+              {myVotesCount !== null
+                ? myVotesCount >= totalQuestions
+                  ? "투표 완료! 🎉"
+                  : `내 투표 ${myVotesCount}/${totalQuestions}개`
+                : "12개 부문 투표하기"}
+            </div>
+          </div>
+        </button>
+
+        {/* Rolling Paper Shortcut */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab("rolling")}
+          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#7C3AED]/55 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between">
+            <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD]">
+              <StickyNote className="w-4 h-4" />
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              익명 롤링페이퍼
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+              {myRollingCount !== null
+                ? `내 롤링페이퍼 ${myRollingCount}개`
+                : "하고 싶었던 말 남기기"}
+            </div>
+          </div>
+        </button>
+
+        {/* Anonymous DM Shortcut */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab("messages")}
+          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#FF2E93]/50 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between">
+            <div className="relative w-9 h-9 rounded-xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
+              <MessageCircle className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF2E93] text-white text-[10px] font-black flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              익명 쪽지
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+              {unreadCount > 0
+                ? `새 쪽지 ${unreadCount}개 도착!`
+                : "마니또에게 쪽지 보내기"}
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* Anonymous Board Wide Shortcut */}
+      <button
+        type="button"
+        onClick={() => onNavigateTab("board")}
+        className="w-full text-left rounded-[22px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#00E5FF]/45 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/16 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF] shrink-0">
+            <MessageSquare className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-black text-white">익명 게시판</div>
+            <div className="text-[11px] font-semibold text-zinc-400 truncate">
+              {currentUser.nickname_emoji} {currentUser.nickname} 닉네임으로 자유롭게 수다 · 사진 공유
+            </div>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+      </button>
+
+      {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
+      <AnimatePresence>
+        {allManitoOpen && canViewAllManito && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAllManitoOpen(false)}
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[84vh] overflow-y-auto rounded-[28px] bg-[#14141A] border border-[#FFD600]/35 p-5 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-extrabold text-[#FFD600]">
+                    운영진 전용 (김민재 · 원지영)
+                  </div>
+                  <h3 className="text-lg font-black text-white">
+                    🎁 {allManitoList.length || 12}명 마니또 전체 매칭표
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAllManitoOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/[0.08] flex items-center justify-center text-zinc-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {allManitoLoading ? (
+                <div className="py-10 text-center text-xs text-zinc-400">
+                  불러오는 중...
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {allManitoList.map((row) => (
+                    <div
+                      key={row.giver_name}
+                      className="rounded-xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between text-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-white">
+                          {row.giver_name}
+                        </span>
+                        <span className="text-zinc-500 text-xs">→</span>
+                        <span className="font-black text-[#FFD600]">
+                          {row.receiver_name}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          row.revealed
+                            ? "bg-[#1ED760]/18 text-[#1ED760]"
+                            : "bg-white/[0.06] text-zinc-500"
+                        }`}
+                      >
+                        {row.revealed ? "확인함" : "미확인"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

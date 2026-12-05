@@ -18,6 +18,7 @@ import {
   UserPen,
   X,
 } from "lucide-react";
+import { MainHomeTab } from "@/components/tabs/MainHomeTab";
 import { MembersTab } from "@/components/tabs/MembersTab";
 import { AwardsTab } from "@/components/tabs/AwardsTab";
 import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
@@ -35,12 +36,12 @@ const MBTI_TYPES = [
   "ISFP", "ISFJ", "ISTP", "ISTJ",
 ] as const;
 
-type TabId = "members" | "awards" | "rolling" | "board" | "messages";
+type TabId = "main" | "members" | "awards" | "rolling" | "board" | "messages";
 
 export default function HomePage() {
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>("members");
+  const [activeTab, setActiveTab] = useState<TabId>("main");
   const [chatTarget, setChatTarget] = useState<string | null>(null);
   const [jumpThreadId, setJumpThreadId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -259,19 +260,29 @@ export default function HomePage() {
       {/* ================= TOP STICKY HEADER ================= */}
       <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
         <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#00E5FF] flex items-center justify-center text-black font-poster font-extrabold text-xs sm:text-sm shadow-[0_0_20px_rgba(30,215,96,0.35)] shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("main");
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              }
+            }}
+            className="flex items-center gap-2 shrink-0 text-left group active:scale-95 transition-transform"
+            aria-label="메인 화면으로 이동"
+          >
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#00E5FF] flex items-center justify-center text-black font-poster font-extrabold text-xs sm:text-sm shadow-[0_0_20px_rgba(30,215,96,0.35)] shrink-0 group-hover:brightness-110 transition-all">
               26
             </div>
             <div className="whitespace-nowrap">
-              <h1 className="font-poster text-sm sm:text-base font-extrabold tracking-tight leading-none whitespace-nowrap">
+              <h1 className="font-poster text-sm sm:text-base font-extrabold tracking-tight leading-none whitespace-nowrap group-hover:text-[#1ED760] transition-colors">
                 SPLASH
               </h1>
               <p className="text-[10px] font-semibold text-zinc-400 mt-0.5 whitespace-nowrap">
                 수영모임 송년회
               </p>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Admin Button — ONLY visible to 김민재 */}
@@ -360,6 +371,19 @@ export default function HomePage() {
 
       {/* ================= MAIN TAB CONTENT ================= */}
       <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
+        {activeTab === "main" && (
+          <MainHomeTab
+            currentUser={user}
+            unreadCount={unreadCount}
+            onNavigateTab={(tab) => {
+              setActiveTab(tab);
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              }
+            }}
+            onStartAnonymousChat={handleStartAnonymousChat}
+          />
+        )}
         {activeTab === "members" && (
           <MembersTab
             currentUser={user}
