@@ -33,9 +33,11 @@ export function FlipMemberCard({
     <div
       className="perspective-1200 w-full aspect-[3/4.85] sm:aspect-[3/4.25] cursor-pointer select-none group"
       onClick={handleToggle}
+      style={{ perspective: "1200px", WebkitPerspective: "1200px" }}
     >
       <motion.div
         className="relative w-full h-full preserve-3d"
+        style={{ transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" }}
         animate={{ rotateY: isFlipped ? 180 : 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 24 }}
       >
