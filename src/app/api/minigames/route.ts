@@ -3,8 +3,8 @@ import { getSession } from "@/lib/auth";
 import { ADMIN_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
 import type {
-  CustomChosungQuiz,
   CustomDrinkCard,
+  CustomLiarWord,
   DrinkCardCategory,
   MiniGameConfig,
 } from "@/lib/minigameDefaults";
@@ -52,8 +52,8 @@ export async function PUT(req: Request) {
     const body = await req.json();
     const rawCards = Array.isArray(body.cards) ? body.cards : [];
     const rawTopics = Array.isArray(body.bombTopics) ? body.bombTopics : [];
-    const rawQuizzes = Array.isArray(body.chosungQuizzes)
-      ? body.chosungQuizzes
+    const rawLiarWords = Array.isArray(body.customLiarWords)
+      ? body.customLiarWords
       : [];
 
     const cards: CustomDrinkCard[] = rawCards
@@ -76,22 +76,22 @@ export async function PUT(req: Request) {
       .map((t: string) => t.trim())
       .filter((t: string) => t.length > 0);
 
-    const chosungQuizzes: CustomChosungQuiz[] = rawQuizzes
+    const customLiarWords: CustomLiarWord[] = rawLiarWords
       .filter(
-        (q: unknown): q is Record<string, unknown> =>
-          Boolean(q) && typeof q === "object"
+        (w: unknown): w is Record<string, unknown> =>
+          Boolean(w) && typeof w === "object"
       )
-      .map((q: Record<string, unknown>, idx: number) => ({
-        id: typeof q.id === "string" && q.id ? q.id : `quiz-${Date.now()}-${idx}`,
-        chosung: typeof q.chosung === "string" ? q.chosung.trim() : "",
-        hint: typeof q.hint === "string" ? q.hint.trim() : "",
-        answer: typeof q.answer === "string" ? q.answer.trim() : "",
+      .map((w: Record<string, unknown>, idx: number) => ({
+        id: typeof w.id === "string" && w.id ? w.id : `liar-${Date.now()}-${idx}`,
+        category:
+          typeof w.category === "string" && w.category.trim()
+            ? w.category.trim()
+            : "⭐ 모임 커스텀",
+        word: typeof w.word === "string" ? w.word.trim() : "",
       }))
-      .filter(
-        (q: CustomChosungQuiz) => q.chosung.length > 0 && q.answer.length > 0
-      );
+      .filter((w: CustomLiarWord) => w.word.length > 0);
 
-    const config: MiniGameConfig = { cards, bombTopics, chosungQuizzes };
+    const config: MiniGameConfig = { cards, bombTopics, customLiarWords };
     const saved = await db.saveMiniGameConfig(user.id, config);
     return NextResponse.json({ ok: true, config: saved });
   } catch (err) {

@@ -11,18 +11,56 @@ export interface CustomDrinkCard {
   sub: string;
 }
 
-export interface CustomChosungQuiz {
+export interface CustomLiarWord {
   id: string;
-  chosung: string;
-  hint: string;
-  answer: string;
+  category: string;
+  word: string;
 }
 
 export interface MiniGameConfig {
   cards: CustomDrinkCard[];
   bombTopics: string[];
-  chosungQuizzes: CustomChosungQuiz[];
+  customLiarWords: CustomLiarWord[];
 }
+
+export const BUILTIN_LIAR_WORDS: Record<string, readonly string[]> = {
+  "🍕 음식·안주": [
+    "수육튀김", "삼겹살", "떡볶이", "치킨", "회",
+    "김치찌개", "라면", "초밥", "곱창", "마라탕",
+    "파전", "족발", "감자튀김", "국밥", "하이볼",
+    "피자", "냉면", "탕수육", "어묵탕", "육회",
+  ],
+  "📍 장소": [
+    "수영장", "노래방", "헬스장", "영화관", "공항",
+    "찜질방", "카페", "편의점", "한강공원", "PC방",
+    "놀이공원", "지하철", "제주도", "해수욕장", "병원",
+    "캠핑장", "백화점", "도서관",
+  ],
+  "🦁 동물": [
+    "수달", "돌고래", "펭귄", "햄스터", "고양이",
+    "강아지", "기린", "코끼리", "판다", "상어",
+    "거북이", "여우", "늑대", "문어", "고래",
+    "토끼", "원숭이", "북극곰",
+  ],
+  "🏊 스포츠·취미": [
+    "자유형", "접영", "평영", "배영", "오리발",
+    "축구", "배드민턴", "볼링", "클라이밍", "러닝",
+    "테니스", "골프", "스키", "등산", "캠핑",
+    "요가", "복싱", "서핑",
+  ],
+  "💼 직업": [
+    "수영강사", "유튜버", "의사", "경찰관", "소방관",
+    "바리스타", "셰프", "파일럿", "개발자", "변호사",
+    "선생님", "연예인", "마술사", "승무원", "운동선수",
+    "웹툰작가",
+  ],
+  "🎒 일상·물건": [
+    "수경", "이어폰", "스마트폰", "칫솔", "우산",
+    "보조배터리", "선글라스", "향수", "텀블러", "시계",
+    "거울", "베개", "드라이기", "카드지갑", "운동화",
+    "노트북", "자전거", "수영모",
+  ],
+};
 
 export const DEFAULT_MINIGAME_CONFIG: MiniGameConfig = {
   cards: [
@@ -71,12 +109,5 @@ export const DEFAULT_MINIGAME_CONFIG: MiniGameConfig = {
     "숙대 · 용산 안주/맛집 메뉴 대기",
     "우리 모임 멤버 이름 + 별명/장점 대기",
   ],
-  chosungQuizzes: [
-    { id: "q1", chosung: "ㅅㅇㄱ", hint: "오늘 송년회 장소!", answer: "수우가" },
-    { id: "q2", chosung: "ㅅㅇㅌㄱ", hint: "수우가 인기 안주!", answer: "수육튀김" },
-    { id: "q3", chosung: "ㅁㄴㄸ", hint: "오늘 송년회 비밀 이벤트", answer: "마니또" },
-    { id: "q4", chosung: "ㅇㄹㅂ", hint: "수영 필수 장비", answer: "오리발" },
-    { id: "q5", chosung: "ㅍㄹㅌ", hint: "수영 턴 기술", answer: "플립턴" },
-    { id: "q6", chosung: "ㄷㄹㅍㅋ", hint: "접영의 핵심!", answer: "돌핀킥" },
-  ],
+  customLiarWords: [],
 };

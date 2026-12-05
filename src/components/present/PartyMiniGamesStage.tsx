@@ -7,7 +7,6 @@ import {
   Beer,
   Bomb,
   Check,
-  Eye,
   Flame,
   Pencil,
   Plus,
@@ -19,15 +18,16 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { LiarGamePanel } from "@/components/present/LiarGamePanel";
 import {
   DEFAULT_MINIGAME_CONFIG,
-  type CustomChosungQuiz,
   type CustomDrinkCard,
+  type CustomLiarWord,
   type DrinkCardCategory,
   type MiniGameConfig,
 } from "@/lib/minigameDefaults";
 
-type GameTab = "cards" | "bomb" | "chosung";
+type GameTab = "cards" | "bomb" | "liar";
 
 interface PartyMiniGamesStageProps {
   isAdmin?: boolean;
@@ -88,9 +88,8 @@ export function PartyMiniGamesStage({
   const [newCardText, setNewCardText] = useState("");
   const [newCardSub, setNewCardSub] = useState("");
   const [newBombTopic, setNewBombTopic] = useState("");
-  const [newChosung, setNewChosung] = useState("");
-  const [newChosungHint, setNewChosungHint] = useState("");
-  const [newChosungAnswer, setNewChosungAnswer] = useState("");
+  const [newLiarCategory, setNewLiarCategory] = useState("⭐ 모임 커스텀");
+  const [newLiarWord, setNewLiarWord] = useState("");
 
   // ========== 1. TRUTH OR DRINK CARDS ==========
   const [cardDeck, setCardDeck] = useState<number[]>([]);
@@ -108,11 +107,6 @@ export function PartyMiniGamesStage({
   const bombTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
-
-  // ========== 3. CHOSUNG SPEED QUIZ ==========
-  const [quizDeck, setQuizDeck] = useState<number[]>([]);
-  const [quizCursor, setQuizCursor] = useState(0);
-  const [quizRevealed, setQuizRevealed] = useState(false);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -137,12 +131,6 @@ export function PartyMiniGamesStage({
     setCardDeck(shuffleIndices(config.cards.length));
     setCardCursor(-1);
   }, [config.cards.length]);
-
-  useEffect(() => {
-    setQuizDeck(shuffleIndices(config.chosungQuizzes.length));
-    setQuizCursor(0);
-    setQuizRevealed(false);
-  }, [config.chosungQuizzes.length]);
 
   useEffect(() => {
     if (bombTopicIdx >= config.bombTopics.length) {
@@ -221,31 +209,28 @@ export function PartyMiniGamesStage({
     );
   };
 
-  const handleAddQuiz = async (e: React.FormEvent) => {
+  const handleAddLiarWord = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newChosung.trim() || !newChosungAnswer.trim()) return;
-    const item: CustomChosungQuiz = {
-      id: `quiz-${Date.now()}`,
-      chosung: newChosung.trim(),
-      hint: newChosungHint.trim() || "모임 퀴즈",
-      answer: newChosungAnswer.trim(),
+    if (!newLiarWord.trim()) return;
+    const item: CustomLiarWord = {
+      id: `liar-${Date.now()}`,
+      category: newLiarCategory.trim() || "⭐ 모임 커스텀",
+      word: newLiarWord.trim(),
     };
-    setNewChosung("");
-    setNewChosungHint("");
-    setNewChosungAnswer("");
+    setNewLiarWord("");
     await persistConfig(
-      { ...config, chosungQuizzes: [item, ...config.chosungQuizzes] },
-      "초성 퀴즈가 추가되었어요!"
+      { ...config, customLiarWords: [item, ...(config.customLiarWords || [])] },
+      "커스텀 라이어 제시어가 추가되었어요!"
     );
   };
 
-  const handleDeleteQuiz = async (id: string) => {
+  const handleDeleteLiarWord = async (id: string) => {
     await persistConfig(
       {
         ...config,
-        chosungQuizzes: config.chosungQuizzes.filter((q) => q.id !== id),
+        customLiarWords: (config.customLiarWords || []).filter((w) => w.id !== id),
       },
-      "초성 퀴즈가 삭제되었어요."
+      "제시어가 삭제되었어요."
     );
   };
 
@@ -361,23 +346,6 @@ export function PartyMiniGamesStage({
     }, durationMs);
   };
 
-  // ----- Game 3 Quiz -----
-  const activeQuiz =
-    config.chosungQuizzes.length > 0 && quizDeck[quizCursor] !== undefined
-      ? config.chosungQuizzes[quizDeck[quizCursor]] || null
-      : null;
-
-  const nextQuiz = () => {
-    if (config.chosungQuizzes.length === 0) return;
-    setQuizRevealed(false);
-    if (quizCursor + 1 >= quizDeck.length) {
-      setQuizDeck(shuffleIndices(config.chosungQuizzes.length));
-      setQuizCursor(0);
-    } else {
-      setQuizCursor((c) => c + 1);
-    }
-  };
-
   return (
     <div className="space-y-4 pb-8">
       {/* Header & 3-Game Switcher */}
@@ -450,15 +418,15 @@ export function PartyMiniGamesStage({
             onClick={() => {
               clearBombTimers();
               setBombState("idle");
-              setGameTab("chosung");
+              setGameTab("liar");
             }}
             className={`py-2 rounded-full text-xs font-black transition-all ${
-              gameTab === "chosung"
+              gameTab === "liar"
                 ? "bg-[#00E5FF] text-black"
                 : "text-zinc-400 hover:text-white"
             }`}
           >
-            🔤 초성 퀴즈
+            🕵️ 라이어 게임
           </button>
         </div>
       </div>
@@ -484,7 +452,7 @@ export function PartyMiniGamesStage({
                   ? `🃏 진실·원샷 카드 관리 (${config.cards.length}장)`
                   : gameTab === "bomb"
                   ? `💣 폭탄 돌리기 주제 관리 (${config.bombTopics.length}개)`
-                  : `🔤 초성 퀴즈 관리 (${config.chosungQuizzes.length}문제)`}
+                  : `🕵️ 커스텀 라이어 제시어 추가 (${(config.customLiarWords || []).length}개)`}
               </h3>
             </div>
             {gameTab === "cards" && config.cards.length > 0 && (
@@ -620,68 +588,59 @@ export function PartyMiniGamesStage({
             </>
           )}
 
-          {gameTab === "chosung" && (
+          {gameTab === "liar" && (
             <>
-              <form onSubmit={handleAddQuiz} className="space-y-2">
-                <div className="grid grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    value={newChosung}
-                    onChange={(e) => setNewChosung(e.target.value)}
-                    placeholder="초성 (예: ㅅㅇㄱ)"
-                    className="rounded-xl bg-black/45 border border-white/15 px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
-                  />
-                  <input
-                    type="text"
-                    value={newChosungHint}
-                    onChange={(e) => setNewChosungHint(e.target.value)}
-                    placeholder="힌트 (예: 장소)"
-                    className="rounded-xl bg-black/45 border border-white/15 px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
-                  />
-                  <input
-                    type="text"
-                    value={newChosungAnswer}
-                    onChange={(e) => setNewChosungAnswer(e.target.value)}
-                    placeholder="정답 (예: 수우가)"
-                    className="rounded-xl bg-black/45 border border-white/15 px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
-                  />
-                </div>
+              <p className="text-[11px] text-zinc-400">
+                기본 108개 제시어는 자동으로 포함되어 있어요! 우리 모임 전용 제시어를 추가로 넣을 수 있습니다.
+              </p>
+              <form onSubmit={handleAddLiarWord} className="flex gap-2 flex-wrap sm:flex-nowrap">
+                <input
+                  type="text"
+                  value={newLiarCategory}
+                  onChange={(e) => setNewLiarCategory(e.target.value)}
+                  placeholder="카테고리"
+                  className="w-32 rounded-xl bg-black/45 border border-white/15 px-3 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
+                />
+                <input
+                  type="text"
+                  value={newLiarWord}
+                  onChange={(e) => setNewLiarWord(e.target.value)}
+                  placeholder="추가할 제시어 입력..."
+                  className="flex-1 min-w-0 rounded-xl bg-black/45 border border-white/15 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
+                />
                 <button
                   type="submit"
-                  disabled={
-                    savingConfig || !newChosung.trim() || !newChosungAnswer.trim()
-                  }
-                  className="w-full py-2.5 rounded-xl bg-[#00E5FF] text-black font-black text-xs flex items-center justify-center gap-1 disabled:opacity-40"
+                  disabled={savingConfig || !newLiarWord.trim()}
+                  className="px-4 py-2.5 rounded-xl bg-[#00E5FF] text-black font-black text-xs flex items-center gap-1 shrink-0 disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4" />
-                  초성 문제 추가
+                  추가
                 </button>
               </form>
 
-              <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-                {config.chosungQuizzes.map((q) => (
-                  <div
-                    key={q.id}
-                    className="rounded-xl bg-black/35 border border-white/10 px-3 py-2 flex items-center justify-between gap-2"
-                  >
-                    <div className="text-xs font-bold text-white truncate">
-                      <span className="text-[#00E5FF] font-black mr-2">
-                        {q.chosung}
-                      </span>
-                      <span className="text-zinc-400 mr-2">({q.hint})</span>→{" "}
-                      <span className="text-[#1ED760]">{q.answer}</span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={savingConfig}
-                      onClick={() => handleDeleteQuiz(q.id)}
-                      className="p-1.5 rounded-lg text-zinc-500 hover:text-[#FF2E93] shrink-0"
+              {(config.customLiarWords || []).length > 0 && (
+                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                  {(config.customLiarWords || []).map((w) => (
+                    <div
+                      key={w.id}
+                      className="rounded-xl bg-black/35 border border-white/10 px-3 py-2 flex items-center justify-between gap-2"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+                      <div className="text-xs font-bold text-white truncate">
+                        <span className="text-[#00E5FF] mr-2">[{w.category}]</span>
+                        {w.word}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingConfig}
+                        onClick={() => handleDeleteLiarWord(w.id)}
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-[#FF2E93] shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -927,74 +886,9 @@ export function PartyMiniGamesStage({
             </div>
           )}
 
-          {/* ================= GAME 3: CHOSUNG SPEED QUIZ ================= */}
-          {gameTab === "chosung" && (
-            <div className="space-y-4">
-              {!activeQuiz ? (
-                <div className="rounded-[30px] bg-[#13131C] border border-dashed border-white/15 p-10 text-center space-y-2">
-                  <div className="text-4xl">🔤</div>
-                  <p className="text-sm font-black text-white">
-                    등록된 초성 퀴즈가 없습니다!
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <motion.div
-                    key={quizCursor}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="rounded-[30px] bg-gradient-to-br from-[#00E5FF]/22 via-[#1ED760]/12 to-[#14141C] border border-[#00E5FF]/35 p-7 sm:p-10 text-center space-y-5 shadow-2xl min-h-[270px] flex flex-col justify-center"
-                  >
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="px-3.5 py-1 rounded-full bg-[#00E5FF]/20 border border-[#00E5FF]/45 text-xs font-black text-[#7CEEFF]">
-                        힌트: {activeQuiz.hint}
-                      </span>
-                      <span className="font-display text-xs font-bold text-zinc-400">
-                        {quizCursor + 1} / {config.chosungQuizzes.length}
-                      </span>
-                    </div>
-
-                    <div className="text-5xl sm:text-6xl font-black tracking-[0.18em] text-white drop-shadow-[0_4px_18px_rgba(0,229,255,0.3)]">
-                      {activeQuiz.chosung}
-                    </div>
-
-                    {quizRevealed ? (
-                      <motion.div
-                        initial={{ scale: 0.85, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        className="inline-block mx-auto px-6 py-3 rounded-2xl bg-[#1ED760] text-black font-black text-xl sm:text-2xl shadow-[0_8px_24px_rgba(30,215,96,0.35)]"
-                      >
-                        정답: {activeQuiz.answer}
-                      </motion.div>
-                    ) : (
-                      <p className="text-xs sm:text-sm text-zinc-400">
-                        제일 먼저 정답을 외치는 사람 승리!
-                      </p>
-                    )}
-                  </motion.div>
-
-                  <div className="flex items-center justify-center gap-3">
-                    {!quizRevealed && (
-                      <button
-                        type="button"
-                        onClick={() => setQuizRevealed(true)}
-                        className="px-6 py-3.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 text-white font-black text-sm flex items-center gap-1.5 transition-all"
-                      >
-                        <Eye className="w-4 h-4 text-[#00E5FF]" />
-                        정답 보기
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={nextQuiz}
-                      className="px-7 py-3.5 rounded-full bg-[#00E5FF] text-black font-black text-sm shadow-[0_8px_24px_rgba(0,229,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
-                    >
-                      다음 초성 문제 →
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+          {/* ================= GAME 3: LIAR GAME ================= */}
+          {gameTab === "liar" && (
+            <LiarGamePanel customWords={config.customLiarWords || []} />
           )}
         </>
       )}

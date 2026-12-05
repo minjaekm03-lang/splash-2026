@@ -635,7 +635,7 @@ export function MainHomeTab({
               수우가 미니게임 팩 🍻
             </div>
             <div className="text-[11px] font-semibold text-zinc-300 truncate">
-              진실·원샷 카드 · 폭탄 돌리기 · 초성 퀴즈 바로 플레이!
+              진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!
             </div>
           </div>
         </div>

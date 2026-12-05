@@ -1193,9 +1193,9 @@ export const db = {
           bombTopics: Array.isArray(parsed.bombTopics)
             ? parsed.bombTopics
             : DEFAULT_MINIGAME_CONFIG.bombTopics,
-          chosungQuizzes: Array.isArray(parsed.chosungQuizzes)
-            ? parsed.chosungQuizzes
-            : DEFAULT_MINIGAME_CONFIG.chosungQuizzes,
+          customLiarWords: Array.isArray(parsed.customLiarWords)
+            ? parsed.customLiarWords
+            : DEFAULT_MINIGAME_CONFIG.customLiarWords,
         };
       } catch {
         // fallback to defaults
