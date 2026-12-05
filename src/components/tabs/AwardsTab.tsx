@@ -536,7 +536,10 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                   <button
                     key={r.question.id}
                     type="button"
-                    onClick={() => setSelectedResultIdx(idx)}
+                    onClick={() => {
+                      setSelectedResultIdx(idx);
+                      scrollTopForVote();
+                    }}
                     className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-extrabold transition-all border ${
                       idx === selectedResultIdx
                         ? "bg-white text-black border-white"
@@ -564,6 +567,43 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                   </div>
 
                   <PodiumView result={results[selectedResultIdx]} revealStage={3} />
+
+                  {/* Previous / Next Question Navigation Buttons */}
+                  <div className="flex items-center gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      disabled={selectedResultIdx === 0}
+                      onClick={() => {
+                        setSelectedResultIdx((i) => Math.max(0, i - 1));
+                        scrollTopForVote();
+                      }}
+                      className="h-12 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-sm font-bold text-white flex items-center justify-center gap-1 disabled:opacity-30 transition-all shrink-0"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      이전
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={selectedResultIdx >= results.length - 1}
+                      onClick={() => {
+                        setSelectedResultIdx((i) =>
+                          Math.min(results.length - 1, i + 1)
+                        );
+                        scrollTopForVote();
+                      }}
+                      className="flex-1 h-12 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-35 transition-all shadow-[0_8px_24px_rgba(30,215,96,0.3)] flex items-center justify-center gap-1.5"
+                    >
+                      {selectedResultIdx < results.length - 1 ? (
+                        <>
+                          다음 질문으로 ({selectedResultIdx + 2}/{results.length})
+                          <ChevronRight className="w-4 h-4" />
+                        </>
+                      ) : (
+                        "마지막 질문입니다 🎉"
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
