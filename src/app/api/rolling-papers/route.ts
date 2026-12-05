@@ -1,0 +1,145 @@
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { ALLOWED_MEMBERS } from "@/lib/constants";
+import { db } from "@/lib/db";
+import type { PublicRollingPaper } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const target = searchParams.get("target")?.trim() || undefined;
+
+    const allPapers = await db.getRollingPapers();
+    const counts: Record<string, number> = {};
+    for (const name of ALLOWED_MEMBERS) {
+      counts[name] = 0;
+    }
+    for (const p of allPapers) {
+      counts[p.target_name] = (counts[p.target_name] || 0) + 1;
+    }
+
+    const filtered = target
+      ? allPapers.filter((p) => p.target_name === target)
+      : allPapers;
+
+    const papers: PublicRollingPaper[] = filtered.map((p) => ({
+      id: p.id,
+      target_name: p.target_name,
+      content: p.content,
+      color_index: p.color_index,
+      created_at: p.created_at,
+      is_mine: p.author_id === session.userId,
+    }));
+
+    return NextResponse.json({ counts, papers });
+  } catch (err) {
+    console.error("GET /api/rolling-papers error:", err);
+    return NextResponse.json(
+      { error: "롤링페이퍼를 불러오지 못했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const target_name =
+      typeof body.target_name === "string" ? body.target_name.trim() : "";
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+    const color_index =
+      typeof body.color_index === "number" ? Math.abs(Math.floor(body.color_index)) % 8 : 0;
+
+    if (!ALLOWED_MEMBERS.includes(target_name)) {
+      return NextResponse.json(
+        { error: "명단에 있는 멤버를 선택해 주세요." },
+        { status: 400 }
+      );
+    }
+
+    if (target_name === session.name) {
+      return NextResponse.json(
+        { error: "본인 롤링페이퍼에는 직접 작성할 수 없어요!" },
+        { status: 400 }
+      );
+    }
+
+    if (!content) {
+      return NextResponse.json(
+        { error: "메시지 내용을 입력해 주세요." },
+        { status: 400 }
+      );
+    }
+
+    const created = await db.createRollingPaper({
+      target_name,
+      author_id: session.userId,
+      content,
+      color_index,
+    });
+
+    const publicPaper: PublicRollingPaper = {
+      id: created.id,
+      target_name: created.target_name,
+      content: created.content,
+      color_index: created.color_index,
+      created_at: created.created_at,
+      is_mine: true,
+    };
+
+    return NextResponse.json({ paper: publicPaper }, { status: 201 });
+  } catch (err) {
+    console.error("POST /api/rolling-papers error:", err);
+    return NextResponse.json(
+      { error: "롤링페이퍼 작성 중 오류가 발생했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) {
+      return NextResponse.json({ error: "ID가 필요합니다." }, { status: 400 });
+    }
+
+    const all = await db.getRollingPapers();
+    const target = all.find((p) => p.id === id);
+    if (!target) {
+      return NextResponse.json({ error: "메시지를 찾을 수 없습니다." }, { status: 404 });
+    }
+
+    const user = await db.getUserById(session.userId);
+    if (target.author_id !== session.userId && !user?.is_admin) {
+      return NextResponse.json({ error: "삭제 권한이 없습니다." }, { status: 403 });
+    }
+
+    await db.deleteRollingPaper(id);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/rolling-papers error:", err);
+    return NextResponse.json(
+      { error: "삭제 중 오류가 발생했습니다." },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,430 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  MessageSquarePlus,
+  Send,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { ALLOWED_MEMBERS } from "@/lib/constants";
+import type { PublicMessage, PublicThreadSummary, PublicUser } from "@/lib/types";
+
+interface MessagesTabProps {
+  currentUser: PublicUser;
+  initialRecipientName?: string | null;
+  onConsumedInitialRecipient?: () => void;
+}
+
+function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("ko-KR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function MessagesTab({
+  currentUser,
+  initialRecipientName,
+  onConsumedInitialRecipient,
+}: MessagesTabProps) {
+  const [threads, setThreads] = useState<PublicThreadSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Active Chat Room
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [activeHeader, setActiveHeader] = useState<{
+    id: string;
+    my_role: "initiator" | "recipient";
+    display_name: string;
+    display_emoji: string;
+    is_partner_anonymous: boolean;
+  } | null>(null);
+  const [messages, setMessages] = useState<PublicMessage[]>([]);
+  const [inputText, setInputText] = useState("");
+  const [sending, setSending] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const loadThreads = useCallback(async () => {
+    try {
+      const res = await fetch("/api/threads", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setThreads(data.threads || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadChatMessages = useCallback(async (threadId: string) => {
+    const res = await fetch(`/api/threads/${threadId}/messages`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setActiveHeader(data.thread);
+      setMessages(data.messages || []);
+    }
+  }, []);
+
+  const startChatWithMember = useCallback(
+    async (recipientName: string) => {
+      const res = await fetch("/api/threads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient_name: recipientName }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPickerOpen(false);
+        setActiveThreadId(data.thread.id);
+        await loadChatMessages(data.thread.id);
+        await loadThreads();
+      }
+    },
+    [loadChatMessages, loadThreads]
+  );
+
+  useEffect(() => {
+    loadThreads();
+  }, [loadThreads]);
+
+  // Handle direct jump from a flipped member card ("익명 쪽지 보내기")
+  useEffect(() => {
+    if (initialRecipientName && initialRecipientName !== currentUser.name) {
+      startChatWithMember(initialRecipientName).finally(() => {
+        onConsumedInitialRecipient?.();
+      });
+    }
+  }, [
+    initialRecipientName,
+    currentUser.name,
+    startChatWithMember,
+    onConsumedInitialRecipient,
+  ]);
+
+  // KakaoTalk-style live polling every 3 seconds when a chat room is open
+  useEffect(() => {
+    if (!activeThreadId) return;
+    loadChatMessages(activeThreadId);
+    const interval = setInterval(() => {
+      loadChatMessages(activeThreadId);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [activeThreadId, loadChatMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, activeThreadId]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeThreadId || !inputText.trim() || sending) return;
+    const text = inputText.trim();
+    setInputText("");
+    setSending(true);
+    try {
+      const res = await fetch(`/api/threads/${activeThreadId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text }),
+      });
+      if (res.ok) {
+        await loadChatMessages(activeThreadId);
+        await loadThreads();
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // ================= KAKAO-STYLE CHAT ROOM VIEW =================
+  if (activeThreadId && activeHeader) {
+    return (
+      <div className="flex flex-col h-[calc(100vh-175px)] min-h-[480px] rounded-[28px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
+        {/* Chat Room Sticky Header */}
+        <div className="px-4 py-3.5 bg-[#181822] border-b border-white/10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveThreadId(null);
+                setActiveHeader(null);
+                loadThreads();
+              }}
+              className="w-9 h-9 rounded-full bg-white/[0.06] flex items-center justify-center text-white hover:bg-white/15 shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#00E5FF]/25 to-[#1ED760]/25 border border-white/15 flex items-center justify-center text-lg shrink-0">
+              {activeHeader.display_emoji}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h3 className="font-black text-white text-sm sm:text-base truncate">
+                  {activeHeader.display_name}
+                </h3>
+                <span
+                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                    activeHeader.is_partner_anonymous
+                      ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
+                      : "bg-[#1ED760]/20 text-[#1ED760]"
+                  }`}
+                >
+                  {activeHeader.is_partner_anonymous
+                    ? "익명 발신"
+                    : "내가 익명으로 보냄"}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-400 truncate">
+                {activeHeader.is_partner_anonymous
+                  ? "상대방은 익명으로 메시지를 보냈어요"
+                  : `상대방 화면엔 '${currentUser.nickname}'(으)로 보여요`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Messages Scroll Area */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-[#0E0E13]">
+          <div className="text-center pb-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-[11px] text-zinc-400">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1ED760]" />
+              {activeHeader.is_partner_anonymous
+                ? "이 대화방은 발신자 익명이 철저히 보장됩니다"
+                : `${activeHeader.display_name}님에게는 나의 익명 닉네임만 표시돼요`}
+            </span>
+          </div>
+
+          {messages.length === 0 ? (
+            <div className="text-center py-14 space-y-2">
+              <div className="text-3xl">🫧</div>
+              <p className="text-sm font-bold text-zinc-300">
+                첫 익명 메시지를 보내보세요!
+              </p>
+              <p className="text-xs text-zinc-500">
+                카톡처럼 편하게 주고받을 수 있어요.
+              </p>
+            </div>
+          ) : (
+            messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={`flex flex-col ${
+                  msg.is_mine ? "items-end" : "items-start"
+                }`}
+              >
+                {!msg.is_mine && (
+                  <span className="text-[11px] font-bold text-zinc-400 ml-1 mb-1">
+                    {activeHeader.display_emoji} {activeHeader.display_name}
+                  </span>
+                )}
+                <div
+                  className={`flex items-end gap-1.5 max-w-[82%] ${
+                    msg.is_mine ? "flex-row-reverse" : "flex-row"
+                  }`}
+                >
+                  <div
+                    className={`px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                      msg.is_mine
+                        ? "rounded-[20px] rounded-tr-[6px] bg-[#1ED760] text-black font-semibold shadow-[0_4px_16px_rgba(30,215,96,0.22)]"
+                        : "rounded-[20px] rounded-tl-[6px] bg-[#20202B] text-white border border-white/10"
+                    }`}
+                  >
+                    {msg.content}
+                  </div>
+                  <span className="text-[10px] text-zinc-500 shrink-0 pb-0.5">
+                    {formatClock(msg.created_at)}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Sticky Input Bar */}
+        <form
+          onSubmit={handleSendMessage}
+          className="p-3 bg-[#181822] border-t border-white/10 flex items-center gap-2"
+        >
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="메시지를 입력하세요..."
+            className="flex-1 rounded-full bg-white/[0.07] border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+          />
+          <button
+            type="submit"
+            disabled={sending || !inputText.trim()}
+            className="h-11 w-11 rounded-full bg-[#1ED760] text-black flex items-center justify-center shrink-0 hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  // ================= CHAT THREAD LIST VIEW =================
+  return (
+    <div className="space-y-4 pb-8">
+      {/* Header Banner */}
+      <div className="rounded-[28px] bg-gradient-to-br from-[#00E5FF]/25 via-[#2563EB]/20 to-[#14141A] border border-white/12 p-5 flex items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-2xl font-black text-white">익명 쪽지</h2>
+          <p className="text-xs text-zinc-300">
+            실명으로 대상을 골라 보내면, 상대방에겐{" "}
+            <strong className="text-white">{currentUser.nickname}</strong>(으)로 도착해요!
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="px-4 py-3 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_24px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 transition-all shrink-0"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          새 쪽지
+        </button>
+      </div>
+
+      {/* Threads List */}
+      {loading ? (
+        <div className="space-y-2.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-20 rounded-3xl bg-white/[0.04] animate-pulse" />
+          ))}
+        </div>
+      ) : threads.length === 0 ? (
+        <div className="rounded-[28px] bg-[#14141A] border border-white/10 p-10 text-center space-y-3">
+          <div className="text-4xl">💬</div>
+          <p className="text-sm font-bold text-white">
+            아직 주고받은 익명 쪽지가 없어요!
+          </p>
+          <p className="text-xs text-zinc-500">
+            하고 싶은 말이나 궁금한 점을 익명으로 보내보세요.
+          </p>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="mt-2 px-5 py-2.5 rounded-full bg-[#1ED760] text-black text-xs font-black"
+          >
+            첫 익명 쪽지 보내기
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {threads.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveThreadId(t.id)}
+              className="w-full text-left rounded-[24px] bg-[#14141A] hover:bg-[#1B1B24] border border-white/10 hover:border-white/20 p-4 transition-all flex items-center gap-3.5"
+            >
+              <div
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 border ${
+                  t.is_partner_anonymous
+                    ? "bg-[#FF2E93]/15 border-[#FF2E93]/35"
+                    : "bg-[#1ED760]/15 border-[#1ED760]/35"
+                }`}
+              >
+                {t.display_emoji}
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-black text-white text-sm sm:text-base truncate">
+                      {t.display_name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                        t.is_partner_anonymous
+                          ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
+                          : "bg-[#1ED760]/15 text-[#1ED760]"
+                      }`}
+                    >
+                      {t.is_partner_anonymous ? "익명 도착" : "익명 발신"}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-zinc-500 shrink-0">
+                    {formatClock(t.last_message_at)}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 truncate mt-1">
+                  {t.last_message}
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Member Picker Modal for Starting New Anonymous Chat */}
+      <AnimatePresence>
+        {pickerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setPickerOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 30, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.96 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-[30px] bg-[#16161E] border border-white/15 p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-white">
+                    누구에게 익명 쪽지를 보낼까요?
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    받는 사람 화면엔{" "}
+                    <span className="text-[#1ED760] font-bold">
+                      {currentUser.nickname_emoji} {currentUser.nickname}
+                    </span>
+                    (으)로 보여요!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-zinc-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {ALLOWED_MEMBERS.filter((n) => n !== currentUser.name).map(
+                  (name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => startChatWithMember(name)}
+                      className="py-3 px-2 rounded-2xl bg-white/[0.05] hover:bg-[#1ED760] hover:text-black border border-white/10 text-sm font-bold text-white transition-all active:scale-95"
+                    >
+                      {name}
+                    </button>
+                  )
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

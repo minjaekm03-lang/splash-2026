@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: var(--font-display), "Pretendard Variable", sans-serif;
+  --font-poster: var(--font-poster), var(--font-display), sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-obsidian: #0b0b0e;
+  --bg-surface: #141419;
+  --bg-elevated: #1c1c24;
+  --spotify-green: #1ed760;
+  --neon-aqua: #00e5ff;
+  --neon-pink: #ff2e93;
+  --neon-gold: #ffd600;
+}
+
+html,
+body {
+  background-color: #0b0b0e;
+  color: #ffffff;
+  font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  word-break: keep-all;
+}
+
+/* Subtle film grain texture like Spotify Year-End posters */
+.noise-overlay {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* 3D Flip Card helpers */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Spotify Year-End display font utility */
+.font-poster {
+  font-family: var(--font-poster), var(--font-display), "Pretendard Variable", sans-serif;
+  letter-spacing: -0.04em;
+}
+
+.font-display {
+  font-family: var(--font-display), "Pretendard Variable", sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* Spotify dark obsidian rolling-paper board with subtle drafting grid */
+.rolling-paper-sheet {
+  background-color: #111117;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Subtle dark drafting grid on carbon note slips */
+.editorial-grid-note {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Custom thin dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Animated swimming wave stripes */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 3.2s ease-in-out infinite;
+}

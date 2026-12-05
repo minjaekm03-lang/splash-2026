@@ -1,0 +1,511 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  KeyRound,
+  Layers,
+  Lock,
+  LogOut,
+  MessageCircle,
+  MessageSquare,
+  Settings,
+  StickyNote,
+  Trophy,
+  UserPen,
+  X,
+} from "lucide-react";
+import { MembersTab } from "@/components/tabs/MembersTab";
+import { AwardsTab } from "@/components/tabs/AwardsTab";
+import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
+import { BoardTab } from "@/components/tabs/BoardTab";
+import { MessagesTab } from "@/components/tabs/MessagesTab";
+import { PinInput } from "@/components/PinInput";
+import { BIRTH_YEARS } from "@/lib/constants";
+import type { PublicUser } from "@/lib/types";
+
+const MBTI_TYPES = [
+  "ENFP", "ENFJ", "ENTP", "ENTJ",
+  "ESFP", "ESFJ", "ESTP", "ESTJ",
+  "INFP", "INFJ", "INTP", "INTJ",
+  "ISFP", "ISFJ", "ISTP", "ISTJ",
+] as const;
+
+type TabId = "members" | "awards" | "rolling" | "board" | "messages";
+
+export default function HomePage() {
+  const router = useRouter();
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>("members");
+  const [chatTarget, setChatTarget] = useState<string | null>(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  // Profile Edit / PIN Change modal state
+  const [modalView, setModalView] = useState<"profile" | "pin">("profile");
+  const [editNickname, setEditNickname] = useState("");
+  const [mbti, setMbti] = useState("");
+  const [age, setAge] = useState("");
+  const [favoritePool, setFavoritePool] = useState("");
+  const [obsession, setObsession] = useState("");
+  const [goal2027, setGoal2027] = useState("");
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmNewPin, setConfirmNewPin] = useState("");
+  const [modalMessage, setModalMessage] = useState("");
+  const [modalSaving, setModalSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.user) {
+          router.replace("/");
+          return;
+        }
+        if (!data.user.profile_completed) {
+          router.replace("/onboarding");
+          return;
+        }
+        setUser(data.user);
+        setEditNickname(data.user.nickname || "");
+        setMbti(data.user.mbti || "");
+        setAge(data.user.age || "");
+        setFavoritePool(data.user.favorite_pool || "");
+        setObsession(data.user.current_obsession || "");
+        setGoal2027(data.user.goal_2027 || "");
+      })
+      .catch(() => router.replace("/"));
+  }, [router]);
+
+  const handleStartAnonymousChat = (targetName: string) => {
+    setChatTarget(targetName);
+    setActiveTab("messages");
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalSaving(true);
+    setModalMessage("");
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nickname: user && !user.nickname_locked ? editNickname.trim() : undefined,
+          mbti: mbti.trim().toUpperCase(),
+          age: age.trim(),
+          favorite_pool: favoritePool.trim(),
+          current_obsession: obsession.trim(),
+          goal_2027: goal2027.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalMessage(data.error || "저장 실패");
+      } else {
+        setUser(data.user);
+        setModalMessage("프로필 카드가 업데이트되었어요! 🫧");
+      }
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
+  const handleChangePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalSaving(true);
+    setModalMessage("");
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPin, newPin, confirmNewPin }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setModalMessage(data.error || "변경 실패");
+      } else {
+        setCurrentPin("");
+        setNewPin("");
+        setConfirmNewPin("");
+        setModalMessage("비밀번호가 변경되었습니다!");
+      }
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
+        <div className="w-9 h-9 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
+    { id: "members", label: "멤버카드", icon: <Layers className="w-[18px] h-[18px]" /> },
+    { id: "awards", label: "어워즈", icon: <Trophy className="w-[18px] h-[18px]" /> },
+    { id: "rolling", label: "롤링페이퍼", icon: <StickyNote className="w-[18px] h-[18px]" /> },
+    { id: "board", label: "게시판", icon: <MessageSquare className="w-[18px] h-[18px]" /> },
+    { id: "messages", label: "쪽지", icon: <MessageCircle className="w-[18px] h-[18px]" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-24">
+      {/* Subtle Ambient Background */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#1ED760]/10 blur-[130px]" />
+        <div className="absolute top-1/2 -right-32 w-96 h-96 rounded-full bg-[#FF2E93]/10 blur-[130px]" />
+      </div>
+
+      {/* ================= TOP STICKY HEADER ================= */}
+      <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
+        <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#00E5FF] flex items-center justify-center text-black font-poster font-extrabold text-xs sm:text-sm shadow-[0_0_20px_rgba(30,215,96,0.35)] shrink-0">
+              26
+            </div>
+            <div className="whitespace-nowrap">
+              <h1 className="font-poster text-sm sm:text-base font-extrabold tracking-tight leading-none whitespace-nowrap">
+                SPLASH
+              </h1>
+              <p className="text-[10px] font-semibold text-zinc-400 mt-0.5 whitespace-nowrap">
+                수영모임 송년회
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {/* Admin Button — ONLY visible to 김민재 */}
+            {user.is_admin && (
+              <Link
+                href="/admin"
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-[#FFD600]/15 hover:bg-[#FFD600]/25 border border-[#FFD600]/40 text-[#FFD600] text-[11px] sm:text-xs font-extrabold flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
+              >
+                <Settings className="w-3.5 h-3.5 shrink-0" />
+                <span>관리자</span>
+              </Link>
+            )}
+
+            {/* User Pill (opens My Profile / PIN / Logout) */}
+            <button
+              type="button"
+              onClick={() => {
+                setModalMessage("");
+                setModalView("profile");
+                setProfileModalOpen(true);
+              }}
+              className="pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1.5 sm:gap-2 transition-all min-w-0 max-w-[140px] sm:max-w-none"
+            >
+              <span className="text-sm sm:text-base leading-none shrink-0">{user.nickname_emoji}</span>
+              <div className="text-left min-w-0">
+                <div className="text-[11px] sm:text-xs font-extrabold text-white leading-none whitespace-nowrap truncate">
+                  {user.name}
+                </div>
+                <div className="text-[10px] text-[#1ED760] font-semibold leading-none mt-0.5 whitespace-nowrap truncate">
+                  {user.nickname}
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ================= MAIN TAB CONTENT ================= */}
+      <main className="relative max-w-3xl mx-auto px-3.5 sm:px-4 pt-5">
+        {activeTab === "members" && (
+          <MembersTab
+            currentUser={user}
+            onStartAnonymousChat={handleStartAnonymousChat}
+          />
+        )}
+        {activeTab === "awards" && <AwardsTab currentUser={user} />}
+        {activeTab === "rolling" && <RollingPaperTab currentUser={user} />}
+        {activeTab === "board" && <BoardTab currentUser={user} />}
+        {activeTab === "messages" && (
+          <MessagesTab
+            currentUser={user}
+            initialRecipientName={chatTarget}
+            onConsumedInitialRecipient={() => setChatTarget(null)}
+          />
+        )}
+      </main>
+
+      {/* ================= BOTTOM FLOATING SPOTIFY DOCK ================= */}
+      <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-md">
+        <div className="grid grid-cols-5 gap-0.5 p-1.5 rounded-full bg-[#16161F]/92 backdrop-blur-2xl border border-white/15 shadow-[0_16px_48px_rgba(0,0,0,0.75)]">
+          {navItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`relative py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
+                  active ? "text-black" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="activeDockPill"
+                    transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                    className="absolute inset-0 rounded-full bg-[#1ED760] shadow-[0_4px_20px_rgba(30,215,96,0.4)]"
+                  />
+                )}
+                <span className="relative z-10">{item.icon}</span>
+                <span className="relative z-10 text-[9.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* ================= MY PROFILE / PIN / LOGOUT MODAL ================= */}
+      <AnimatePresence>
+        {profileModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setProfileModalOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.96 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-[30px] bg-[#16161F] border border-white/15 p-6 space-y-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-11 h-11 rounded-2xl bg-[#1ED760]/15 border border-[#1ED760]/35 flex items-center justify-center text-2xl">
+                    {user.nickname_emoji}
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-black text-white">
+                      {user.name}
+                      {user.is_admin && (
+                        <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-[#FFD600] text-black font-black">
+                          ADMIN
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs font-bold text-[#1ED760]">
+                      익명 닉네임: {user.nickname}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-zinc-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-black/40 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalView("profile");
+                    setModalMessage("");
+                  }}
+                  className={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 ${
+                    modalView === "profile"
+                      ? "bg-white text-black"
+                      : "text-zinc-400"
+                  }`}
+                >
+                  <UserPen className="w-3.5 h-3.5" />
+                  프로필 수정
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalView("pin");
+                    setModalMessage("");
+                  }}
+                  className={`py-2 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 ${
+                    modalView === "pin"
+                      ? "bg-white text-black"
+                      : "text-zinc-400"
+                  }`}
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  비밀번호 변경
+                </button>
+              </div>
+
+              {modalView === "profile" ? (
+                <form onSubmit={handleSaveProfile} className="space-y-3">
+                  {/* Anonymous Nickname (Locked once set) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-zinc-300">
+                        익명 닉네임
+                      </label>
+                      {user.nickname_locked ? (
+                        <span className="text-[10px] font-bold text-zinc-500 flex items-center gap-1">
+                          <Lock className="w-3 h-3" />
+                          확정 완료 · 변경 불가
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-[#FFD600]">
+                          저장 시 확정되며 이후 변경 불가
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={14}
+                      disabled={user.nickname_locked}
+                      value={user.nickname_locked ? user.nickname : editNickname}
+                      onChange={(e) => setEditNickname(e.target.value)}
+                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:border-[#1ED760]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-[#1ED760]">
+                        MBTI
+                      </label>
+                      <select
+                        value={mbti}
+                        onChange={(e) => setMbti(e.target.value)}
+                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                      >
+                        <option value="">선택</option>
+                        {MBTI_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-[#1ED760]">
+                        출생연도 (몇년생)
+                      </label>
+                      <select
+                        value={age}
+                        onChange={(e) => setAge(e.target.value)}
+                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                      >
+                        <option value="">선택</option>
+                        {BIRTH_YEARS.map((y) => (
+                          <option key={y.value} value={y.value}>
+                            {y.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#00E5FF]">
+                      최애 수영장
+                    </label>
+                    <input
+                      type="text"
+                      value={favoritePool}
+                      onChange={(e) => setFavoritePool(e.target.value)}
+                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#00E5FF]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#FF2E93]">
+                      요즘 수영 외 빠져 있는 것
+                    </label>
+                    <input
+                      type="text"
+                      value={obsession}
+                      onChange={(e) => setObsession(e.target.value)}
+                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF2E93]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#FFD600]">
+                      2027년 목표
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={goal2027}
+                      onChange={(e) => setGoal2027(e.target.value)}
+                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#FFD600] resize-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={modalSaving}
+                    className="w-full py-3 rounded-full bg-[#1ED760] text-black font-black text-sm"
+                  >
+                    {modalSaving ? "저장 중..." : "프로필 저장"}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleChangePin} className="space-y-3">
+                  <PinInput
+                    label="현재 비밀번호 4자리"
+                    value={currentPin}
+                    onChange={setCurrentPin}
+                  />
+                  <PinInput
+                    label="새 비밀번호 4자리"
+                    value={newPin}
+                    onChange={setNewPin}
+                  />
+                  <PinInput
+                    label="새 비밀번호 확인"
+                    value={confirmNewPin}
+                    onChange={setConfirmNewPin}
+                    matchState={
+                      confirmNewPin.length === 4
+                        ? newPin === confirmNewPin
+                          ? "match"
+                          : "mismatch"
+                        : "idle"
+                    }
+                  />
+                  <button
+                    type="submit"
+                    disabled={modalSaving}
+                    className="w-full py-3 rounded-full bg-[#1ED760] text-black font-black text-sm"
+                  >
+                    {modalSaving ? "변경 중..." : "비밀번호 변경"}
+                  </button>
+                </form>
+              )}
+
+              {modalMessage && (
+                <p className="text-center text-xs font-bold text-[#1ED760]">
+                  {modalMessage}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2.5 rounded-full bg-white/[0.05] hover:bg-[#FF2E93]/15 border border-white/10 text-xs font-bold text-zinc-300 hover:text-[#FF7AB8] flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                로그아웃
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

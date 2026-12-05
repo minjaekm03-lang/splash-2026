@@ -1,0 +1,1173 @@
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  ADJECTIVES,
+  ADMIN_INITIAL_PIN,
+  ADMIN_NAME,
+  ANIMALS,
+  DEFAULT_QUESTIONS,
+  getMemberThemeIndex,
+} from "./constants";
+import { hashPin } from "./auth";
+import type {
+  AppSettings,
+  CommentRecord,
+  MessageRecord,
+  PostRecord,
+  PublicUser,
+  QuestionRecord,
+  QuestionResult,
+  QuestionType,
+  RankedCandidate,
+  RollingPaperRecord,
+  ThreadRecord,
+  UserRecord,
+  VoteRecord,
+} from "./types";
+
+// ============================================================
+// Storage Mode Detection (Supabase in Prod / Local JSON in Dev)
+// ============================================================
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+let cachedSupabase: SupabaseClient | null = null;
+function getSupabase(): SupabaseClient {
+  if (!cachedSupabase) {
+    cachedSupabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }
+    );
+  }
+  return cachedSupabase;
+}
+
+// ============================================================
+// Local JSON Store Fallback (for instant preview before DB setup)
+// ============================================================
+
+interface LocalStore {
+  users: UserRecord[];
+  settings: AppSettings;
+  questions: QuestionRecord[];
+  votes: VoteRecord[];
+  posts: PostRecord[];
+  comments: CommentRecord[];
+  threads: ThreadRecord[];
+  messages: MessageRecord[];
+  rolling_papers?: RollingPaperRecord[];
+}
+
+const LOCAL_DB_PATH = path.join(process.cwd(), ".local-db.json");
+
+function pickUniqueNicknameFromList(existingNicknames: Set<string>): {
+  nickname: string;
+  emoji: string;
+} {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+    const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+    const candidate = `${adj} ${animal.name}`;
+    if (!existingNicknames.has(candidate)) {
+      return { nickname: candidate, emoji: animal.emoji };
+    }
+  }
+  // Exhaustive fallback
+  for (const adj of ADJECTIVES) {
+    for (const animal of ANIMALS) {
+      const candidate = `${adj} ${animal.name}`;
+      if (!existingNicknames.has(candidate)) {
+        return { nickname: candidate, emoji: animal.emoji };
+      }
+    }
+  }
+  return { nickname: `반짝이는 수달 ${Date.now() % 1000}`, emoji: "🦦" };
+}
+
+function createInitialLocalStore(): LocalStore {
+  const now = new Date().toISOString();
+  const adminUser: UserRecord = {
+    id: crypto.randomUUID(),
+    name: ADMIN_NAME,
+    pin_hash: hashPin(ADMIN_INITIAL_PIN),
+    nickname: "반짝이는 수달",
+    nickname_emoji: "🦦",
+    nickname_locked: false,
+    is_admin: true,
+    profile_completed: false,
+    mbti: "",
+    age: "",
+    favorite_pool: "",
+    current_obsession: "",
+    goal_2027: "",
+    card_theme: getMemberThemeIndex(ADMIN_NAME),
+    created_at: now,
+  };
+
+  const questions: QuestionRecord[] = DEFAULT_QUESTIONS.map((q) => ({
+    id: crypto.randomUUID(),
+    order_index: q.order_index,
+    text: q.text,
+    tag: q.tag,
+    question_type: q.question_type,
+    placeholder: q.placeholder,
+    theme_index: q.theme_index,
+  }));
+
+  return {
+    users: [adminUser],
+    settings: {
+      voting_closed: false,
+      results_revealed: false,
+      updated_at: now,
+    },
+    questions,
+    votes: [],
+    posts: [],
+    comments: [],
+    threads: [],
+    messages: [],
+    rolling_papers: [],
+  };
+}
+
+function readLocalStore(): LocalStore {
+  if (!fs.existsSync(LOCAL_DB_PATH)) {
+    const initial = createInitialLocalStore();
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(LOCAL_DB_PATH, "utf8");
+    const parsed = JSON.parse(raw) as LocalStore;
+    // Ensure admin exists
+    if (!parsed.users.some((u) => u.name === ADMIN_NAME)) {
+      const existing = new Set(parsed.users.map((u) => u.nickname));
+      const { nickname, emoji } = pickUniqueNicknameFromList(existing);
+      parsed.users.push({
+        id: crypto.randomUUID(),
+        name: ADMIN_NAME,
+        pin_hash: hashPin(ADMIN_INITIAL_PIN),
+        nickname,
+        nickname_emoji: emoji,
+        nickname_locked: false,
+        is_admin: true,
+        profile_completed: false,
+        mbti: "",
+        age: "",
+        favorite_pool: "",
+        current_obsession: "",
+        goal_2027: "",
+        card_theme: getMemberThemeIndex(ADMIN_NAME),
+        created_at: new Date().toISOString(),
+      });
+      writeLocalStore(parsed);
+    }
+    return parsed;
+  } catch {
+    const initial = createInitialLocalStore();
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    return initial;
+  }
+}
+
+function writeLocalStore(store: LocalStore): void {
+  fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(store, null, 2), "utf8");
+}
+
+// ============================================================
+// Auto-Seed for Supabase (runs once lazily on first DB access)
+// ============================================================
+
+let supabaseSeeded = false;
+async function ensureSupabaseSeeded(): Promise<void> {
+  if (supabaseSeeded || !isSupabaseConfigured()) return;
+  const sb = getSupabase();
+
+  // 1. Ensure admin user 김민재 exists with initial PIN 2917
+  const { data: adminRow } = await sb
+    .from("users")
+    .select("id")
+    .eq("name", ADMIN_NAME)
+    .maybeSingle();
+
+  if (!adminRow) {
+    const { data: existingUsers } = await sb.from("users").select("nickname");
+    const existing = new Set((existingUsers || []).map((u: { nickname: string }) => u.nickname));
+    const { nickname, emoji } = pickUniqueNicknameFromList(existing);
+    await sb.from("users").insert({
+      name: ADMIN_NAME,
+      pin_hash: hashPin(ADMIN_INITIAL_PIN),
+      nickname,
+      nickname_emoji: emoji,
+      nickname_locked: false,
+      is_admin: true,
+      profile_completed: false,
+      mbti: "",
+      age: "",
+      favorite_pool: "",
+      current_obsession: "",
+      goal_2027: "",
+      card_theme: getMemberThemeIndex(ADMIN_NAME),
+    });
+  }
+
+  // 2. Ensure default 12 questions exist if table is empty
+  const { count } = await sb
+    .from("questions")
+    .select("*", { count: "exact", head: true });
+
+  if (!count || count === 0) {
+    await sb.from("questions").insert(
+      DEFAULT_QUESTIONS.map((q) => ({
+        order_index: q.order_index,
+        text: q.text,
+        tag: q.tag,
+        question_type: q.question_type,
+        placeholder: q.placeholder,
+        theme_index: q.theme_index,
+      }))
+    );
+  }
+
+  // 3. Ensure app_settings row id=1 exists
+  await sb
+    .from("app_settings")
+    .upsert({ id: 1, voting_closed: false, results_revealed: false }, { onConflict: "id", ignoreDuplicates: true });
+
+  supabaseSeeded = true;
+}
+
+// ============================================================
+// Public Helpers
+// ============================================================
+
+export function toPublicUser(u: UserRecord): PublicUser {
+  return {
+    id: u.id,
+    name: u.name,
+    nickname: u.nickname,
+    nickname_emoji: u.nickname_emoji,
+    nickname_locked: Boolean(u.nickname_locked),
+    is_admin: u.is_admin,
+    profile_completed: u.profile_completed,
+    mbti: u.mbti || "",
+    age: u.age || "",
+    favorite_pool: u.favorite_pool,
+    current_obsession: u.current_obsession,
+    goal_2027: u.goal_2027,
+    card_theme: u.card_theme,
+    created_at: u.created_at,
+  };
+}
+
+// ============================================================
+// Repository Operations
+// ============================================================
+
+export const db = {
+  // ---------------- USERS ----------------
+  async getAllUsers(): Promise<UserRecord[]> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("users")
+        .select("*")
+        .order("name", { ascending: true });
+      if (error) throw error;
+      return (data || []) as UserRecord[];
+    }
+    return readLocalStore().users;
+  },
+
+  async getUserById(id: string): Promise<UserRecord | null> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data } = await getSupabase()
+        .from("users")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      return (data as UserRecord) || null;
+    }
+    return readLocalStore().users.find((u) => u.id === id) || null;
+  },
+
+  async getUserByName(name: string): Promise<UserRecord | null> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data } = await getSupabase()
+        .from("users")
+        .select("*")
+        .eq("name", name)
+        .maybeSingle();
+      return (data as UserRecord) || null;
+    }
+    return readLocalStore().users.find((u) => u.name === name) || null;
+  },
+
+  async createUser(name: string, pinHash: string): Promise<UserRecord> {
+    const allUsers = await this.getAllUsers();
+    const existingNicknames = new Set(allUsers.map((u) => u.nickname));
+    const { nickname, emoji } = pickUniqueNicknameFromList(existingNicknames);
+    const isAdmin = name === ADMIN_NAME;
+    const cardTheme = getMemberThemeIndex(name);
+
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("users")
+        .insert({
+          name,
+          pin_hash: pinHash,
+          nickname,
+          nickname_emoji: emoji,
+          nickname_locked: false,
+          is_admin: isAdmin,
+          profile_completed: false,
+          mbti: "",
+          age: "",
+          favorite_pool: "",
+          current_obsession: "",
+          goal_2027: "",
+          card_theme: cardTheme,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as UserRecord;
+    }
+
+    const store = readLocalStore();
+    const record: UserRecord = {
+      id: crypto.randomUUID(),
+      name,
+      pin_hash: pinHash,
+      nickname,
+      nickname_emoji: emoji,
+      nickname_locked: false,
+      is_admin: isAdmin,
+      profile_completed: false,
+      mbti: "",
+      age: "",
+      favorite_pool: "",
+      current_obsession: "",
+      goal_2027: "",
+      card_theme: cardTheme,
+      created_at: new Date().toISOString(),
+    };
+    store.users.push(record);
+    writeLocalStore(store);
+    return record;
+  },
+
+  async updateUserProfile(
+    userId: string,
+    payload: {
+      mbti: string;
+      age: string;
+      favorite_pool: string;
+      current_obsession: string;
+      goal_2027: string;
+      nickname?: string;
+      lockNickname?: boolean;
+    }
+  ): Promise<UserRecord | null> {
+    if (isSupabaseConfigured()) {
+      const updates: Record<string, unknown> = {
+        mbti: payload.mbti,
+        age: payload.age,
+        favorite_pool: payload.favorite_pool,
+        current_obsession: payload.current_obsession,
+        goal_2027: payload.goal_2027,
+        profile_completed: true,
+      };
+      if (payload.nickname) {
+        updates.nickname = payload.nickname;
+      }
+      if (payload.lockNickname) {
+        updates.nickname_locked = true;
+      }
+
+      const { data, error } = await getSupabase()
+        .from("users")
+        .update(updates)
+        .eq("id", userId)
+        .select("*")
+        .single();
+      if (error) throw error;
+
+      if (payload.nickname) {
+        await Promise.all([
+          getSupabase()
+            .from("posts")
+            .update({ author_nickname: payload.nickname })
+            .eq("author_id", userId),
+          getSupabase()
+            .from("comments")
+            .update({ author_nickname: payload.nickname })
+            .eq("author_id", userId),
+          getSupabase()
+            .from("threads")
+            .update({ initiator_nickname: payload.nickname })
+            .eq("initiator_id", userId),
+        ]);
+      }
+
+      return data as UserRecord;
+    }
+
+    const store = readLocalStore();
+    const user = store.users.find((u) => u.id === userId);
+    if (!user) return null;
+    user.mbti = payload.mbti;
+    user.age = payload.age;
+    user.favorite_pool = payload.favorite_pool;
+    user.current_obsession = payload.current_obsession;
+    user.goal_2027 = payload.goal_2027;
+    user.profile_completed = true;
+
+    if (payload.nickname) {
+      user.nickname = payload.nickname;
+      for (const p of store.posts) {
+        if (p.author_id === userId) p.author_nickname = payload.nickname;
+      }
+      for (const c of store.comments) {
+        if (c.author_id === userId) c.author_nickname = payload.nickname;
+      }
+      for (const t of store.threads) {
+        if (t.initiator_id === userId) t.initiator_nickname = payload.nickname;
+      }
+    }
+    if (payload.lockNickname) {
+      user.nickname_locked = true;
+    }
+
+    writeLocalStore(store);
+    return user;
+  },
+
+  async updateUserPin(userId: string, newPinHash: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase()
+        .from("users")
+        .update({ pin_hash: newPinHash })
+        .eq("id", userId);
+      return !error;
+    }
+    const store = readLocalStore();
+    const user = store.users.find((u) => u.id === userId);
+    if (!user) return false;
+    user.pin_hash = newPinHash;
+    writeLocalStore(store);
+    return true;
+  },
+
+  // ---------------- SETTINGS ----------------
+  async getSettings(): Promise<AppSettings> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data } = await getSupabase()
+        .from("app_settings")
+        .select("*")
+        .eq("id", 1)
+        .maybeSingle();
+      if (data) {
+        return {
+          voting_closed: Boolean(data.voting_closed),
+          results_revealed: Boolean(data.results_revealed),
+          updated_at: data.updated_at,
+        };
+      }
+      return {
+        voting_closed: false,
+        results_revealed: false,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    return readLocalStore().settings;
+  },
+
+  async updateSettings(
+    partial: Partial<Pick<AppSettings, "voting_closed" | "results_revealed">>
+  ): Promise<AppSettings> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("app_settings")
+        .update({ ...partial, updated_at: now })
+        .eq("id", 1)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return {
+        voting_closed: Boolean(data.voting_closed),
+        results_revealed: Boolean(data.results_revealed),
+        updated_at: data.updated_at,
+      };
+    }
+    const store = readLocalStore();
+    store.settings = {
+      ...store.settings,
+      ...partial,
+      updated_at: now,
+    };
+    writeLocalStore(store);
+    return store.settings;
+  },
+
+  // ---------------- QUESTIONS ----------------
+  async getQuestions(): Promise<QuestionRecord[]> {
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const { data, error } = await getSupabase()
+        .from("questions")
+        .select("*")
+        .order("order_index", { ascending: true });
+      if (error) throw error;
+      return (data || []) as QuestionRecord[];
+    }
+    return [...readLocalStore().questions].sort((a, b) => a.order_index - b.order_index);
+  },
+
+  async addQuestion(payload: {
+    text: string;
+    tag: string;
+    question_type: QuestionType;
+    placeholder: string;
+    theme_index?: number;
+  }): Promise<QuestionRecord> {
+    const existing = await this.getQuestions();
+    const nextOrder = existing.length > 0 ? Math.max(...existing.map((q) => q.order_index)) + 1 : 1;
+    const themeIndex = payload.theme_index ?? nextOrder % 8;
+
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("questions")
+        .insert({
+          order_index: nextOrder,
+          text: payload.text,
+          tag: payload.tag || "SPECIAL AWARD",
+          question_type: payload.question_type,
+          placeholder: payload.placeholder || "간단한 설명을 적어주세요!",
+          theme_index: themeIndex,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as QuestionRecord;
+    }
+
+    const store = readLocalStore();
+    const q: QuestionRecord = {
+      id: crypto.randomUUID(),
+      order_index: nextOrder,
+      text: payload.text,
+      tag: payload.tag || "SPECIAL AWARD",
+      question_type: payload.question_type,
+      placeholder: payload.placeholder || "간단한 설명을 적어주세요!",
+      theme_index: themeIndex,
+    };
+    store.questions.push(q);
+    writeLocalStore(store);
+    return q;
+  },
+
+  async updateQuestion(
+    id: string,
+    payload: Partial<Pick<QuestionRecord, "text" | "tag" | "placeholder" | "question_type">>
+  ): Promise<QuestionRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("questions")
+        .update(payload)
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (error) return null;
+      return data as QuestionRecord;
+    }
+    const store = readLocalStore();
+    const q = store.questions.find((item) => item.id === id);
+    if (!q) return null;
+    Object.assign(q, payload);
+    writeLocalStore(store);
+    return q;
+  },
+
+  async deleteQuestion(id: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("questions").delete().eq("id", id);
+      return !error;
+    }
+    const store = readLocalStore();
+    store.questions = store.questions.filter((q) => q.id !== id);
+    store.votes = store.votes.filter((v) => v.question_id !== id);
+    writeLocalStore(store);
+    return true;
+  },
+
+  // ---------------- VOTES ----------------
+  async getAllVotes(): Promise<VoteRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase().from("votes").select("*");
+      if (error) throw error;
+      return (data || []) as VoteRecord[];
+    }
+    return readLocalStore().votes;
+  },
+
+  async getVotesByUser(voterId: string): Promise<VoteRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("votes")
+        .select("*")
+        .eq("voter_id", voterId);
+      if (error) throw error;
+      return (data || []) as VoteRecord[];
+    }
+    return readLocalStore().votes.filter((v) => v.voter_id === voterId);
+  },
+
+  async upsertVote(payload: {
+    question_id: string;
+    voter_id: string;
+    target_name: string | null;
+    reason: string;
+  }): Promise<VoteRecord> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("votes")
+        .upsert(
+          {
+            question_id: payload.question_id,
+            voter_id: payload.voter_id,
+            target_name: payload.target_name,
+            reason: payload.reason,
+            updated_at: now,
+          },
+          { onConflict: "question_id,voter_id" }
+        )
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as VoteRecord;
+    }
+
+    const store = readLocalStore();
+    const existing = store.votes.find(
+      (v) => v.question_id === payload.question_id && v.voter_id === payload.voter_id
+    );
+    if (existing) {
+      existing.target_name = payload.target_name;
+      existing.reason = payload.reason;
+      existing.updated_at = now;
+      writeLocalStore(store);
+      return existing;
+    }
+    const created: VoteRecord = {
+      id: crypto.randomUUID(),
+      question_id: payload.question_id,
+      voter_id: payload.voter_id,
+      target_name: payload.target_name,
+      reason: payload.reason,
+      updated_at: now,
+    };
+    store.votes.push(created);
+    writeLocalStore(store);
+    return created;
+  },
+
+  async computeResults(): Promise<QuestionResult[]> {
+    const [questions, votes] = await Promise.all([
+      this.getQuestions(),
+      this.getAllVotes(),
+    ]);
+
+    return questions.map((question) => {
+      const qVotes = votes.filter((v) => v.question_id === question.id);
+
+      if (question.question_type === "free") {
+        const freeResponses = qVotes
+          .map((v) => v.reason.trim())
+          .filter(Boolean);
+        return {
+          question,
+          totalVotes: freeResponses.length,
+          rankings: [],
+          freeResponses,
+        };
+      }
+
+      const validVotes = qVotes.filter((v) => v.target_name && v.target_name.trim());
+      const map = new Map<string, { count: number; reasons: string[] }>();
+
+      for (const v of validVotes) {
+        const target = v.target_name!;
+        const entry = map.get(target) || { count: 0, reasons: [] };
+        entry.count += 1;
+        if (v.reason && v.reason.trim()) {
+          entry.reasons.push(v.reason.trim());
+        }
+        map.set(target, entry);
+      }
+
+      const sorted = Array.from(map.entries()).sort((a, b) => {
+        if (b[1].count !== a[1].count) return b[1].count - a[1].count;
+        return a[0].localeCompare(b[0], "ko");
+      });
+
+      const totalVotes = validVotes.length;
+      const rankings: RankedCandidate[] = [];
+      let currentRank = 1;
+      for (let i = 0; i < sorted.length; i++) {
+        const [name, info] = sorted[i];
+        if (i > 0 && info.count < sorted[i - 1][1].count) {
+          currentRank = i + 1;
+        }
+        rankings.push({
+          rank: currentRank,
+          name,
+          count: info.count,
+          percentage: totalVotes > 0 ? Math.round((info.count / totalVotes) * 100) : 0,
+          reasons: info.reasons,
+          card_theme: getMemberThemeIndex(name),
+        });
+      }
+
+      return {
+        question,
+        totalVotes,
+        rankings,
+        freeResponses: [],
+      };
+    });
+  },
+
+  // ---------------- ANONYMOUS BOARD (POSTS & COMMENTS) ----------------
+  async getPosts(): Promise<PostRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data || []) as PostRecord[];
+    }
+    return [...readLocalStore().posts].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  },
+
+  async getPostById(id: string): Promise<PostRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
+      return (data as PostRecord) || null;
+    }
+    return readLocalStore().posts.find((p) => p.id === id) || null;
+  },
+
+  async createPost(payload: {
+    author_id: string;
+    author_nickname: string;
+    author_emoji: string;
+    title: string;
+    content: string;
+  }): Promise<PostRecord> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .insert({
+          author_id: payload.author_id,
+          author_nickname: payload.author_nickname,
+          author_emoji: payload.author_emoji,
+          title: payload.title,
+          content: payload.content,
+          likes: [],
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as PostRecord;
+    }
+    const store = readLocalStore();
+    const post: PostRecord = {
+      id: crypto.randomUUID(),
+      author_id: payload.author_id,
+      author_nickname: payload.author_nickname,
+      author_emoji: payload.author_emoji,
+      title: payload.title,
+      content: payload.content,
+      likes: [],
+      created_at: new Date().toISOString(),
+    };
+    store.posts.unshift(post);
+    writeLocalStore(store);
+    return post;
+  },
+
+  async togglePostLike(postId: string, userId: string): Promise<PostRecord | null> {
+    const post = await this.getPostById(postId);
+    if (!post) return null;
+    const hasLiked = post.likes.includes(userId);
+    const updatedLikes = hasLiked
+      ? post.likes.filter((id) => id !== userId)
+      : [...post.likes, userId];
+
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .update({ likes: updatedLikes })
+        .eq("id", postId)
+        .select("*")
+        .single();
+      if (error) return null;
+      return data as PostRecord;
+    }
+
+    const store = readLocalStore();
+    const target = store.posts.find((p) => p.id === postId);
+    if (!target) return null;
+    target.likes = updatedLikes;
+    writeLocalStore(store);
+    return target;
+  },
+
+  async deletePost(postId: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("posts").delete().eq("id", postId);
+      return !error;
+    }
+    const store = readLocalStore();
+    store.posts = store.posts.filter((p) => p.id !== postId);
+    store.comments = store.comments.filter((c) => c.post_id !== postId);
+    writeLocalStore(store);
+    return true;
+  },
+
+  async getCommentsForPost(postId: string): Promise<CommentRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("comments")
+        .select("*")
+        .eq("post_id", postId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []) as CommentRecord[];
+    }
+    return readLocalStore()
+      .comments.filter((c) => c.post_id === postId)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  },
+
+  async getAllComments(): Promise<CommentRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("comments")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []) as CommentRecord[];
+    }
+    return readLocalStore().comments;
+  },
+
+  async createComment(payload: {
+    post_id: string;
+    parent_id: string | null;
+    author_id: string;
+    author_nickname: string;
+    author_emoji: string;
+    content: string;
+  }): Promise<CommentRecord> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("comments")
+        .insert({
+          post_id: payload.post_id,
+          parent_id: payload.parent_id,
+          author_id: payload.author_id,
+          author_nickname: payload.author_nickname,
+          author_emoji: payload.author_emoji,
+          content: payload.content,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as CommentRecord;
+    }
+    const store = readLocalStore();
+    const comment: CommentRecord = {
+      id: crypto.randomUUID(),
+      post_id: payload.post_id,
+      parent_id: payload.parent_id,
+      author_id: payload.author_id,
+      author_nickname: payload.author_nickname,
+      author_emoji: payload.author_emoji,
+      content: payload.content,
+      created_at: new Date().toISOString(),
+    };
+    store.comments.push(comment);
+    writeLocalStore(store);
+    return comment;
+  },
+
+  async deleteComment(commentId: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase().from("comments").delete().eq("id", commentId);
+      return !error;
+    }
+    const store = readLocalStore();
+    store.comments = store.comments.filter(
+      (c) => c.id !== commentId && c.parent_id !== commentId
+    );
+    writeLocalStore(store);
+    return true;
+  },
+
+  // ---------------- ANONYMOUS MESSAGES (KAKAO-STYLE CHAT) ----------------
+  async getThreadsForUser(userId: string, userName: string): Promise<ThreadRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("threads")
+        .select("*")
+        .or(`initiator_id.eq.${userId},recipient_name.eq.${userName}`)
+        .order("last_message_at", { ascending: false });
+      if (error) throw error;
+      return (data || []) as ThreadRecord[];
+    }
+    return readLocalStore()
+      .threads.filter((t) => t.initiator_id === userId || t.recipient_name === userName)
+      .sort(
+        (a, b) =>
+          new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()
+      );
+  },
+
+  async getThreadById(threadId: string): Promise<ThreadRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("threads")
+        .select("*")
+        .eq("id", threadId)
+        .maybeSingle();
+      return (data as ThreadRecord) || null;
+    }
+    return readLocalStore().threads.find((t) => t.id === threadId) || null;
+  },
+
+  async getOrCreateThread(payload: {
+    initiator_id: string;
+    initiator_nickname: string;
+    initiator_emoji: string;
+    recipient_name: string;
+  }): Promise<ThreadRecord> {
+    if (isSupabaseConfigured()) {
+      const { data: existing } = await getSupabase()
+        .from("threads")
+        .select("*")
+        .eq("initiator_id", payload.initiator_id)
+        .eq("recipient_name", payload.recipient_name)
+        .maybeSingle();
+      if (existing) return existing as ThreadRecord;
+
+      const { data, error } = await getSupabase()
+        .from("threads")
+        .insert({
+          initiator_id: payload.initiator_id,
+          initiator_nickname: payload.initiator_nickname,
+          initiator_emoji: payload.initiator_emoji,
+          recipient_name: payload.recipient_name,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as ThreadRecord;
+    }
+
+    const store = readLocalStore();
+    const existing = store.threads.find(
+      (t) =>
+        t.initiator_id === payload.initiator_id &&
+        t.recipient_name === payload.recipient_name
+    );
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    const created: ThreadRecord = {
+      id: crypto.randomUUID(),
+      initiator_id: payload.initiator_id,
+      initiator_nickname: payload.initiator_nickname,
+      initiator_emoji: payload.initiator_emoji,
+      recipient_name: payload.recipient_name,
+      last_message_at: now,
+      created_at: now,
+    };
+    store.threads.unshift(created);
+    writeLocalStore(store);
+    return created;
+  },
+
+  async getMessagesForThread(threadId: string): Promise<MessageRecord[]> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("messages")
+        .select("*")
+        .eq("thread_id", threadId)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []) as MessageRecord[];
+    }
+    return readLocalStore()
+      .messages.filter((m) => m.thread_id === threadId)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  },
+
+  async getAllMessagesForThreads(threadIds: string[]): Promise<MessageRecord[]> {
+    if (threadIds.length === 0) return [];
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("messages")
+        .select("*")
+        .in("thread_id", threadIds)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []) as MessageRecord[];
+    }
+    const idSet = new Set(threadIds);
+    return readLocalStore()
+      .messages.filter((m) => idSet.has(m.thread_id))
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  },
+
+  async createMessage(payload: {
+    thread_id: string;
+    sender_id: string;
+    sender_role: "initiator" | "recipient";
+    content: string;
+  }): Promise<MessageRecord> {
+    const now = new Date().toISOString();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("messages")
+        .insert({
+          thread_id: payload.thread_id,
+          sender_id: payload.sender_id,
+          sender_role: payload.sender_role,
+          content: payload.content,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      await getSupabase()
+        .from("threads")
+        .update({ last_message_at: now })
+        .eq("id", payload.thread_id);
+      return data as MessageRecord;
+    }
+
+    const store = readLocalStore();
+    const message: MessageRecord = {
+      id: crypto.randomUUID(),
+      thread_id: payload.thread_id,
+      sender_id: payload.sender_id,
+      sender_role: payload.sender_role,
+      content: payload.content,
+      created_at: now,
+    };
+    store.messages.push(message);
+    const thread = store.threads.find((t) => t.id === payload.thread_id);
+    if (thread) thread.last_message_at = now;
+    writeLocalStore(store);
+    return message;
+  },
+
+  // ---------------- ANONYMOUS ROLLING PAPERS ----------------
+  async getRollingPapers(targetName?: string): Promise<RollingPaperRecord[]> {
+    if (isSupabaseConfigured()) {
+      let query = getSupabase()
+        .from("rolling_papers")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (targetName) {
+        query = query.eq("target_name", targetName);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data || []) as RollingPaperRecord[];
+    }
+
+    const list = readLocalStore().rolling_papers || [];
+    const filtered = targetName
+      ? list.filter((p) => p.target_name === targetName)
+      : list;
+    return [...filtered].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  },
+
+  async createRollingPaper(payload: {
+    target_name: string;
+    author_id: string;
+    content: string;
+    color_index: number;
+  }): Promise<RollingPaperRecord> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("rolling_papers")
+        .insert({
+          target_name: payload.target_name,
+          author_id: payload.author_id,
+          content: payload.content,
+          color_index: payload.color_index,
+        })
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as RollingPaperRecord;
+    }
+
+    const store = readLocalStore();
+    if (!store.rolling_papers) store.rolling_papers = [];
+    const record: RollingPaperRecord = {
+      id: crypto.randomUUID(),
+      target_name: payload.target_name,
+      author_id: payload.author_id,
+      content: payload.content,
+      color_index: payload.color_index,
+      created_at: new Date().toISOString(),
+    };
+    store.rolling_papers.unshift(record);
+    writeLocalStore(store);
+    return record;
+  },
+
+  async deleteRollingPaper(id: string): Promise<boolean> {
+    if (isSupabaseConfigured()) {
+      const { error } = await getSupabase()
+        .from("rolling_papers")
+        .delete()
+        .eq("id", id);
+      return !error;
+    }
+    const store = readLocalStore();
+    store.rolling_papers = (store.rolling_papers || []).filter((p) => p.id !== id);
+    writeLocalStore(store);
+    return true;
+  },
+};

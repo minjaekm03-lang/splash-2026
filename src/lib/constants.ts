@@ -1,0 +1,289 @@
+import type { QuestionType } from "./types";
+
+export const APP_TITLE = "2026 SPLASH";
+export const APP_SUBTITLE = "수영모임 송년회 어워즈";
+
+export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
+  const year = 2008 - i; // 2008 down to 1978
+  const short = String(year).slice(2);
+  return {
+    value: `${short}년생`,
+    label: `${year}년생 (${short}년생)`,
+  };
+});
+
+export const ADMIN_NAME = "김민재";
+export const ADMIN_INITIAL_PIN = "2917";
+
+export const ALLOWED_MEMBERS: readonly string[] = [
+  "구병건",
+  "김민재",
+  "김승주",
+  "김승현",
+  "박성빈",
+  "서진",
+  "송한솔",
+  "신성찬",
+  "안형준",
+  "옹효석",
+  "원지영",
+  "임굉건",
+  "임장현",
+  "정찬슬",
+  "진효준",
+] as const;
+
+export const ADJECTIVES = [
+  "졸린",
+  "신난",
+  "포동한",
+  "수줍은",
+  "행복한",
+  "말랑한",
+  "엉뚱한",
+  "용감한",
+  "상큼한",
+  "반짝이는",
+  "느긋한",
+  "깜찍한",
+  "열정적인",
+  "배고픈",
+  "우아한",
+  "장난꾸러기",
+  "몽글한",
+  "씩씩한",
+  "귀여운",
+  "다정한",
+  "명랑한",
+  "설레는",
+  "도도한",
+  "부드러운",
+  "호기심많은",
+] as const;
+
+export const ANIMALS: readonly { name: string; emoji: string }[] = [
+  { name: "쿼카", emoji: "🦘" },
+  { name: "수달", emoji: "🦦" },
+  { name: "펭귄", emoji: "🐧" },
+  { name: "돌고래", emoji: "🐬" },
+  { name: "물개", emoji: "🦭" },
+  { name: "햄스터", emoji: "🐹" },
+  { name: "고양이", emoji: "🐱" },
+  { name: "강아지", emoji: "🐶" },
+  { name: "토끼", emoji: "🐰" },
+  { name: "판다", emoji: "🐼" },
+  { name: "여우", emoji: "🦊" },
+  { name: "병아리", emoji: "🐥" },
+  { name: "아기곰", emoji: "🧸" },
+  { name: "다람쥐", emoji: "🐿️" },
+  { name: "코알라", emoji: "🐨" },
+  { name: "고래", emoji: "🐳" },
+  { name: "오리", emoji: "🦆" },
+  { name: "알파카", emoji: "🦙" },
+  { name: "고슴도치", emoji: "🦔" },
+  { name: "북극곰", emoji: "🐻‍❄️" },
+] as const;
+
+export interface CardPalette {
+  id: number;
+  name: string;
+  gradient: string;
+  accent: string;
+  glow: string;
+  textOnAccent: string;
+  patternColor: string;
+}
+
+/** Spotify Year-End inspired vibrant graphic palettes */
+export const SPOTIFY_PALETTES: readonly CardPalette[] = [
+  {
+    id: 0,
+    name: "Spotify Pulse",
+    gradient: "from-[#1ED760] via-[#00D2A0] to-[#0B3B2E]",
+    accent: "#1ED760",
+    glow: "rgba(30, 215, 96, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(9, 9, 11, 0.14)",
+  },
+  {
+    id: 1,
+    name: "Neon Coral",
+    gradient: "from-[#FF2E93] via-[#FF5E62] to-[#4A0E2E]",
+    accent: "#FF2E93",
+    glow: "rgba(255, 46, 147, 0.35)",
+    textOnAccent: "#FFFFFF",
+    patternColor: "rgba(255, 255, 255, 0.14)",
+  },
+  {
+    id: 2,
+    name: "Electric Aqua",
+    gradient: "from-[#00E5FF] via-[#2563EB] to-[#0B1D4A]",
+    accent: "#00E5FF",
+    glow: "rgba(0, 229, 255, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(9, 9, 11, 0.14)",
+  },
+  {
+    id: 3,
+    name: "Hyper Violet",
+    gradient: "from-[#A855F7] via-[#6366F1] to-[#1E1042]",
+    accent: "#C084FC",
+    glow: "rgba(168, 85, 247, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(255, 255, 255, 0.14)",
+  },
+  {
+    id: 4,
+    name: "Solar Gold",
+    gradient: "from-[#FFD600] via-[#FF7A00] to-[#4D1E00]",
+    accent: "#FFD600",
+    glow: "rgba(255, 214, 0, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(9, 9, 11, 0.14)",
+  },
+  {
+    id: 5,
+    name: "Acid Lime",
+    gradient: "from-[#D9F99D] via-[#4ADE80] to-[#064E3B]",
+    accent: "#A3E635",
+    glow: "rgba(163, 230, 53, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(9, 9, 11, 0.14)",
+  },
+  {
+    id: 6,
+    name: "Sunset Berry",
+    gradient: "from-[#FB7185] via-[#C026D3] to-[#2E083A]",
+    accent: "#F472B6",
+    glow: "rgba(244, 114, 182, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(255, 255, 255, 0.14)",
+  },
+  {
+    id: 7,
+    name: "Deep Ocean",
+    gradient: "from-[#38BDF8] via-[#0EA5E9] to-[#082F49]",
+    accent: "#38BDF8",
+    glow: "rgba(56, 189, 248, 0.35)",
+    textOnAccent: "#09090B",
+    patternColor: "rgba(9, 9, 11, 0.14)",
+  },
+] as const;
+
+export function getPalette(index: number): CardPalette {
+  const safeIdx = ((index % SPOTIFY_PALETTES.length) + SPOTIFY_PALETTES.length) % SPOTIFY_PALETTES.length;
+  return SPOTIFY_PALETTES[safeIdx];
+}
+
+export function getMemberThemeIndex(name: string): number {
+  const idx = ALLOWED_MEMBERS.indexOf(name);
+  return idx >= 0 ? idx % SPOTIFY_PALETTES.length : 0;
+}
+
+export interface DefaultQuestionSeed {
+  order_index: number;
+  text: string;
+  tag: string;
+  question_type: QuestionType;
+  placeholder: string;
+  theme_index: number;
+}
+
+export const DEFAULT_QUESTIONS: readonly DefaultQuestionSeed[] = [
+  {
+    order_index: 1,
+    text: "우리 모임에서 첫인상이 가장 강렬했던(인상깊었던) 사람은?",
+    tag: "FIRST IMPRESSION",
+    question_type: "member",
+    placeholder: "어떤 첫인상이 강렬했는지 간단히 적어주세요!",
+    theme_index: 0,
+  },
+  {
+    order_index: 2,
+    text: "우리 모임에서 내가 느꼈던 첫인상과 가장 반전인 사람은?",
+    tag: "PLOT TWIST",
+    question_type: "member",
+    placeholder: "처음엔 이랬는데 알고 보니 어땠나요?",
+    theme_index: 1,
+  },
+  {
+    order_index: 3,
+    text: "우리 모임에서 유튜브를 시작하면 가장 논란이 될거같은 사람은?",
+    tag: "HOT ISSUE",
+    question_type: "member",
+    placeholder: "어떤 영상으로 논란(?)이 될지 상상해서 적어주세요!",
+    theme_index: 4,
+  },
+  {
+    order_index: 4,
+    text: "단 둘이 여행을 가야한다면 우리 모임에서 가장 같이 가고싶은 사람은?",
+    tag: "TRAVEL MATE",
+    question_type: "member",
+    placeholder: "같이 여행 가면 좋을 것 같은 이유를 알려주세요!",
+    theme_index: 2,
+  },
+  {
+    order_index: 5,
+    text: "우리 모임원 중 한 명과 몸이 바뀌어야 한다면 바뀌고싶은 사람은?",
+    tag: "BODY SWAP",
+    question_type: "member",
+    placeholder: "왜 이 분과 몸을 바꿔보고 싶나요?",
+    theme_index: 3,
+  },
+  {
+    order_index: 6,
+    text: "우리 모임에서 수영보다 다른것(?)에 더 관심이 많아 보이는 사람은?",
+    tag: "OFF THE LANE",
+    question_type: "member",
+    placeholder: "수영보다 무엇에 더 관심이 많아 보이나요?",
+    theme_index: 6,
+  },
+  {
+    order_index: 7,
+    text: "우리 모임원 중 한 명을 골라 연예인 또는 캐릭터(영화, 드라마 등)를 매칭하자면? (핑클 금지)",
+    tag: "CASTING CALL",
+    question_type: "member",
+    placeholder: "매칭할 연예인/캐릭터와 이유를 적어주세요! (핑클 금지 🙅)",
+    theme_index: 5,
+  },
+  {
+    order_index: 8,
+    text: "우리 모임에서 가장 중요한 요소! 수영복과의 조화로움♥ 가장 뛰어난 한 명을 꼽자면?",
+    tag: "BEST SWIM FIT",
+    question_type: "member",
+    placeholder: "찰떡 수영복 핏을 칭찬해 주세요!",
+    theme_index: 1,
+  },
+  {
+    order_index: 9,
+    text: "수영복과의 조화로움만 볼 수 없지! 샤워실 이용 매너 등 수영장 이용 애티튜드가 가장 바람직한 한 명을 꼽자면?",
+    tag: "POOL MANNER",
+    question_type: "member",
+    placeholder: "어떤 매너가 인상적이었나요?",
+    theme_index: 7,
+  },
+  {
+    order_index: 10,
+    text: "우리 모임에서 우리와 있을때랑 연애할때랑 가장 온도차가 심할거 같은 사람은?",
+    tag: "GAP CHARM",
+    question_type: "member",
+    placeholder: "연애할 때 어떤 반전 모습이 있을 것 같나요?",
+    theme_index: 3,
+  },
+  {
+    order_index: 11,
+    text: "우리 모임에서 내년에 더 가까워지고 싶은 사람은?",
+    tag: "2027 CLOSER",
+    question_type: "member",
+    placeholder: "내년에 함께 해보고 싶은 것이나 한마디를 적어주세요!",
+    theme_index: 0,
+  },
+  {
+    order_index: 12,
+    text: "마지막으로 하고싶은 말 자유롭게!",
+    tag: "FINAL MESSAGE",
+    question_type: "free",
+    placeholder: "2026년 함께 수영해서 즐거웠어요! 모임원들에게 자유롭게 한마디 남겨주세요 🫧",
+    theme_index: 4,
+  },
+] as const;

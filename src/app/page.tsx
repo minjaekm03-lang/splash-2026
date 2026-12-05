@@ -1,0 +1,369 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, Lock, Sparkles, UserPlus, LogIn, Waves } from "lucide-react";
+import { PinInput } from "@/components/PinInput";
+import { APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
+
+interface RosterItem {
+  name: string;
+  registered: boolean;
+  card_theme: number;
+}
+
+export default function AuthPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [roster, setRoster] = useState<RosterItem[]>([]);
+  const [selectedName, setSelectedName] = useState<string>("");
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      try {
+        const [meRes, rosterRes] = await Promise.all([
+          fetch("/api/auth/me", { cache: "no-store" }),
+          fetch("/api/auth/roster", { cache: "no-store" }),
+        ]);
+        if (!active) return;
+
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData.user) {
+            router.replace(meData.user.profile_completed ? "/home" : "/onboarding");
+            return;
+          }
+        }
+        if (rosterRes.ok) {
+          const rosterData = await rosterRes.json();
+          setRoster(rosterData.roster || []);
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleSelectName = (item: RosterItem) => {
+    setSelectedName(item.name);
+    setError("");
+    setNotice("");
+    if (mode === "signup" && item.registered) {
+      setMode("login");
+      setConfirmPin("");
+      setNotice(`${item.name}님은 이미 가입되어 있어요! 비밀번호 4자리로 로그인해 주세요.`);
+    } else if (mode === "login" && !item.registered) {
+      setMode("signup");
+      setNotice(`${item.name}님은 아직 가입 전이에요! 비밀번호 4자리를 설정해 주세요.`);
+    }
+  };
+
+  const confirmMatchState: "idle" | "match" | "mismatch" =
+    confirmPin.length === 0
+      ? "idle"
+      : confirmPin.length === 4 && pin === confirmPin
+      ? "match"
+      : confirmPin.length === 4
+      ? "mismatch"
+      : "idle";
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (!selectedName) {
+      setError("먼저 위 명단에서 본인 이름을 선택해 주세요!");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setError("비밀번호는 숫자 4자리로 입력해 주세요.");
+      return;
+    }
+    if (mode === "signup" && pin !== confirmPin) {
+      setError("비밀번호 확인이 서로 다릅니다. 똑같이 입력해 주세요!");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "signup"
+            ? { name: selectedName, pin, confirmPin }
+            : { name: selectedName, pin }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "오류가 발생했습니다.");
+        setLoading(false);
+        return;
+      }
+
+      if (data.user.profile_completed) {
+        router.replace("/home");
+      } else {
+        router.replace("/onboarding");
+      }
+    } catch {
+      setError("네트워크 오류가 발생했습니다. 다시 시도해 주세요.");
+      setLoading(false);
+    }
+  };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+          <span className="font-display text-xs tracking-widest text-zinc-400 uppercase">
+            {APP_TITLE}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <main className="relative min-h-screen bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 py-8">
+      {/* Spotify Year-End Ambient Neon Blobs */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#1ED760]/20 blur-[120px] animate-pulse-glow" />
+        <div className="absolute top-1/3 -right-28 w-96 h-96 rounded-full bg-[#FF2E93]/18 blur-[120px]" />
+        <div className="absolute -bottom-24 left-1/4 w-96 h-96 rounded-full bg-[#00E5FF]/15 blur-[130px]" />
+      </div>
+
+      {/* Diagonal Pool Lane Kinetic SVG */}
+      <svg
+        className="pointer-events-none fixed inset-0 w-full h-full opacity-[0.06]"
+        preserveAspectRatio="none"
+        viewBox="0 0 1200 800"
+      >
+        <path d="M-100 650 Q 300 480, 650 620 T 1350 450" stroke="#1ED760" strokeWidth="18" fill="none" />
+        <path d="M-100 710 Q 300 540, 650 680 T 1350 510" stroke="#00E5FF" strokeWidth="10" fill="none" />
+        <path d="M-100 180 Q 320 60, 700 190 T 1350 90" stroke="#FF2E93" strokeWidth="14" fill="none" />
+      </svg>
+
+      <div className="relative z-10 w-full max-w-md space-y-6">
+        {/* ================= POSTER HERO HEADER ================= */}
+        <motion.div
+          initial={{ opacity: 0, y: -14 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center space-y-2.5"
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md">
+            <Waves className="w-3.5 h-3.5 text-[#1ED760]" />
+            <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase text-zinc-200">
+              2026 수영모임 송년회 · 15명
+            </span>
+          </div>
+
+          <h1 className="font-poster text-5xl sm:text-6xl font-extrabold tracking-tight leading-[0.94]">
+            <span className="block text-white">2026</span>
+            <span className="block bg-gradient-to-r from-[#1ED760] via-[#00E5FF] to-[#FF2E93] bg-clip-text text-transparent">
+              SPLASH
+            </span>
+          </h1>
+          <p className="text-sm font-medium text-zinc-400">
+            {APP_SUBTITLE} · 프로필 카드 · 어워즈 · 익명 라운지
+          </p>
+        </motion.div>
+
+        {/* ================= AUTH CARD ================= */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className="rounded-[32px] bg-[#14141A]/90 backdrop-blur-2xl border border-white/12 p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        >
+          {/* Mode Switcher (Default: 회원가입) */}
+          <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/50 border border-white/10 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setError("");
+                setNotice("");
+              }}
+              className={`py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                mode === "signup"
+                  ? "bg-[#1ED760] text-black shadow-[0_4px_20px_rgba(30,215,96,0.35)]"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              <UserPlus className="w-4 h-4" />
+              회원가입
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setNotice("");
+              }}
+              className={`py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+                mode === "login"
+                  ? "bg-white text-black shadow-lg"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              <LogIn className="w-4 h-4" />
+              로그인
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Step 1: 15-Member Whitelist Name Picker */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold tracking-wide text-zinc-300">
+                  1. 본인 이름을 선택하세요 (15명 명단)
+                </label>
+                {selectedName && (
+                  <span className="text-xs font-extrabold text-[#1ED760]">
+                    선택: {selectedName}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {roster.map((item) => {
+                  const isSelected = selectedName === item.name;
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => handleSelectName(item)}
+                      className={`relative py-2.5 px-2 rounded-2xl text-sm font-bold transition-all border flex items-center justify-center gap-1 ${
+                        isSelected
+                          ? "bg-[#1ED760] text-black border-[#1ED760] scale-[1.03] shadow-[0_6px_18px_rgba(30,215,96,0.35)]"
+                          : item.registered
+                          ? "bg-white/[0.06] text-white border-white/15 hover:bg-white/[0.12]"
+                          : "bg-white/[0.025] text-zinc-300 border-white/[0.08] hover:border-white/25 hover:text-white"
+                      }`}
+                    >
+                      <span>{item.name}</span>
+                      {item.registered && (
+                        <span
+                          title="가입 완료"
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isSelected ? "bg-black" : "bg-[#1ED760]"
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-zinc-500 flex items-center gap-1.5">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#1ED760]" />
+                초록 점이 표시된 이름은 이미 가입 완료된 멤버예요
+              </p>
+            </div>
+
+            {/* Step 2: 4-Digit Numeric PIN */}
+            <div className="space-y-4 pt-1">
+              <PinInput
+                label="2. 비밀번호 (숫자 4자리)"
+                value={pin}
+                onChange={(val) => {
+                  setPin(val);
+                  setError("");
+                }}
+                helper={pin.length === 4 ? "4자리 입력 완료" : `${pin.length}/4`}
+                matchState={pin.length === 4 ? "match" : "idle"}
+              />
+
+              <AnimatePresence initial={false}>
+                {mode === "signup" && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <PinInput
+                      label="3. 비밀번호 한 번 더 확인"
+                      value={confirmPin}
+                      onChange={(val) => {
+                        setConfirmPin(val);
+                        setError("");
+                      }}
+                      helper={
+                        confirmMatchState === "match"
+                          ? "일치해요!"
+                          : confirmMatchState === "mismatch"
+                          ? "비밀번호가 달라요"
+                          : "잊지 않게 한 번 더!"
+                      }
+                      matchState={confirmMatchState}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Notice / Error Feedback */}
+            {notice && (
+              <div className="rounded-2xl bg-[#00E5FF]/10 border border-[#00E5FF]/30 px-3.5 py-2.5 text-xs font-semibold text-[#7CEEFF]">
+                💡 {notice}
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-2xl bg-[#FF2E93]/12 border border-[#FF2E93]/40 px-3.5 py-2.5 text-xs font-semibold text-[#FF7AB8]">
+                ⚠️ {error}
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-4 rounded-full font-black text-base tracking-tight bg-[#1ED760] text-black hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_10px_30px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />
+              ) : mode === "signup" ? (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  가입하고 내 프로필 카드 만들기
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4" />
+                  입장하기
+                </>
+              )}
+            </button>
+
+            {mode === "login" && (
+              <p className="text-center text-[11px] text-zinc-500 flex items-center justify-center gap-1">
+                <Lock className="w-3 h-3" />
+                비밀번호를 잊으셨나요? 관리자(김민재)에게 초기화를 요청해 주세요.
+              </p>
+            )}
+          </form>
+        </motion.div>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,615 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Database,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Plus,
+  Presentation,
+  ShieldAlert,
+  Trash2,
+  Unlock,
+  Users,
+} from "lucide-react";
+import type { AppSettings, QuestionRecord } from "@/lib/types";
+
+interface AdminMemberStatus {
+  name: string;
+  userId: string | null;
+  registered: boolean;
+  isAdmin: boolean;
+  nickname: string | null;
+  nickname_emoji: string | null;
+  profile_completed: boolean;
+  votes_completed: number;
+  total_questions: number;
+}
+
+interface AdminPostItem {
+  id: string;
+  title: string;
+  author_nickname: string;
+  author_emoji: string;
+  like_count: number;
+  created_at: string;
+}
+
+interface AdminOverview {
+  settings: AppSettings;
+  storageMode: "supabase" | "local";
+  stats: {
+    totalMembers: number;
+    registeredCount: number;
+    profileCompletedCount: number;
+    fullVotersCount: number;
+    totalVotesCount: number;
+    totalPostsCount: number;
+  };
+  memberStatuses: AdminMemberStatus[];
+  questions: QuestionRecord[];
+  posts: AdminPostItem[];
+}
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [data, setData] = useState<AdminOverview | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Add question form
+  const [newQuestionText, setNewQuestionText] = useState("");
+  const [newQuestionTag, setNewQuestionTag] = useState("SPECIAL AWARD");
+  const [newQuestionType, setNewQuestionType] = useState<"member" | "free">("member");
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  };
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.status === 401) {
+        router.replace("/");
+        return;
+      }
+      if (res.status === 403) {
+        setForbidden(true);
+        return;
+      }
+      if (res.ok) {
+        setData(await res.json());
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  const handleToggleSetting = async (
+    key: "voting_closed" | "results_revealed",
+    value: boolean
+  ) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: value }),
+      });
+      if (res.ok) {
+        await loadOverview();
+        if (key === "voting_closed") {
+          showToast(value ? "🔒 투표가 마감되었습니다!" : "🔓 투표가 다시 열렸습니다!");
+        } else {
+          showToast(
+            value
+              ? "🎉 모든 멤버에게 어워즈 결과가 공개되었습니다!"
+              : "🙈 어워즈 결과를 다시 비공개로 전환했습니다."
+          );
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetPin = async (member: AdminMemberStatus) => {
+    if (!member.userId) return;
+    const customPin = window.prompt(
+      `${member.name}님의 새 비밀번호(숫자 4자리)를 입력하세요.\n그냥 확인을 누르면 0000으로 초기화됩니다.`,
+      "0000"
+    );
+    if (customPin === null) return;
+    const cleanPin = customPin.trim() || "0000";
+    if (!/^\d{4}$/.test(cleanPin)) {
+      showToast("⚠️ 비밀번호는 숫자 4자리로 입력해야 합니다.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/reset-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: member.userId, newPin: cleanPin }),
+      });
+      if (res.ok) {
+        showToast(`🔑 ${member.name}님의 비밀번호가 '${cleanPin}'(으)로 초기화되었어요!`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newQuestionText.trim()) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: newQuestionText.trim(),
+          tag: newQuestionTag.trim() || "SPECIAL AWARD",
+          question_type: newQuestionType,
+        }),
+      });
+      if (res.ok) {
+        setNewQuestionText("");
+        showToast("✨ 새 질문이 추가되었습니다!");
+        await loadOverview();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteQuestion = async (q: QuestionRecord) => {
+    if (!confirm(`"${q.text}" 질문을 삭제할까요? 관련 투표 응답도 함께 삭제됩니다.`)) {
+      return;
+    }
+    const res = await fetch("/api/admin/questions", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: q.id }),
+    });
+    if (res.ok) {
+      showToast("질문이 삭제되었습니다.");
+      await loadOverview();
+    }
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    if (!confirm("이 익명 게시글을 삭제할까요?")) return;
+    const res = await fetch(`/api/posts/${postId}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("게시글이 삭제되었습니다.");
+      await loadOverview();
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0B0B0E] flex items-center justify-center">
+        <div className="w-9 h-9 rounded-full border-2 border-[#FFD600] border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (forbidden || !data) {
+    return (
+      <div className="min-h-screen bg-[#0B0B0E] flex flex-col items-center justify-center px-4 text-center space-y-4">
+        <div className="w-16 h-16 rounded-3xl bg-[#FF2E93]/15 border border-[#FF2E93]/40 flex items-center justify-center">
+          <ShieldAlert className="w-8 h-8 text-[#FF2E93]" />
+        </div>
+        <h1 className="text-2xl font-black text-white">관리자 전용 페이지</h1>
+        <p className="text-sm text-zinc-400">
+          이 페이지는 관리자(김민재) 계정으로만 접근할 수 있어요.
+        </p>
+        <Link
+          href="/home"
+          className="px-6 py-3 rounded-full bg-white text-black font-black text-sm"
+        >
+          메인으로 돌아가기
+        </Link>
+      </div>
+    );
+  }
+
+  const { settings, stats, memberStatuses, questions, posts, storageMode } = data;
+
+  return (
+    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-16">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Link
+            href="/home"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            라운지로
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full bg-[#FFD600] text-black text-[11px] font-black">
+              ADMIN · 김민재
+            </span>
+            <span
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                storageMode === "supabase"
+                  ? "bg-[#1ED760]/15 border-[#1ED760]/40 text-[#1ED760]"
+                  : "bg-[#00E5FF]/15 border-[#00E5FF]/35 text-[#7CEEFF]"
+              }`}
+            >
+              <Database className="w-3 h-3" />
+              {storageMode === "supabase" ? "Supabase 연결됨" : "로컬 프리뷰 DB"}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+        {/* Toast Banner */}
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="sticky top-20 z-20 rounded-2xl bg-[#1ED760] text-black px-4 py-3 text-sm font-black shadow-2xl text-center"
+          >
+            {toast}
+          </motion.div>
+        )}
+
+        {/* ================= 1. PARTY CONTROL CENTER ================= */}
+        <section className="rounded-[30px] bg-gradient-to-br from-[#1C1C26] to-[#121218] border border-white/12 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white">
+                송년회 당일 컨트롤 패널
+              </h1>
+            </div>
+
+            <Link
+              href="/present"
+              className="px-5 py-3 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(255,46,147,0.4)] hover:brightness-110 transition-all"
+            >
+              <Presentation className="w-4 h-4" />
+              당일 발표용 화면 열기
+            </Link>
+          </div>
+
+          {/* Primary Switches: Voting Close & Results Reveal */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* Voting Close Button */}
+            <div
+              className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                settings.voting_closed
+                  ? "bg-[#FF2E93]/15 border-[#FF2E93]/50"
+                  : "bg-white/[0.04] border-white/10"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-zinc-400">STEP 1</div>
+                  <h2 className="text-lg font-black text-white mt-0.5">
+                    투표 마감 상태
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {settings.voting_closed
+                      ? "현재 투표가 마감되어 수정할 수 없어요."
+                      : "현재 모임원들이 자유롭게 투표 중이에요."}
+                  </p>
+                </div>
+                {settings.voting_closed ? (
+                  <Lock className="w-6 h-6 text-[#FF2E93] shrink-0" />
+                ) : (
+                  <Unlock className="w-6 h-6 text-[#1ED760] shrink-0" />
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleToggleSetting("voting_closed", !settings.voting_closed)
+                }
+                className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                  settings.voting_closed
+                    ? "bg-white text-black"
+                    : "bg-[#FF2E93] text-white shadow-[0_6px_20px_rgba(255,46,147,0.35)]"
+                }`}
+              >
+                {settings.voting_closed ? "투표 다시 열기" : "🔒 투표 마감하기"}
+              </button>
+            </div>
+
+            {/* Results Reveal Button */}
+            <div
+              className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
+                settings.results_revealed
+                  ? "bg-[#1ED760]/15 border-[#1ED760]/50"
+                  : "bg-white/[0.04] border-white/10"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-zinc-400">STEP 2</div>
+                  <h2 className="text-lg font-black text-white mt-0.5">
+                    어워즈 결과 공개
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {settings.results_revealed
+                      ? "모든 멤버가 폰에서 단상 순위를 볼 수 있어요!"
+                      : "지금은 관리자(김민재)만 미리보기가 가능해요."}
+                  </p>
+                </div>
+                {settings.results_revealed ? (
+                  <Eye className="w-6 h-6 text-[#1ED760] shrink-0" />
+                ) : (
+                  <EyeOff className="w-6 h-6 text-zinc-400 shrink-0" />
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  handleToggleSetting("results_revealed", !settings.results_revealed)
+                }
+                className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                  settings.results_revealed
+                    ? "bg-white/15 text-white border border-white/20"
+                    : "bg-[#1ED760] text-black shadow-[0_6px_20px_rgba(30,215,96,0.35)]"
+                }`}
+              >
+                {settings.results_revealed
+                  ? "결과 다시 비공개로 전환"
+                  : "🎉 당일 결과 전체 공개하기"}
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-bold text-zinc-400">가입 완료</div>
+              <div className="font-display text-2xl font-black text-white mt-0.5">
+                {stats.registeredCount}
+                <span className="text-sm text-zinc-500">/{stats.totalMembers}</span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-bold text-zinc-400">프로필 완성</div>
+              <div className="font-display text-2xl font-black text-[#00E5FF] mt-0.5">
+                {stats.profileCompletedCount}
+                <span className="text-sm text-zinc-500">/{stats.totalMembers}</span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-bold text-zinc-400">전체 투표 완료</div>
+              <div className="font-display text-2xl font-black text-[#1ED760] mt-0.5">
+                {stats.fullVotersCount}
+                <span className="text-sm text-zinc-500">/{stats.totalMembers}</span>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5">
+              <div className="text-[11px] font-bold text-zinc-400">익명 게시글</div>
+              <div className="font-display text-2xl font-black text-[#FFD600] mt-0.5">
+                {stats.totalPostsCount}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= 2. 15 MEMBERS & PIN RESET ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#1ED760]" />
+              <h2 className="text-lg font-black text-white">
+                15명 참여 현황 & 비밀번호 초기화
+              </h2>
+            </div>
+            <span className="text-xs text-zinc-500">초기화 기본 PIN: 0000</span>
+          </div>
+
+          <div className="space-y-2">
+            {memberStatuses.map((m) => (
+              <div
+                key={m.name}
+                className="rounded-2xl bg-white/[0.035] border border-white/[0.07] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-[160px]">
+                  <span className="text-lg">
+                    {m.registered ? m.nickname_emoji : "⚪"}
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-sm text-white">
+                        {m.name}
+                      </span>
+                      {m.isAdmin && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FFD600] text-black font-black">
+                          관리자
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-zinc-400">
+                      {m.registered ? m.nickname : "아직 미가입"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      m.profile_completed
+                        ? "bg-[#00E5FF]/15 text-[#7CEEFF]"
+                        : "bg-white/[0.06] text-zinc-500"
+                    }`}
+                  >
+                    {m.profile_completed ? "프로필 OK" : "프로필 전"}
+                  </span>
+
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
+                      m.total_questions > 0 &&
+                      m.votes_completed >= m.total_questions
+                        ? "bg-[#1ED760]/20 text-[#1ED760]"
+                        : "bg-white/[0.06] text-zinc-400"
+                    }`}
+                  >
+                    {m.votes_completed >= m.total_questions &&
+                      m.total_questions > 0 && (
+                        <CheckCircle2 className="w-3 h-3" />
+                      )}
+                    투표 {m.votes_completed}/{m.total_questions}
+                  </span>
+
+                  {m.registered && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleResetPin(m)}
+                      className="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-[#FFD600] hover:text-black text-xs font-extrabold text-zinc-200 flex items-center gap-1 transition-all"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      PIN 초기화
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ================= 3. QUESTIONS MANAGEMENT ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
+          <h2 className="text-lg font-black text-white">
+            어워즈 질문 관리 ({questions.length}개)
+          </h2>
+
+          <form onSubmit={handleAddQuestion} className="space-y-2.5 rounded-2xl bg-white/[0.04] border border-white/10 p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={newQuestionTag}
+                onChange={(e) => setNewQuestionTag(e.target.value)}
+                placeholder="영문 태그 (예: BEST SWIMMER)"
+                className="rounded-xl bg-black/40 border border-white/12 px-3 py-2.5 text-xs font-bold text-white"
+              />
+              <select
+                value={newQuestionType}
+                onChange={(e) =>
+                  setNewQuestionType(e.target.value as "member" | "free")
+                }
+                className="rounded-xl bg-black/40 border border-white/12 px-3 py-2.5 text-xs font-bold text-white"
+              >
+                <option value="member">멤버 선택 + 설명형</option>
+                <option value="free">자유 메시지형 (단상 없음)</option>
+              </select>
+              <button
+                type="submit"
+                disabled={busy || !newQuestionText.trim()}
+                className="rounded-xl bg-[#1ED760] text-black font-black text-xs py-2.5 flex items-center justify-center gap-1 disabled:opacity-40"
+              >
+                <Plus className="w-4 h-4" />
+                질문 추가
+              </button>
+            </div>
+            <input
+              type="text"
+              value={newQuestionText}
+              onChange={(e) => setNewQuestionText(e.target.value)}
+              placeholder="새 질문 내용을 입력하세요..."
+              className="w-full rounded-xl bg-black/40 border border-white/12 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500"
+            />
+          </form>
+
+          <div className="space-y-2">
+            {questions.map((q, idx) => (
+              <div
+                key={q.id}
+                className="rounded-2xl bg-white/[0.03] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-xs font-black text-[#1ED760]">
+                      질문 {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    {q.question_type === "free" && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
+                        자유작성
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-semibold text-white mt-1">
+                    {q.text}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteQuestion(q)}
+                  className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0 transition-colors"
+                  title="질문 삭제"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ================= 4. BOARD MODERATION ================= */}
+        {posts.length > 0 && (
+          <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-3">
+            <h2 className="text-lg font-black text-white">
+              익명 게시판 관리 ({posts.length})
+            </h2>
+            <div className="space-y-2">
+              {posts.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-2xl bg-white/[0.03] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-zinc-400">
+                      {p.author_emoji} {p.author_nickname} · 좋아요 {p.like_count}
+                    </div>
+                    <div className="text-sm font-bold text-white truncate">
+                      {p.title}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePost(p.id)}
+                    className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
