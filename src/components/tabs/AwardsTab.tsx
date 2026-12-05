@@ -47,10 +47,6 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   const [results, setResults] = useState<QuestionResult[]>([]);
   const [resultsRevealed, setResultsRevealed] = useState(false);
   const [previewAsAdmin, setPreviewAsAdmin] = useState(false);
-  const [unlockedByPasscode, setUnlockedByPasscode] = useState(false);
-  const [resultPasscode, setResultPasscode] = useState("");
-  const [resultPassError, setResultPassError] = useState("");
-  const [resultUnlocking, setResultUnlocking] = useState(false);
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
 
   const scrollTopForVote = useCallback(() => {
@@ -60,37 +56,6 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
-
-  const handleUnlockInlineResults = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{4}$/.test(resultPasscode)) {
-      setResultPassError("비밀번호 숫자 4자리를 입력해 주세요.");
-      return;
-    }
-    setResultUnlocking(true);
-    setResultPassError("");
-    try {
-      const res = await fetch("/api/present/unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: resultPasscode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setResultPassError(data.error || "비밀번호가 올바르지 않습니다.");
-        setResultPasscode("");
-        return;
-      }
-      setResults(data.results || []);
-      setUnlockedByPasscode(true);
-      setResultPasscode("");
-      scrollTopForVote();
-    } catch {
-      setResultPassError("네트워크 오류가 발생했습니다.");
-    } finally {
-      setResultUnlocking(false);
-    }
-  };
 
   const loadVotingData = useCallback(async () => {
     try {
@@ -456,61 +421,20 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
       {/* ================= SUB-TAB 2: RESULTS & OLYMPIC PODIUM ================= */}
       {subTab === "results" && (
         <div className="space-y-5">
-          {!resultsRevealed && !previewAsAdmin && !unlockedByPasscode ? (
-            <div className="relative rounded-[30px] overflow-hidden bg-gradient-to-br from-[#1A1A24] via-[#121218] to-[#0E0E13] border border-white/12 p-6 sm:p-10 text-center space-y-5">
+          {!resultsRevealed && !previewAsAdmin ? (
+            <div className="relative rounded-[30px] overflow-hidden bg-gradient-to-br from-[#1A1A24] via-[#121218] to-[#0E0E13] border border-white/12 p-10 sm:p-12 text-center space-y-5">
               <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 bg-[#FFD600]/15 blur-[90px] pointer-events-none" />
               <div className="relative z-10 w-14 h-14 mx-auto rounded-2xl bg-[#FFD600]/15 border border-[#FFD600]/35 flex items-center justify-center">
                 <Lock className="w-6 h-6 text-[#FFD600]" />
               </div>
-              <div className="relative z-10 space-y-1.5">
-                <h3 className="text-xl sm:text-2xl font-black text-white">
-                  송년회 당일에 공개됩니다! 🥂
-                </h3>
-                <p className="text-xs sm:text-sm text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                  당일 현장에서 공개되는 비밀번호 4자리를 입력하면
-                  <br />
-                  바로 여기에서 전체 순위와 이유를 확인할 수 있어요.
-                </p>
-              </div>
-
-              <form
-                onSubmit={handleUnlockInlineResults}
-                className="relative z-10 max-w-xs mx-auto space-y-3"
-              >
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={resultPasscode}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
-                    setResultPasscode(digits);
-                    setResultPassError("");
-                  }}
-                  placeholder="입장 비밀번호 4자리 입력"
-                  className="w-full text-center tracking-[0.4em] font-display text-lg font-black rounded-2xl bg-white/[0.06] border border-white/15 px-4 py-3.5 text-white placeholder:tracking-normal placeholder:text-xs placeholder:font-semibold placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
-                />
-
-                {resultPassError && (
-                  <p className="text-xs font-bold text-[#FF7AB8]">
-                    ⚠️ {resultPassError}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={resultUnlocking || resultPasscode.length < 4}
-                  className="w-full py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all shadow-[0_8px_24px_rgba(30,215,96,0.3)]"
-                >
-                  {resultUnlocking ? "확인 중..." : "비밀번호로 결과 보기"}
-                </button>
-              </form>
-
+              <h3 className="relative z-10 text-xl sm:text-2xl font-black text-white">
+                송년회 당일 공개됩니다
+              </h3>
               <div className="relative z-10 pt-1">
                 <button
                   type="button"
                   onClick={() => setSubTab("vote")}
-                  className="text-xs font-bold text-zinc-400 hover:text-white underline"
+                  className="px-6 py-3 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 transition-all"
                 >
                   내 투표 확인 / 수정하기 ({answeredCount}/{questions.length})
                 </button>

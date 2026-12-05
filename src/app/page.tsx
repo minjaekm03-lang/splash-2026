@@ -183,7 +183,7 @@ export default function AuthPage() {
             </span>
           </h1>
           <p className="text-sm font-medium text-zinc-400">
-            {APP_SUBTITLE} · 프로필 카드 · 어워즈 · 익명 라운지
+            {APP_SUBTITLE}
           </p>
         </motion.div>
 
