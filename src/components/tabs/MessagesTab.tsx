@@ -16,6 +16,33 @@ interface MessagesTabProps {
   currentUser: PublicUser;
   initialRecipientName?: string | null;
   onConsumedInitialRecipient?: () => void;
+  initialThreadId?: string | null;
+  onConsumedInitialThread?: () => void;
+  onReadStateChange?: () => void;
+}
+
+function getReadStorageKey(userId: string): string {
+  return `splash_read_threads_${userId}`;
+}
+
+function getReadMap(userId: string): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(getReadStorageKey(userId)) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function markThreadRead(userId: string, threadId: string, timestampMs?: number) {
+  if (typeof window === "undefined") return;
+  const map = getReadMap(userId);
+  map[threadId] = Math.max(map[threadId] || 0, timestampMs || Date.now());
+  try {
+    localStorage.setItem(getReadStorageKey(userId), JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 function formatClock(iso: string): string {
@@ -29,8 +56,12 @@ export function MessagesTab({
   currentUser,
   initialRecipientName,
   onConsumedInitialRecipient,
+  initialThreadId,
+  onConsumedInitialThread,
+  onReadStateChange,
 }: MessagesTabProps) {
   const [threads, setThreads] = useState<PublicThreadSummary[]>([]);
+  const [readMap, setReadMap] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -55,22 +86,34 @@ export function MessagesTab({
       if (res.ok) {
         const data = await res.json();
         setThreads(data.threads || []);
+        setReadMap(getReadMap(currentUser.id));
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUser.id]);
 
-  const loadChatMessages = useCallback(async (threadId: string) => {
-    const res = await fetch(`/api/threads/${threadId}/messages`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setActiveHeader(data.thread);
-      setMessages(data.messages || []);
-    }
-  }, []);
+  const loadChatMessages = useCallback(
+    async (threadId: string) => {
+      const res = await fetch(`/api/threads/${threadId}/messages`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveHeader(data.thread);
+        const list: PublicMessage[] = data.messages || [];
+        setMessages(list);
+        const lastTs =
+          list.length > 0
+            ? new Date(list[list.length - 1].created_at).getTime()
+            : Date.now();
+        markThreadRead(currentUser.id, threadId, Math.max(Date.now(), lastTs + 1000));
+        setReadMap(getReadMap(currentUser.id));
+        onReadStateChange?.();
+      }
+    },
+    [currentUser.id, onReadStateChange]
+  );
 
   const startChatWithMember = useCallback(
     async (recipientName: string) => {
@@ -128,6 +171,17 @@ export function MessagesTab({
     startChatWithMember,
     onConsumedInitialRecipient,
   ]);
+
+  // Handle direct jump from a toast notification banner
+  useEffect(() => {
+    if (initialThreadId) {
+      setDraftRecipient(null);
+      setActiveThreadId(initialThreadId);
+      loadChatMessages(initialThreadId).finally(() => {
+        onConsumedInitialThread?.();
+      });
+    }
+  }, [initialThreadId, loadChatMessages, onConsumedInitialThread]);
 
   // KakaoTalk-style live polling every 3 seconds when a chat room is open
   useEffect(() => {
@@ -365,54 +419,78 @@ export function MessagesTab({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {threads.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setActiveThreadId(t.id);
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                }
-              }}
-              className="w-full text-left rounded-[24px] bg-[#14141A] hover:bg-[#1B1B24] border border-white/10 hover:border-white/20 p-4 transition-all flex items-center gap-3.5"
-            >
-              <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 border ${
-                  t.is_partner_anonymous
-                    ? "bg-[#FF2E93]/15 border-[#FF2E93]/35"
-                    : "bg-[#1ED760]/15 border-[#1ED760]/35"
+          {threads.map((t) => {
+            const lastTs = new Date(t.last_message_at).getTime();
+            const isUnread =
+              !t.last_message_is_mine && lastTs > (readMap[t.id] || 0);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  markThreadRead(currentUser.id, t.id, Math.max(Date.now(), lastTs + 1000));
+                  setReadMap(getReadMap(currentUser.id));
+                  onReadStateChange?.();
+                  setActiveThreadId(t.id);
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
+                className={`w-full text-left rounded-[24px] p-4 transition-all flex items-center gap-3.5 border ${
+                  isUnread
+                    ? "bg-[#1B1726] border-[#FF2E93]/55 shadow-[0_8px_24px_rgba(255,46,147,0.18)]"
+                    : "bg-[#14141A] hover:bg-[#1B1B24] border-white/10 hover:border-white/20"
                 }`}
               >
-                {t.display_emoji}
-              </div>
+                <div
+                  className={`relative w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 border ${
+                    t.is_partner_anonymous
+                      ? "bg-[#FF2E93]/15 border-[#FF2E93]/35"
+                      : "bg-[#1ED760]/15 border-[#1ED760]/35"
+                  }`}
+                >
+                  {t.display_emoji}
+                  {isUnread && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF2E93] ring-2 ring-[#14141A]" />
+                  )}
+                </div>
 
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-black text-white text-sm sm:text-base truncate">
-                      {t.display_name}
-                    </span>
-                    <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                        t.is_partner_anonymous
-                          ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
-                          : "bg-[#1ED760]/15 text-[#1ED760]"
-                      }`}
-                    >
-                      {t.is_partner_anonymous ? "익명 도착" : "익명 발신"}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-black text-white text-sm sm:text-base truncate">
+                        {t.display_name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                          t.is_partner_anonymous
+                            ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
+                            : "bg-[#1ED760]/15 text-[#1ED760]"
+                        }`}
+                      >
+                        {t.is_partner_anonymous ? "익명 도착" : "익명 발신"}
+                      </span>
+                      {isUnread && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-[#FF2E93] text-white shrink-0">
+                          NEW
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-zinc-500 shrink-0">
+                      {formatClock(t.last_message_at)}
                     </span>
                   </div>
-                  <span className="text-[11px] text-zinc-500 shrink-0">
-                    {formatClock(t.last_message_at)}
-                  </span>
+                  <p
+                    className={`text-xs truncate mt-1 ${
+                      isUnread ? "text-white font-bold" : "text-zinc-400"
+                    }`}
+                  >
+                    {t.last_message}
+                  </p>
                 </div>
-                <p className="text-xs text-zinc-400 truncate mt-1">
-                  {t.last_message}
-                </p>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
 

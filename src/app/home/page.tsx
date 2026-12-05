@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bell,
   KeyRound,
   Layers,
   Lock,
@@ -24,7 +25,7 @@ import { BoardTab } from "@/components/tabs/BoardTab";
 import { MessagesTab } from "@/components/tabs/MessagesTab";
 import { PinInput } from "@/components/PinInput";
 import { BIRTH_YEARS } from "@/lib/constants";
-import type { PublicUser } from "@/lib/types";
+import type { PublicThreadSummary, PublicUser } from "@/lib/types";
 
 const MBTI_TYPES = [
   "ENFP", "ENFJ", "ENTP", "ENTJ",
@@ -40,7 +41,20 @@ export default function HomePage() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("members");
   const [chatTarget, setChatTarget] = useState<string | null>(null);
+  const [jumpThreadId, setJumpThreadId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  // Live incoming message notification state
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [incomingToast, setIncomingToast] = useState<{
+    threadId: string;
+    senderLabel: string;
+    emoji: string;
+    preview: string;
+  } | null>(null);
+  const seenMsgIdsRef = useRef<Set<string>>(new Set());
+  const initialPollDoneRef = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");
@@ -78,6 +92,81 @@ export default function HomePage() {
       })
       .catch(() => router.replace("/"));
   }, [router]);
+
+  const checkUnreadMessages = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await fetch("/api/threads", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const threads: PublicThreadSummary[] = data.threads || [];
+
+      let readMap: Record<string, number> = {};
+      try {
+        readMap = JSON.parse(
+          localStorage.getItem(`splash_read_threads_${user.id}`) || "{}"
+        );
+      } catch {
+        readMap = {};
+      }
+
+      let count = 0;
+      let newestUnread: PublicThreadSummary | null = null;
+
+      for (const t of threads) {
+        const ts = new Date(t.last_message_at).getTime();
+        const isUnread = !t.last_message_is_mine && ts > (readMap[t.id] || 0);
+        if (isUnread) {
+          count += 1;
+          if (
+            initialPollDoneRef.current &&
+            t.last_message_id &&
+            !seenMsgIdsRef.current.has(t.last_message_id)
+          ) {
+            newestUnread = t;
+          }
+        }
+        if (t.last_message_id) {
+          seenMsgIdsRef.current.add(t.last_message_id);
+        }
+      }
+
+      initialPollDoneRef.current = true;
+      setUnreadCount(count);
+
+      if (newestUnread) {
+        setIncomingToast({
+          threadId: newestUnread.id,
+          senderLabel: newestUnread.display_name,
+          emoji: newestUnread.display_emoji,
+          preview: newestUnread.last_message,
+        });
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          try {
+            navigator.vibrate(120);
+          } catch {
+            // ignore
+          }
+        }
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+          setIncomingToast(null);
+        }, 5500);
+      }
+    } catch {
+      // ignore transient network error
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    checkUnreadMessages();
+    const interval = setInterval(checkUnreadMessages, 5000);
+    return () => {
+      clearInterval(interval);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, [user, checkUnreadMessages]);
 
   const handleStartAnonymousChat = (targetName: string) => {
     setChatTarget(targetName);
@@ -219,6 +308,55 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* ================= INCOMING MESSAGE TOAST BANNER ================= */}
+      <AnimatePresence>
+        {incomingToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -30, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -24, scale: 0.96 }}
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-md"
+          >
+            <div
+              onClick={() => {
+                setJumpThreadId(incomingToast.threadId);
+                setActiveTab("messages");
+                setIncomingToast(null);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                }
+              }}
+              className="rounded-2xl bg-[#181824]/96 backdrop-blur-2xl border border-[#FF2E93]/60 p-3.5 shadow-[0_14px_40px_rgba(255,46,147,0.3)] flex items-center gap-3 cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/40 flex items-center justify-center text-lg shrink-0">
+                {incomingToast.emoji}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Bell className="w-3 h-3 text-[#FF5DA8] shrink-0" />
+                  <span className="text-xs font-black text-white truncate">
+                    {incomingToast.senderLabel}님에게 새 쪽지 도착!
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-300 truncate mt-0.5">
+                  {incomingToast.preview}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIncomingToast(null);
+                }}
+                className="p-1 rounded-full text-zinc-400 hover:text-white shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ================= MAIN TAB CONTENT ================= */}
       <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
         {activeTab === "members" && (
@@ -235,6 +373,9 @@ export default function HomePage() {
             currentUser={user}
             initialRecipientName={chatTarget}
             onConsumedInitialRecipient={() => setChatTarget(null)}
+            initialThreadId={jumpThreadId}
+            onConsumedInitialThread={() => setJumpThreadId(null)}
+            onReadStateChange={checkUnreadMessages}
           />
         )}
       </main>
@@ -265,7 +406,14 @@ export default function HomePage() {
                     className="absolute inset-0 rounded-full bg-[#1ED760] shadow-[0_4px_20px_rgba(30,215,96,0.4)]"
                   />
                 )}
-                <span className="relative z-10">{item.icon}</span>
+                <span className="relative z-10">
+                  {item.icon}
+                  {item.id === "messages" && unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.8)]">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </span>
                 <span className="relative z-10 text-[9.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>

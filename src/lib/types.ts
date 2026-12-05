@@ -160,11 +160,13 @@ export interface MessageRecord {
 export interface PublicThreadSummary {
   id: string;
   my_role: "initiator" | "recipient";
-  /** If initiator: recipient's real name. If recipient: initiator's anonymous nickname. */
+  /** If initiator: recipient's real name. If recipient: anonymous label (익명 1, 익명 2...). */
   display_name: string;
   display_emoji: string;
   is_partner_anonymous: boolean;
   last_message: string;
+  last_message_id: string;
+  last_message_is_mine: boolean;
   last_message_at: string;
   message_count: number;
 }

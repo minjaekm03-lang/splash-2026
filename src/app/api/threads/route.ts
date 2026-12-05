@@ -44,6 +44,7 @@ export async function GET() {
 
     const summaries: PublicThreadSummary[] = nonEmptyThreads.map((t) => {
       const isInitiator = t.initiator_id === user.id;
+      const myRole = isInitiator ? "initiator" : "recipient";
       const threadMsgs = msgsByThread.get(t.id) || [];
       const lastMsg = threadMsgs[threadMsgs.length - 1];
       const anonNum = anonNumberByThread.get(t.id) || 1;
@@ -51,11 +52,13 @@ export async function GET() {
 
       return {
         id: t.id,
-        my_role: isInitiator ? "initiator" : "recipient",
+        my_role: myRole,
         display_name: isInitiator ? t.recipient_name : anonLabel,
         display_emoji: isInitiator ? "🏊" : "🕶️",
         is_partner_anonymous: !isInitiator,
         last_message: lastMsg?.content || "대화를 시작해 보세요!",
+        last_message_id: lastMsg?.id || "",
+        last_message_is_mine: lastMsg ? lastMsg.sender_role === myRole : true,
         last_message_at: lastMsg?.created_at || t.last_message_at,
         message_count: threadMsgs.length,
       };
