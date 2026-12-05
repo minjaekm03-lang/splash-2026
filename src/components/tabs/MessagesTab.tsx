@@ -214,6 +214,7 @@ export function MessagesTab({
       thread_id: activeThreadId || "draft",
       sender_role: activeHeader?.my_role || "initiator",
       is_mine: true,
+      is_read: false,
       content: text,
       created_at: new Date().toISOString(),
     };
@@ -368,9 +369,20 @@ export function MessagesTab({
                   >
                     {msg.content}
                   </div>
-                  <span className="text-[10px] text-zinc-500 shrink-0 pb-0.5">
-                    {formatClock(msg.created_at)}
-                  </span>
+                  <div
+                    className={`flex flex-col shrink-0 pb-0.5 ${
+                      msg.is_mine ? "items-end" : "items-start"
+                    }`}
+                  >
+                    {msg.is_mine && msg.is_read === false && (
+                      <span className="text-[10px] font-black text-[#FFD600] leading-none mb-0.5">
+                        1
+                      </span>
+                    )}
+                    <span className="text-[10px] text-zinc-500 leading-none">
+                      {formatClock(msg.created_at)}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))

@@ -359,6 +359,26 @@ function encodePostTitle(title: string, imageUrl?: string | null): string {
   return title;
 }
 
+export function parseThreadReadReceipts(raw?: string | null): {
+  initiatorReadMs: number;
+  recipientReadMs: number;
+} {
+  if (typeof raw === "string" && raw.startsWith("READ:")) {
+    const parts = raw.split(":");
+    const initMs = Number(parts[1]) || 0;
+    const recipMs = Number(parts[2]) || 0;
+    return { initiatorReadMs: initMs, recipientReadMs: recipMs };
+  }
+  return { initiatorReadMs: 0, recipientReadMs: 0 };
+}
+
+export function encodeThreadReadReceipts(
+  initiatorReadMs: number,
+  recipientReadMs: number
+): string {
+  return `READ:${Math.floor(initiatorReadMs)}:${Math.floor(recipientReadMs)}`;
+}
+
 export function toPublicUser(u: UserRecord): PublicUser {
   return {
     id: u.id,
@@ -521,14 +541,11 @@ export const db = {
 
       if (payload.nickname || payload.nickname_emoji) {
         const postUpdates: Record<string, unknown> = {};
-        const threadUpdates: Record<string, unknown> = {};
         if (payload.nickname) {
           postUpdates.author_nickname = payload.nickname;
-          threadUpdates.initiator_nickname = payload.nickname;
         }
         if (payload.nickname_emoji) {
           postUpdates.author_emoji = payload.nickname_emoji;
-          threadUpdates.initiator_emoji = payload.nickname_emoji;
         }
         await Promise.all([
           getSupabase()
@@ -539,10 +556,6 @@ export const db = {
             .from("comments")
             .update(postUpdates)
             .eq("author_id", userId),
-          getSupabase()
-            .from("threads")
-            .update(threadUpdates)
-            .eq("initiator_id", userId),
         ]);
       }
 
@@ -578,9 +591,6 @@ export const db = {
       }
       for (const c of store.comments) {
         if (c.author_id === userId) c.author_emoji = payload.nickname_emoji;
-      }
-      for (const t of store.threads) {
-        if (t.initiator_id === userId) t.initiator_emoji = payload.nickname_emoji;
       }
     }
     if (payload.lockNickname) {
@@ -1591,7 +1601,7 @@ export const db = {
         .insert({
           initiator_id: payload.initiator_id,
           initiator_nickname: payload.initiator_nickname,
-          initiator_emoji: payload.initiator_emoji,
+          initiator_emoji: encodeThreadReadReceipts(Date.now(), 0),
           recipient_name: payload.recipient_name,
         })
         .select("*")
@@ -1613,7 +1623,7 @@ export const db = {
       id: crypto.randomUUID(),
       initiator_id: payload.initiator_id,
       initiator_nickname: payload.initiator_nickname,
-      initiator_emoji: payload.initiator_emoji,
+      initiator_emoji: encodeThreadReadReceipts(Date.now(), 0),
       recipient_name: payload.recipient_name,
       last_message_at: now,
       created_at: now,
@@ -1621,6 +1631,37 @@ export const db = {
     store.threads.unshift(created);
     writeLocalStore(store);
     return created;
+  },
+
+  async markThreadRead(
+    thread: ThreadRecord,
+    role: "initiator" | "recipient",
+    readMs: number
+  ): Promise<void> {
+    const current = parseThreadReadReceipts(thread.initiator_emoji);
+    const prevRoleMs =
+      role === "initiator" ? current.initiatorReadMs : current.recipientReadMs;
+    if (readMs <= prevRoleMs) return;
+
+    const nextEncoded = encodeThreadReadReceipts(
+      role === "initiator" ? readMs : current.initiatorReadMs,
+      role === "recipient" ? readMs : current.recipientReadMs
+    );
+
+    if (isSupabaseConfigured()) {
+      await getSupabase()
+        .from("threads")
+        .update({ initiator_emoji: nextEncoded })
+        .eq("id", thread.id);
+      return;
+    }
+
+    const store = readLocalStore();
+    const target = store.threads.find((t) => t.id === thread.id);
+    if (target) {
+      target.initiator_emoji = nextEncoded;
+      writeLocalStore(store);
+    }
   },
 
   async getMessagesForThread(threadId: string): Promise<MessageRecord[]> {

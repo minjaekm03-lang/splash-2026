@@ -180,6 +180,7 @@ export interface PublicMessage {
   thread_id: string;
   sender_role: "initiator" | "recipient";
   is_mine: boolean;
+  is_read?: boolean;
   content: string;
   created_at: string;
 }

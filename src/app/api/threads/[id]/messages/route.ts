@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, parseThreadReadReceipts } from "@/lib/db";
 import type { PublicMessage } from "@/lib/types";
 
 export async function GET(
@@ -32,14 +32,34 @@ export async function GET(
 
     const myRole = isInitiator ? "initiator" : "recipient";
     const rawMessages = await db.getMessagesForThread(threadId);
-    const messages: PublicMessage[] = rawMessages.map((m) => ({
-      id: m.id,
-      thread_id: m.thread_id,
-      sender_role: m.sender_role,
-      is_mine: m.sender_role === myRole,
-      content: m.content,
-      created_at: m.created_at,
-    }));
+    const receipts = parseThreadReadReceipts(thread.initiator_emoji);
+    const partnerReadMs =
+      myRole === "initiator"
+        ? receipts.recipientReadMs
+        : receipts.initiatorReadMs;
+
+    // Persist my read receipt so partner's '1' disappears in real time!
+    const latestMsgMs =
+      rawMessages.length > 0
+        ? new Date(rawMessages[rawMessages.length - 1].created_at).getTime()
+        : 0;
+    if (latestMsgMs > 0) {
+      await db.markThreadRead(thread, myRole, Math.max(Date.now(), latestMsgMs));
+    }
+
+    const messages: PublicMessage[] = rawMessages.map((m) => {
+      const isMine = m.sender_role === myRole;
+      const msgMs = new Date(m.created_at).getTime();
+      return {
+        id: m.id,
+        thread_id: m.thread_id,
+        sender_role: m.sender_role,
+        is_mine: isMine,
+        is_read: isMine ? partnerReadMs >= msgMs : true,
+        content: m.content,
+        created_at: m.created_at,
+      };
+    });
 
     // Stable anonymous label (NEVER leak board nickname or animal emoji)
     let displayName = thread.recipient_name;
@@ -116,11 +136,15 @@ export async function POST(
       content,
     });
 
+    const createdMs = new Date(created.created_at).getTime();
+    await db.markThreadRead(thread, myRole, Math.max(Date.now(), createdMs));
+
     const publicMessage: PublicMessage = {
       id: created.id,
       thread_id: created.thread_id,
       sender_role: created.sender_role,
       is_mine: true,
+      is_read: false,
       content: created.content,
       created_at: created.created_at,
     };
