@@ -78,7 +78,7 @@ export function MessagesTab({
   const [messages, setMessages] = useState<PublicMessage[]>([]);
   const [inputText, setInputText] = useState("");
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesBoxRef = useRef<HTMLDivElement>(null);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -194,7 +194,10 @@ export function MessagesTab({
   }, [activeThreadId, loadChatMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Scroll ONLY the inner messages box (never yank the outer page scroll!)
+    if (messagesBoxRef.current) {
+      messagesBoxRef.current.scrollTop = messagesBoxRef.current.scrollHeight;
+    }
   }, [messages.length, activeThreadId]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -267,9 +270,9 @@ export function MessagesTab({
   // ================= KAKAO-STYLE CHAT ROOM VIEW =================
   if ((activeThreadId || draftRecipient) && activeHeader) {
     return (
-      <div className="flex flex-col h-[calc(100vh-175px)] min-h-[480px] rounded-[28px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
-        {/* Chat Room Sticky Header */}
-        <div className="px-4 py-3.5 bg-[#181822] border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="flex flex-col h-[calc(100dvh-165px)] sm:h-[calc(100dvh-195px)] max-h-[680px] rounded-[24px] bg-[#121218] border border-white/12 overflow-hidden shadow-2xl">
+        {/* Chat Room Header */}
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#181822] border-b border-white/10 flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -315,7 +318,10 @@ export function MessagesTab({
         </div>
 
         {/* Messages Scroll Area */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-[#0E0E13]">
+        <div
+          ref={messagesBoxRef}
+          className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2.5 bg-[#0E0E13]"
+        >
           <div className="text-center pb-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-[11px] text-zinc-400">
               <ShieldCheck className="w-3.5 h-3.5 text-[#1ED760]" />
@@ -369,13 +375,12 @@ export function MessagesTab({
               </div>
             ))
           )}
-          <div ref={bottomRef} />
         </div>
 
-        {/* Sticky Input Bar */}
+        {/* Bottom Input Bar */}
         <form
           onSubmit={handleSendMessage}
-          className="p-3 bg-[#181822] border-t border-white/10 flex items-center gap-2"
+          className="p-2.5 sm:p-3 bg-[#181822] border-t border-white/10 flex items-center gap-2 shrink-0"
         >
           <input
             type="text"
