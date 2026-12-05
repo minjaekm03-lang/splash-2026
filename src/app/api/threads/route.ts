@@ -42,8 +42,7 @@ export async function GET() {
       const threadMsgs = msgsByThread.get(t.id) || [];
       const lastMsg = threadMsgs[threadMsgs.length - 1];
       const anonNum = anonNumberByThread.get(t.id) || 1;
-      const anonLabel =
-        incomingSorted.length > 1 ? `익명 ${anonNum}` : "익명";
+      const anonLabel = `익명 ${anonNum}`;
 
       return {
         id: t.id,

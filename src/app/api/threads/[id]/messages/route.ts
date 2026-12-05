@@ -52,7 +52,7 @@ export async function GET(
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
         );
       const idx = incoming.findIndex((t) => t.id === thread.id);
-      displayName = incoming.length > 1 && idx >= 0 ? `익명 ${idx + 1}` : "익명";
+      displayName = `익명 ${idx >= 0 ? idx + 1 : 1}`;
     }
 
     return NextResponse.json({
