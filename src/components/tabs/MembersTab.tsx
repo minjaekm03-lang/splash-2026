@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
-import { Eye, EyeOff, Gift, Send, Sparkles, Users } from "lucide-react";
+import { Eye, EyeOff, Gift, ListChecks, Send, Sparkles, Users, X } from "lucide-react";
 import { FlipMemberCard } from "@/components/FlipMemberCard";
+import { MANITO_VIEWERS } from "@/lib/constants";
 import type { MemberCardData, PublicUser } from "@/lib/types";
 
 interface MembersTabProps {
@@ -25,6 +26,28 @@ export function MembersTab({
   const [manitoVisible, setManitoVisible] = useState(false);
   const [manitoLoading, setManitoLoading] = useState(false);
   const [manitoRevealedOnce, setManitoRevealedOnce] = useState(false);
+
+  // Full 15-member Manito Table Modal (strictly ONLY for 김민재 & 원지영)
+  const canViewAllManito = MANITO_VIEWERS.includes(currentUser.name);
+  const [allManitoOpen, setAllManitoOpen] = useState(false);
+  const [allManitoLoading, setAllManitoLoading] = useState(false);
+  const [allManitoList, setAllManitoList] = useState<
+    { giver_name: string; receiver_name: string; revealed: boolean }[]
+  >([]);
+
+  const handleOpenAllManito = async () => {
+    setAllManitoOpen(true);
+    setAllManitoLoading(true);
+    try {
+      const res = await fetch("/api/manito/all", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setAllManitoList(data.assignments || []);
+      }
+    } finally {
+      setAllManitoLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetch("/api/members", { cache: "no-store" })
@@ -114,30 +137,42 @@ export function MembersTab({
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={manitoLoading}
-          onClick={handleToggleManito}
-          className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
-            manitoVisible
-              ? "bg-white/12 text-zinc-200 border border-white/15"
-              : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
-          }`}
-        >
-          {manitoLoading ? (
-            "확인 중..."
-          ) : manitoVisible ? (
-            <>
-              <EyeOff className="w-3.5 h-3.5" />
-              숨기기
-            </>
-          ) : (
-            <>
-              <Eye className="w-3.5 h-3.5" />
-              확인하기
-            </>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {canViewAllManito && (
+            <button
+              type="button"
+              onClick={handleOpenAllManito}
+              className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
+            >
+              <ListChecks className="w-3.5 h-3.5 text-[#1ED760]" />
+              전체표
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            disabled={manitoLoading}
+            onClick={handleToggleManito}
+            className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
+              manitoVisible
+                ? "bg-white/12 text-zinc-200 border border-white/15"
+                : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
+            }`}
+          >
+            {manitoLoading ? (
+              "확인 중..."
+            ) : manitoVisible ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5" />
+                숨기기
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5" />
+                확인하기
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Hero Banner */}
@@ -224,6 +259,73 @@ export function MembersTab({
           ))}
         </div>
       )}
+
+      {/* Full 15-Member Manito Table Modal (strictly 김민재 & 원지영 only) */}
+      <AnimatePresence>
+        {allManitoOpen && canViewAllManito && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAllManitoOpen(false)}
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[82vh] flex flex-col rounded-[30px] bg-[#16161F] border border-[#FFD600]/30 p-5 sm:p-6 shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
+                <div>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#FFD600] text-black">
+                    김민재 · 원지영 전용
+                  </span>
+                  <h3 className="text-lg font-black text-white mt-1.5">
+                    15명 전체 마니또 배정표
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">
+                    왼쪽(주는 사람) → 오른쪽(선물 받는 마니또)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAllManitoOpen(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto pt-3 space-y-1.5 pr-1">
+                {allManitoLoading ? (
+                  <div className="py-10 flex justify-center">
+                    <div className="w-7 h-7 rounded-full border-2 border-[#FFD600] border-t-transparent animate-spin" />
+                  </div>
+                ) : (
+                  allManitoList.map((row) => (
+                    <div
+                      key={row.giver_name}
+                      className="rounded-xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between text-sm"
+                    >
+                      <span className="font-bold text-white">
+                        {row.giver_name}
+                      </span>
+                      <span className="text-zinc-500 text-xs font-bold">
+                        선물 →
+                      </span>
+                      <span className="font-black text-[#FFD600]">
+                        {row.receiver_name}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

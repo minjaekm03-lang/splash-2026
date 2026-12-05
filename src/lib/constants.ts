@@ -14,6 +14,7 @@ export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
 
 export const ADMIN_NAME = "김민재";
 export const ADMIN_INITIAL_PIN = "2917";
+export const MANITO_VIEWERS: readonly string[] = ["김민재", "원지영"] as const;
 
 export const ALLOWED_MEMBERS: readonly string[] = [
   "구병건",
