@@ -13,7 +13,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
+import { ALLOWED_MEMBERS, MANITO_VIEWERS, getPalette } from "@/lib/constants";
 import { PodiumView } from "@/components/PodiumView";
 import type {
   AppSettings,
@@ -247,13 +247,15 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
           </button>
         </div>
 
-        <Link
-          href="/present"
-          className="px-3 sm:px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-[0_6px_22px_rgba(255,46,147,0.35)] hover:brightness-110 transition-all shrink-0 whitespace-nowrap"
-        >
-          <Presentation className="w-3.5 h-3.5 shrink-0" />
-          발표 화면
-        </Link>
+        {MANITO_VIEWERS.includes(currentUser.name) && (
+          <Link
+            href="/present"
+            className="px-3 sm:px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 shadow-[0_6px_22px_rgba(255,46,147,0.35)] hover:brightness-110 transition-all shrink-0 whitespace-nowrap"
+          >
+            <Presentation className="w-3.5 h-3.5 shrink-0" />
+            발표 화면
+          </Link>
+        )}
       </div>
 
       {/* ================= SUB-TAB 1: VOTING STORY FLOW ================= */}
