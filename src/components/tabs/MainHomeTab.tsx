@@ -240,9 +240,40 @@ export function MainHomeTab({
             rel="noopener noreferrer"
             aria-label="네이버지도에서 수우가 위치 보기"
             title="네이버지도에서 수우가 위치 보기"
-            className="w-12 h-12 rounded-full bg-[#03C75A]/20 hover:bg-[#03C75A]/35 active:scale-95 border border-[#03C75A]/55 flex items-center justify-center text-2xl shrink-0 transition-all shadow-[0_6px_20px_rgba(3,199,90,0.28)]"
+            className="w-12 h-12 rounded-full bg-white hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 transition-all shadow-[0_6px_22px_rgba(3,199,90,0.4)] ring-2 ring-[#03C75A]/50"
           >
-            🗺️
+            {/* Iconic Naver Map Pin SVG */}
+            <svg
+              viewBox="0 0 40 40"
+              className="w-8 h-8"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient
+                  id="naverMapPinGrad"
+                  x1="6"
+                  y1="4"
+                  x2="34"
+                  y2="36"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop offset="0%" stopColor="#03C75A" />
+                  <stop offset="55%" stopColor="#00C49A" />
+                  <stop offset="100%" stopColor="#1B7BFF" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M20 3C12.268 3 6 9.268 6 17C6 26.8 18.2 36.2 19.35 37.05C19.73 37.33 20.27 37.33 20.65 37.05C21.8 36.2 34 26.8 34 17C34 9.268 27.732 3 20 3Z"
+                fill="url(#naverMapPinGrad)"
+              />
+              <circle cx="20" cy="17" r="9" fill="#FFFFFF" />
+              <path
+                d="M22.25 17.52L17.95 11.4H15.2V22.6H17.95V16.48L22.25 22.6H25V11.4H22.25V17.52Z"
+                fill="#03C75A"
+              />
+            </svg>
           </a>
         </div>
       </motion.div>
