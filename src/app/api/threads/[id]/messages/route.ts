@@ -3,7 +3,6 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { PublicMessage } from "@/lib/types";
 
-
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
@@ -42,12 +41,26 @@ export async function GET(
       created_at: m.created_at,
     }));
 
+    // Stable anonymous label (NEVER leak board nickname or animal emoji)
+    let displayName = thread.recipient_name;
+    if (!isInitiator) {
+      const allMyThreads = await db.getThreadsForUser(user.id, user.name);
+      const incoming = allMyThreads
+        .filter((t) => t.initiator_id !== user.id)
+        .sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+      const idx = incoming.findIndex((t) => t.id === thread.id);
+      displayName = incoming.length > 1 && idx >= 0 ? `익명 ${idx + 1}` : "익명";
+    }
+
     return NextResponse.json({
       thread: {
         id: thread.id,
         my_role: myRole,
-        display_name: isInitiator ? thread.recipient_name : thread.initiator_nickname,
-        display_emoji: isInitiator ? "🏊" : thread.initiator_emoji,
+        display_name: displayName,
+        display_emoji: isInitiator ? "🏊" : "🕶️",
         is_partner_anonymous: !isInitiator,
       },
       messages,

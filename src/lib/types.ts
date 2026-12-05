@@ -193,3 +193,10 @@ export interface PublicRollingPaper {
   created_at: string;
   is_mine: boolean;
 }
+
+export interface ManitoAssignmentRecord {
+  giver_name: string;
+  receiver_name: string;
+  revealed: boolean;
+  created_at: string;
+}

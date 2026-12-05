@@ -115,6 +115,15 @@ create table if not exists public.rolling_papers (
   created_at timestamptz not null default now()
 );
 
+-- 10. 마니또 배정 테이블 (15명 전원 1:1 중복 불가 / 본인 배정 불가)
+create table if not exists public.manito_assignments (
+  giver_name text primary key,
+  receiver_name text not null unique,
+  revealed boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (giver_name <> receiver_name)
+);
+
 -- 성능 인덱스
 create index if not exists idx_votes_question on public.votes(question_id);
 create index if not exists idx_votes_voter on public.votes(voter_id);
@@ -134,6 +143,7 @@ alter table public.comments enable row level security;
 alter table public.threads enable row level security;
 alter table public.messages enable row level security;
 alter table public.rolling_papers enable row level security;
+alter table public.manito_assignments enable row level security;
 
 -- 서버(service_role) 접근 권한 부여 (Supabase 신규 프로젝트 기본 설정 대응)
 grant usage on schema public to service_role;

@@ -6,6 +6,7 @@ import {
   ADJECTIVES,
   ADMIN_INITIAL_PIN,
   ADMIN_NAME,
+  ALLOWED_MEMBERS,
   ANIMALS,
   DEFAULT_QUESTIONS,
   getMemberThemeIndex,
@@ -14,6 +15,7 @@ import { hashPin } from "./auth";
 import type {
   AppSettings,
   CommentRecord,
+  ManitoAssignmentRecord,
   MessageRecord,
   PostRecord,
   PublicUser,
@@ -65,9 +67,32 @@ interface LocalStore {
   threads: ThreadRecord[];
   messages: MessageRecord[];
   rolling_papers?: RollingPaperRecord[];
+  manito_assignments?: ManitoAssignmentRecord[];
 }
 
 const LOCAL_DB_PATH = path.join(process.cwd(), ".local-db.json");
+
+/**
+ * Generates a single random 15-member cycle (Fisher-Yates shuffle -> m[i] gives to m[(i+1)%n]).
+ * Mathematically guarantees:
+ * 1) No member ever gets themselves (giver !== receiver)
+ * 2) Zero overlap — every member gives to 1 unique person and receives from 1 unique person
+ * 3) No trivial 2-person mutual pairs
+ */
+function generateManitoCycle(): ManitoAssignmentRecord[] {
+  const pool = [...ALLOWED_MEMBERS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const now = new Date().toISOString();
+  return pool.map((giver, idx) => ({
+    giver_name: giver,
+    receiver_name: pool[(idx + 1) % pool.length],
+    revealed: false,
+    created_at: now,
+  }));
+}
 
 function pickUniqueNicknameFromList(existingNicknames: Set<string>): {
   nickname: string;
@@ -137,6 +162,7 @@ function createInitialLocalStore(): LocalStore {
     threads: [],
     messages: [],
     rolling_papers: [],
+    manito_assignments: generateManitoCycle(),
   };
 }
 
@@ -1191,6 +1217,106 @@ export const db = {
     return true;
   },
 
+  // ---------------- MANITO (ZERO-OVERLAP 15-MEMBER CYCLE) ----------------
+  async ensureManitoAssignments(): Promise<ManitoAssignmentRecord[]> {
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing, error } = await sb
+        .from("manito_assignments")
+        .select("*")
+        .order("giver_name", { ascending: true });
+      if (error) {
+        // Table may not exist yet before user runs SQL migration
+        throw error;
+      }
+      if (existing && existing.length === ALLOWED_MEMBERS.length) {
+        return existing as ManitoAssignmentRecord[];
+      }
+      // Replace any partial state with a clean complete 15-member cycle
+      await sb.from("manito_assignments").delete().neq("giver_name", "__none__");
+      const cycle = generateManitoCycle();
+      const { data: inserted, error: insErr } = await sb
+        .from("manito_assignments")
+        .insert(
+          cycle.map((c) => ({
+            giver_name: c.giver_name,
+            receiver_name: c.receiver_name,
+            revealed: false,
+          }))
+        )
+        .select("*");
+      if (insErr) throw insErr;
+      return (inserted || cycle) as ManitoAssignmentRecord[];
+    }
+
+    const store = readLocalStore();
+    if (
+      !store.manito_assignments ||
+      store.manito_assignments.length !== ALLOWED_MEMBERS.length
+    ) {
+      store.manito_assignments = generateManitoCycle();
+      writeLocalStore(store);
+    }
+    return store.manito_assignments;
+  },
+
+  async getManitoForMember(giverName: string): Promise<ManitoAssignmentRecord | null> {
+    const all = await this.ensureManitoAssignments();
+    return all.find((a) => a.giver_name === giverName) || null;
+  },
+
+  async revealManitoForMember(giverName: string): Promise<ManitoAssignmentRecord | null> {
+    await this.ensureManitoAssignments();
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("manito_assignments")
+        .update({ revealed: true })
+        .eq("giver_name", giverName)
+        .select("*")
+        .single();
+      if (error) throw error;
+      return data as ManitoAssignmentRecord;
+    }
+
+    const store = readLocalStore();
+    const target = (store.manito_assignments || []).find(
+      (a) => a.giver_name === giverName
+    );
+    if (!target) return null;
+    target.revealed = true;
+    writeLocalStore(store);
+    return target;
+  },
+
+  async getAllManitoAssignments(): Promise<ManitoAssignmentRecord[]> {
+    const all = await this.ensureManitoAssignments();
+    return [...all].sort((a, b) => a.giver_name.localeCompare(b.giver_name, "ko"));
+  },
+
+  async reshuffleManitoAssignments(): Promise<ManitoAssignmentRecord[]> {
+    const cycle = generateManitoCycle();
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      await sb.from("manito_assignments").delete().neq("giver_name", "__none__");
+      const { data, error } = await sb
+        .from("manito_assignments")
+        .insert(
+          cycle.map((c) => ({
+            giver_name: c.giver_name,
+            receiver_name: c.receiver_name,
+            revealed: false,
+          }))
+        )
+        .select("*");
+      if (error) throw error;
+      return (data || cycle) as ManitoAssignmentRecord[];
+    }
+    const store = readLocalStore();
+    store.manito_assignments = cycle;
+    writeLocalStore(store);
+    return cycle;
+  },
+
   // ---------------- ADMIN DATA RESET ----------------
   async resetData(scope: "activity" | "full"): Promise<void> {
     const now = new Date().toISOString();
@@ -1204,6 +1330,13 @@ export const db = {
       await sb.from("posts").delete().neq("id", nil);
       await sb.from("votes").delete().neq("id", nil);
       await sb.from("rolling_papers").delete().neq("id", nil);
+
+      // Reshuffle Manito cleanly on reset (ignore error if table not migrated yet)
+      try {
+        await this.reshuffleManitoAssignments();
+      } catch {
+        // ignore if manito_assignments table not yet created
+      }
 
       await sb
         .from("app_settings")
@@ -1236,6 +1369,7 @@ export const db = {
     store.threads = [];
     store.messages = [];
     store.rolling_papers = [];
+    store.manito_assignments = generateManitoCycle();
     store.settings = {
       voting_closed: false,
       results_revealed: false,

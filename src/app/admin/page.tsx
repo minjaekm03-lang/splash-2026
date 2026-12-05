@@ -10,12 +10,14 @@ import {
   Database,
   Eye,
   EyeOff,
+  Gift,
   KeyRound,
   Lock,
   Plus,
   Presentation,
   RotateCcw,
   ShieldAlert,
+  Shuffle,
   Trash2,
   Unlock,
   Users,
@@ -71,6 +73,12 @@ export default function AdminPage() {
   const [newQuestionText, setNewQuestionText] = useState("");
   const [newQuestionTag, setNewQuestionTag] = useState("SPECIAL AWARD");
   const [newQuestionType, setNewQuestionType] = useState<"member" | "free">("member");
+
+  // Manito admin state (spoiler hidden by default so 김민재 doesn't spoil himself!)
+  const [showManitoTable, setShowManitoTable] = useState(false);
+  const [manitoList, setManitoList] = useState<
+    { giver_name: string; receiver_name: string; revealed: boolean }[]
+  >([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -201,6 +209,46 @@ export default function AdminPage() {
     if (res.ok) {
       showToast("게시글이 삭제되었습니다.");
       await loadOverview();
+    }
+  };
+
+  const handleReshuffleManito = async () => {
+    if (
+      !window.confirm(
+        "15명 전체 마니또를 중복 없이 새로 랜덤 배정할까요?\n(이미 확인한 사람들도 새 마니또로 바뀝니다!)"
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/manito", { method: "POST" });
+      const result = await res.json();
+      if (res.ok) {
+        showToast(`🎁 ${result.message}`);
+        setShowManitoTable(false);
+        setManitoList([]);
+      } else {
+        showToast(`⚠️ ${result.error || "재배정 실패"}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleManitoTable = async () => {
+    if (showManitoTable) {
+      setShowManitoTable(false);
+      return;
+    }
+    if (!window.confirm("주의! 내 마니또가 누구인지 스포당할 수 있어요. 그래도 볼까요?")) {
+      return;
+    }
+    const res = await fetch("/api/admin/manito", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      setManitoList(data.assignments || []);
+      setShowManitoTable(true);
     }
   };
 
@@ -647,6 +695,57 @@ export default function AdminPage() {
             </div>
           </section>
         )}
+        {/* ================= 4.5 MANITO MANAGEMENT ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-[#FFD600]/25 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Gift className="w-5 h-5 text-[#FFD600]" />
+              <div>
+                <h2 className="text-lg font-black text-white">마니또 배정 관리</h2>
+                <p className="text-xs text-zinc-400">
+                  15명 전원 중복 없이 1:1 매칭(본인 제외)되어 자동 배정됩니다.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleReshuffleManito}
+                className="px-3.5 py-2 rounded-full bg-[#FFD600] text-black font-black text-xs flex items-center gap-1.5 hover:brightness-110 disabled:opacity-40"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                다시 섞기
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleManitoTable}
+                className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-xs font-bold text-zinc-200"
+              >
+                {showManitoTable ? "배정표 숨기기" : "배정표 보기 (스포 주의)"}
+              </button>
+            </div>
+          </div>
+
+          {showManitoTable && manitoList.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+              {manitoList.map((row) => (
+                <div
+                  key={row.giver_name}
+                  className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 flex items-center justify-between text-xs"
+                >
+                  <span className="font-bold text-white">{row.giver_name}</span>
+                  <span className="text-zinc-500">→</span>
+                  <span className="font-black text-[#FFD600]">
+                    {row.receiver_name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* ================= 5. TEST DATA RESET ZONE ================= */}
         <section className="rounded-[30px] bg-[#1A1217] border border-[#FF2E93]/35 p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">

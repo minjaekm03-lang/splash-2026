@@ -185,7 +185,7 @@ export function MessagesTab({
               <p className="text-[11px] text-zinc-400 truncate">
                 {activeHeader.is_partner_anonymous
                   ? "상대방은 익명으로 메시지를 보냈어요"
-                  : `상대방 화면엔 '${currentUser.nickname}'(으)로 보여요`}
+                  : "상대방 화면에는 '익명'으로만 표시돼요"}
               </p>
             </div>
           </div>
@@ -198,7 +198,7 @@ export function MessagesTab({
               <ShieldCheck className="w-3.5 h-3.5 text-[#1ED760]" />
               {activeHeader.is_partner_anonymous
                 ? "이 대화방은 발신자 익명이 철저히 보장됩니다"
-                : `${activeHeader.display_name}님에게는 나의 익명 닉네임만 표시돼요`}
+                : `${activeHeader.display_name}님에게는 '익명'으로만 표시돼요`}
             </span>
           </div>
 
@@ -281,8 +281,8 @@ export function MessagesTab({
         <div className="space-y-1">
           <h2 className="text-2xl font-black text-white">익명 쪽지</h2>
           <p className="text-xs text-zinc-300">
-            실명으로 대상을 골라 보내면, 상대방에겐{" "}
-            <strong className="text-white">{currentUser.nickname}</strong>(으)로 도착해요!
+            실명으로 대상을 골라 보내면, 상대방 화면에는{" "}
+            <strong className="text-white">익명</strong>으로만 표시돼요.
           </p>
         </div>
 
@@ -391,11 +391,9 @@ export function MessagesTab({
                     누구에게 익명 쪽지를 보낼까요?
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    받는 사람 화면엔{" "}
-                    <span className="text-[#1ED760] font-bold">
-                      {currentUser.nickname_emoji} {currentUser.nickname}
-                    </span>
-                    (으)로 보여요!
+                    받는 사람 화면에는{" "}
+                    <span className="text-[#1ED760] font-bold">익명</span>
+                    으로만 표시돼요! (게시판 닉네임도 비공개)
                   </p>
                 </div>
                 <button

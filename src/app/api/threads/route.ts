@@ -4,7 +4,6 @@ import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import type { PublicThreadSummary } from "@/lib/types";
 
-
 export async function GET() {
   try {
     const session = await getSession();
@@ -27,17 +26,30 @@ export async function GET() {
       msgsByThread.set(m.thread_id, arr);
     }
 
+    // Assign stable anonymous numbering (익명 1, 익명 2...) by created_at for incoming threads
+    // NEVER expose board nickname or animal emoji so sender cannot be cross-referenced with the board!
+    const incomingSorted = threads
+      .filter((t) => t.initiator_id !== user.id)
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+    const anonNumberByThread = new Map<string, number>();
+    incomingSorted.forEach((t, idx) => anonNumberByThread.set(t.id, idx + 1));
+
     const summaries: PublicThreadSummary[] = threads.map((t) => {
       const isInitiator = t.initiator_id === user.id;
       const threadMsgs = msgsByThread.get(t.id) || [];
       const lastMsg = threadMsgs[threadMsgs.length - 1];
+      const anonNum = anonNumberByThread.get(t.id) || 1;
+      const anonLabel =
+        incomingSorted.length > 1 ? `익명 ${anonNum}` : "익명";
 
       return {
         id: t.id,
         my_role: isInitiator ? "initiator" : "recipient",
-        // Initiator picked recipient by real name; recipient ONLY sees anonymous nickname!
-        display_name: isInitiator ? t.recipient_name : t.initiator_nickname,
-        display_emoji: isInitiator ? "🏊" : t.initiator_emoji,
+        display_name: isInitiator ? t.recipient_name : anonLabel,
+        display_emoji: isInitiator ? "🏊" : "🕶️",
         is_partner_anonymous: !isInitiator,
         last_message: lastMsg?.content || "대화를 시작해 보세요!",
         last_message_at: lastMsg?.created_at || t.last_message_at,
@@ -89,8 +101,8 @@ export async function POST(req: Request) {
 
     const thread = await db.getOrCreateThread({
       initiator_id: user.id,
-      initiator_nickname: user.nickname,
-      initiator_emoji: user.nickname_emoji,
+      initiator_nickname: "익명",
+      initiator_emoji: "🕶️",
       recipient_name,
     });
 
