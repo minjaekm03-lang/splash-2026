@@ -92,8 +92,8 @@ export function PodiumView({
     <div className="space-y-4">
       {/* ================= OLYMPIC PODIUM (1st Gold, 2nd Silver, 3rd Bronze) ================= */}
       <div
-        className={`relative rounded-[26px] bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 ${
-          large ? "px-4 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5" : "px-3 pt-7 pb-5"
+        className={`relative rounded-[22px] sm:rounded-[26px] bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 ${
+          large ? "px-3 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4" : "px-3 pt-5 pb-4"
         } overflow-hidden`}
       >
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
@@ -126,8 +126,8 @@ export function PodiumView({
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-20 sm:h-24" : "h-20 sm:h-24"
-                    } rounded-t-2xl bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 flex flex-col items-center justify-center shadow-[0_-8px_24px_rgba(148,163,184,0.28)]`}
+                      large ? "h-16 sm:h-22" : "h-16 sm:h-22"
+                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 flex flex-col items-center justify-center shadow-[0_-8px_24px_rgba(148,163,184,0.28)]`}
                   >
                     <span className="font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/80 leading-none">
                       2
@@ -142,7 +142,7 @@ export function PodiumView({
                   <div className="mb-1.5 text-zinc-500 text-xs font-bold">
                     {second ? "???" : "-"}
                   </div>
-                  <div className="w-full h-20 sm:h-24 rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
+                  <div className="w-full h-16 sm:h-22 rounded-t-xl sm:rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
                     <span className="font-poster text-2xl text-white/30">2</span>
                   </div>
                 </div>
@@ -184,8 +184,8 @@ export function PodiumView({
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-28 sm:h-32" : "h-28 sm:h-32"
-                    } rounded-t-2xl bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] flex flex-col items-center justify-center shadow-[0_-10px_36px_rgba(255,214,0,0.42)]`}
+                      large ? "h-22 sm:h-28" : "h-22 sm:h-28"
+                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] flex flex-col items-center justify-center shadow-[0_-10px_36px_rgba(255,214,0,0.42)]`}
                   >
                     <span className="font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/85 leading-none">
                       1
@@ -200,7 +200,7 @@ export function PodiumView({
                   <div className="mb-2 text-[#FFD600] text-sm font-black animate-pulse">
                     ???
                   </div>
-                  <div className="w-full h-28 sm:h-32 rounded-t-2xl bg-[#FFD600]/15 border-t border-[#FFD600]/30 flex items-center justify-center">
+                  <div className="w-full h-22 sm:h-28 rounded-t-xl sm:rounded-t-2xl bg-[#FFD600]/15 border-t border-[#FFD600]/30 flex items-center justify-center">
                     <span className="font-poster text-3xl text-[#FFD600]/40">1</span>
                   </div>
                 </div>
@@ -235,8 +235,8 @@ export function PodiumView({
                   </div>
                   <div
                     className={`w-full ${
-                      large ? "h-14 sm:h-16" : "h-14 sm:h-16"
-                    } rounded-t-2xl bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 flex flex-col items-center justify-center shadow-[0_-8px_22px_rgba(234,88,12,0.28)]`}
+                      large ? "h-12 sm:h-15" : "h-12 sm:h-15"
+                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 flex flex-col items-center justify-center shadow-[0_-8px_22px_rgba(234,88,12,0.28)]`}
                   >
                     <span className="font-poster text-xl sm:text-2xl font-extrabold text-orange-950/85 leading-none">
                       3
@@ -251,7 +251,7 @@ export function PodiumView({
                   <div className="mb-1.5 text-zinc-500 text-xs font-bold">
                     {third ? "???" : "-"}
                   </div>
-                  <div className="w-full h-14 sm:h-16 rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
+                  <div className="w-full h-12 sm:h-15 rounded-t-xl sm:rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
                     <span className="font-poster text-xl text-white/30">3</span>
                   </div>
                 </div>

@@ -151,15 +151,15 @@ export default function HomePage() {
   }
 
   const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: "members", label: "멤버카드", icon: <Layers className="w-[18px] h-[18px]" /> },
-    { id: "awards", label: "어워즈", icon: <Trophy className="w-[18px] h-[18px]" /> },
-    { id: "rolling", label: "롤링페이퍼", icon: <StickyNote className="w-[18px] h-[18px]" /> },
-    { id: "board", label: "게시판", icon: <MessageSquare className="w-[18px] h-[18px]" /> },
-    { id: "messages", label: "쪽지", icon: <MessageCircle className="w-[18px] h-[18px]" /> },
+    { id: "members", label: "멤버카드", icon: <Layers className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: "awards", label: "어워즈", icon: <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: "rolling", label: "롤링페이퍼", icon: <StickyNote className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: "board", label: "게시판", icon: <MessageSquare className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: "messages", label: "쪽지", icon: <MessageCircle className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-24">
+    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-20 sm:pb-24">
       {/* Subtle Ambient Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#1ED760]/10 blur-[130px]" />
@@ -168,7 +168,7 @@ export default function HomePage() {
 
       {/* ================= TOP STICKY HEADER ================= */}
       <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-16 flex items-center justify-between gap-2">
+        <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#00E5FF] flex items-center justify-center text-black font-poster font-extrabold text-xs sm:text-sm shadow-[0_0_20px_rgba(30,215,96,0.35)] shrink-0">
               26
@@ -220,7 +220,7 @@ export default function HomePage() {
       </header>
 
       {/* ================= MAIN TAB CONTENT ================= */}
-      <main className="relative max-w-3xl mx-auto px-3.5 sm:px-4 pt-5">
+      <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
         {activeTab === "members" && (
           <MembersTab
             currentUser={user}
@@ -240,8 +240,8 @@ export default function HomePage() {
       </main>
 
       {/* ================= BOTTOM FLOATING SPOTIFY DOCK ================= */}
-      <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-md">
-        <div className="grid grid-cols-5 gap-0.5 p-1.5 rounded-full bg-[#16161F]/92 backdrop-blur-2xl border border-white/15 shadow-[0_16px_48px_rgba(0,0,0,0.75)]">
+      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-20px)] max-w-md">
+        <div className="grid grid-cols-5 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/94 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -249,7 +249,7 @@ export default function HomePage() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`relative py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
+                className={`relative py-2 sm:py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
                   active ? "text-black" : "text-zinc-400 hover:text-white"
                 }`}
               >

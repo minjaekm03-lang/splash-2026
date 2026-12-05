@@ -25,6 +25,13 @@ body {
   word-break: keep-all;
 }
 
+/* Native-app compact density on mobile viewports (scales all rem typography & spacing cleanly) */
+@media (max-width: 640px) {
+  html {
+    font-size: 13.5px;
+  }
+}
+
 /* Subtle film grain texture like Spotify Year-End posters */
 .noise-overlay {
   background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);

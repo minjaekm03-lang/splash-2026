@@ -464,7 +464,7 @@ export default function PresentPage() {
       <main
         className={`relative z-10 flex-1 flex flex-col ${
           slideIndex === -1 ? "justify-center" : "justify-start"
-        } max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3 pb-24`}
+        } max-w-4xl w-full mx-auto px-3 sm:px-6 pt-2.5 pb-20`}
         style={{ overflowAnchor: "none" }}
       >
         <AnimatePresence mode="wait">
@@ -517,14 +517,14 @@ export default function PresentPage() {
               style={{ overflowAnchor: "none" }}
             >
               <div
-                className={`rounded-[22px] bg-gradient-to-br ${activePalette.gradient} px-5 py-3.5 sm:px-6 sm:py-4 border border-white/20 shadow-xl text-center`}
-                style={{ boxShadow: `0 14px 40px -14px ${activePalette.glow}` }}
+                className={`rounded-[18px] sm:rounded-[22px] bg-gradient-to-br ${activePalette.gradient} px-4 py-2.5 sm:px-6 sm:py-3.5 border border-white/20 shadow-xl text-center`}
+                style={{ boxShadow: `0 12px 32px -12px ${activePalette.glow}` }}
               >
-                <span className="inline-block font-display text-[11px] font-black tracking-wider px-2.5 py-0.5 rounded-full bg-black/35 text-white mb-1.5">
+                <span className="inline-block font-display text-[10px] sm:text-[11px] font-black tracking-wider px-2 py-0.5 rounded-full bg-black/35 text-white mb-1">
                   질문 {String(slideIndex + 1).padStart(2, "0")} /{" "}
                   {String(results.length).padStart(2, "0")}
                 </span>
-                <h2 className="text-lg sm:text-2xl font-black text-white leading-snug drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+                <h2 className="text-[15px] sm:text-xl font-black text-white leading-snug drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
                   {currentResult.question.text}
                 </h2>
               </div>
