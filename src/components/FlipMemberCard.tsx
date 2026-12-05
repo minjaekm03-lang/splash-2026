@@ -41,8 +41,18 @@ export function FlipMemberCard({
       >
         {/* ================= FRONT FACE (Spotify Year-End Artist Card) ================= */}
         <div
-          className={`absolute inset-0 backface-hidden rounded-[26px] overflow-hidden bg-gradient-to-br ${palette.gradient} p-4 flex flex-col justify-between border border-white/15 shadow-xl transition-transform duration-300 group-hover:scale-[1.015]`}
-          style={{ boxShadow: `0 16px 40px -12px ${palette.glow}` }}
+          className={`absolute inset-0 backface-hidden rounded-[26px] overflow-hidden bg-gradient-to-br ${
+            member.profile_completed
+              ? palette.gradient
+              : "from-zinc-700 via-zinc-800 to-zinc-900"
+          } p-4 flex flex-col justify-between border ${
+            member.profile_completed ? "border-white/15" : "border-white/10"
+          } shadow-xl transition-transform duration-300 group-hover:scale-[1.015]`}
+          style={{
+            boxShadow: member.profile_completed
+              ? `0 16px 40px -12px ${palette.glow}`
+              : "0 12px 28px -10px rgba(0,0,0,0.65)",
+          }}
         >
           {/* Abstract Spotify Kinetic Wave Graphic */}
           <svg
@@ -125,16 +135,13 @@ export function FlipMemberCard({
 
           {/* Bottom Hint */}
           <div className="relative z-10 flex items-center justify-between pt-2 border-t border-white/20">
-            <span className="text-[11px] font-bold text-white/90">
-              {member.profile_completed ? "탭해서 프로필 뒤집기" : "프로필 준비 중"}
-            </span>
             <span
-              className={`w-2 h-2 rounded-full ${
-                member.profile_completed
-                  ? "bg-[#1ED760] shadow-[0_0_8px_#1ED760]"
-                  : "bg-white/40"
+              className={`text-[11px] font-bold ${
+                member.profile_completed ? "text-white/90" : "text-zinc-400"
               }`}
-            />
+            >
+              {member.profile_completed ? "탭해서 프로필 뒤집기" : "프로필 미작성"}
+            </span>
           </div>
         </div>
 
@@ -147,7 +154,11 @@ export function FlipMemberCard({
         >
           {/* Top Accent Strip */}
           <div
-            className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${palette.gradient}`}
+            className={`absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r ${
+              member.profile_completed
+                ? palette.gradient
+                : "from-zinc-600 to-zinc-700"
+            }`}
           />
 
           {/* Header */}

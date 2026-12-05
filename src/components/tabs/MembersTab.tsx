@@ -102,10 +102,13 @@ export function MembersTab({
   };
 
   const completedCount = members.filter((m) => m.profile_completed).length;
+  const sortedMembers = [...members].sort(
+    (a, b) => Number(b.profile_completed) - Number(a.profile_completed)
+  );
   const visibleMembers =
     filter === "completed"
-      ? members.filter((m) => m.profile_completed)
-      : members;
+      ? sortedMembers.filter((m) => m.profile_completed)
+      : sortedMembers;
 
   return (
     <div className="space-y-4 pb-8">

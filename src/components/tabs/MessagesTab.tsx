@@ -409,7 +409,7 @@ export function MessagesTab({
         <div className="space-y-1">
           <h2 className="text-2xl font-black text-white">익명 쪽지</h2>
           <p className="text-xs text-zinc-300 leading-relaxed">
-            평소에 익명으로 하고 싶었던 말이나 궁금한 점을 편하게 물어보세요!{" "}
+            평소에 익명으로 하고 싶었던 말이나 궁금한 점, 마니또에게도 편하게 쪽지 보내보세요!{" "}
             <strong className="text-white">익명 절대 보장 🔒</strong>
           </p>
         </div>
