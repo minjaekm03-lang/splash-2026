@@ -96,6 +96,7 @@ export interface PostRecord {
   author_emoji: string;
   title: string;
   content: string;
+  image_url?: string | null;
   likes: string[];
   created_at: string;
 }
@@ -128,6 +129,7 @@ export interface PublicPost {
   author_emoji: string;
   title: string;
   content: string;
+  image_url?: string | null;
   like_count: number;
   liked_by_me: boolean;
   comment_count: number;

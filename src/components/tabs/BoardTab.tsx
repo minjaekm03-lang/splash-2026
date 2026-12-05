@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CornerDownRight,
   Heart,
+  ImagePlus,
+  Loader2,
   MessageCircle,
   Send,
   Trash2,
@@ -31,11 +33,69 @@ function formatTimeAgo(iso: string): string {
   });
 }
 
+/**
+ * Compresses large smartphone photos client-side (max 1400px, JPEG 0.84)
+ * and strips EXIF metadata automatically for speed & anonymity.
+ */
+async function compressImageFile(file: File): Promise<File> {
+  if (file.type === "image/gif") return file;
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1400;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          resolve(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+        },
+        "image/jpeg",
+        0.84
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export function BoardTab({ currentUser }: BoardTabProps) {
   const [posts, setPosts] = useState<PublicPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [newContent, setNewContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Photo attachment state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   // Per-post inline comment & reply states
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
@@ -58,18 +118,54 @@ export function BoardTab({ currentUser }: BoardTabProps) {
     loadPosts();
   }, [loadPosts]);
 
+  const handleSelectPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    e.target.value = "";
+    if (!rawFile) return;
+
+    setUploadError("");
+    setUploadingImage(true);
+    try {
+      const processed = await compressImageFile(rawFile);
+      const formData = new FormData();
+      formData.append("file", processed);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        setUploadError(data.error || "사진 업로드에 실패했습니다.");
+        return;
+      }
+      setUploadedImageUrl(data.url);
+    } catch {
+      setUploadError("사진 업로드 중 오류가 발생했습니다.");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newContent.trim() || submitting) return;
+    if ((!newContent.trim() && !uploadedImageUrl) || submitting || uploadingImage) {
+      return;
+    }
     setSubmitting(true);
+    setUploadError("");
     try {
       const res = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newContent.trim() }),
+        body: JSON.stringify({
+          content: newContent.trim(),
+          image_url: uploadedImageUrl,
+        }),
       });
       if (res.ok) {
         setNewContent("");
+        setUploadedImageUrl(null);
         await loadPosts();
       }
     } finally {
@@ -139,7 +235,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
 
   return (
     <div className="space-y-4 pb-8">
-      {/* Inline Quick Post Composer (Content Only — No Title!) */}
+      {/* Inline Quick Post Composer (Content + Photo Attachment) */}
       <form
         onSubmit={handleCreatePost}
         className="rounded-[28px] bg-gradient-to-br from-[#FF2E93]/20 via-[#7C3AED]/18 to-[#14141A] border border-white/12 p-4 sm:p-5 space-y-3"
@@ -161,13 +257,69 @@ export function BoardTab({ currentUser }: BoardTabProps) {
           className="w-full rounded-2xl bg-black/35 border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] resize-none"
         />
 
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-zinc-400">
-            {newContent.length} / 600
-          </span>
+        {/* Attached Photo Preview */}
+        {uploadedImageUrl && (
+          <div className="relative inline-block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={uploadedImageUrl}
+              alt="첨부 사진 미리보기"
+              className="max-h-48 rounded-2xl border border-white/15 object-cover shadow-lg"
+            />
+            <button
+              type="button"
+              onClick={() => setUploadedImageUrl(null)}
+              aria-label="사진 삭제"
+              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 border border-white/20 text-white flex items-center justify-center hover:bg-black"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {uploadError && (
+          <p className="text-xs font-bold text-[#FF7AB8]">⚠️ {uploadError}</p>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleSelectPhoto}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={() => fileInputRef.current?.click()}
+              className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-extrabold text-zinc-100 flex items-center gap-1.5 transition-all disabled:opacity-50"
+            >
+              {uploadingImage ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1ED760]" />
+                  올리는 중...
+                </>
+              ) : (
+                <>
+                  <ImagePlus className="w-3.5 h-3.5 text-[#1ED760]" />
+                  {uploadedImageUrl ? "사진 변경" : "사진 첨부"}
+                </>
+              )}
+            </button>
+            <span className="text-[11px] text-zinc-400 hidden sm:inline">
+              {newContent.length} / 600
+            </span>
+          </div>
+
           <button
             type="submit"
-            disabled={submitting || !newContent.trim()}
+            disabled={
+              submitting ||
+              uploadingImage ||
+              (!newContent.trim() && !uploadedImageUrl)
+            }
             className="px-5 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all shadow-[0_6px_20px_rgba(30,215,96,0.3)]"
           >
             {submitting ? "올리는 중..." : "익명으로 올리기"}
@@ -175,7 +327,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
         </div>
       </form>
 
-      {/* Inline Feed: Posts + Comments + Replies all on one screen */}
+      {/* Inline Feed: Posts + Photos + Comments + Replies all on one screen */}
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -187,7 +339,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
           <div className="text-3xl">🫧</div>
           <p className="text-sm font-bold text-white">아직 올라온 글이 없어요!</p>
           <p className="text-xs text-zinc-500">
-            위 입력창에 바로 첫 익명 글을 남겨보세요.
+            위 입력창에 바로 첫 익명 글이나 사진을 올려보세요.
           </p>
         </div>
       ) : (
@@ -249,16 +401,33 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                     )}
                   </div>
 
-                  {/* Optional legacy title + main content */}
-                  <div className="space-y-1">
+                  {/* Post Text + Attached Photo */}
+                  <div className="space-y-2.5">
                     {post.title && (
                       <h3 className="text-base font-black text-white leading-snug">
                         {post.title}
                       </h3>
                     )}
-                    <p className="text-sm sm:text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap break-words">
-                      {post.content}
-                    </p>
+                    {post.content && (
+                      <p className="text-sm sm:text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap break-words">
+                        {post.content}
+                      </p>
+                    )}
+                    {post.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => setLightboxUrl(post.image_url!)}
+                        className="block w-full overflow-hidden rounded-2xl border border-white/10 bg-black/30 cursor-zoom-in"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={post.image_url}
+                          alt="첨부 사진"
+                          loading="lazy"
+                          className="w-full max-h-[380px] object-cover hover:scale-[1.01] transition-transform"
+                        />
+                      </button>
+                    )}
                   </div>
 
                   {/* Action Row */}
@@ -294,7 +463,6 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                         const replies = repliesByParent.get(comment.id) || [];
                         return (
                           <div key={comment.id} className="space-y-1.5">
-                            {/* Comment */}
                             <div className="rounded-2xl bg-white/[0.035] border border-white/[0.06] px-3.5 py-2.5 space-y-1">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -342,7 +510,6 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                               </p>
                             </div>
 
-                            {/* Nested Replies (대댓글) */}
                             {replies.length > 0 && (
                               <div className="pl-4 sm:pl-6 space-y-1.5 border-l-2 border-[#1ED760]/35 ml-3">
                                 {replies.map((reply) => (
@@ -446,6 +613,35 @@ export function BoardTab({ currentUser }: BoardTabProps) {
           })}
         </div>
       )}
+
+      {/* Fullscreen Photo Lightbox */}
+      <AnimatePresence>
+        {lightboxUrl && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxUrl(null)}
+            className="fixed inset-0 z-[70] bg-black/92 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(null)}
+              aria-label="닫기"
+              className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxUrl}
+              alt="확대 사진"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

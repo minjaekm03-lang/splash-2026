@@ -299,6 +299,27 @@ async function ensureSupabaseSeeded(): Promise<void> {
 // Public Helpers
 // ============================================================
 
+const IMG_PREFIX = "__IMG__:";
+
+function decodePostRecord(raw: PostRecord): PostRecord {
+  if (raw.image_url) return raw;
+  if (typeof raw.title === "string" && raw.title.startsWith(IMG_PREFIX)) {
+    return {
+      ...raw,
+      title: "",
+      image_url: raw.title.slice(IMG_PREFIX.length),
+    };
+  }
+  return { ...raw, image_url: null };
+}
+
+function encodePostTitle(title: string, imageUrl?: string | null): string {
+  if (imageUrl && imageUrl.trim()) {
+    return `${IMG_PREFIX}${imageUrl.trim()}`;
+  }
+  return title;
+}
+
 export function toPublicUser(u: UserRecord): PublicUser {
   return {
     id: u.id,
@@ -811,11 +832,13 @@ export const db = {
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data || []) as PostRecord[];
+      return ((data || []) as PostRecord[]).map(decodePostRecord);
     }
-    return [...readLocalStore().posts].sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
+    return [...readLocalStore().posts]
+      .map(decodePostRecord)
+      .sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
   },
 
   async getPostById(id: string): Promise<PostRecord | null> {
@@ -825,9 +848,10 @@ export const db = {
         .select("*")
         .eq("id", id)
         .maybeSingle();
-      return (data as PostRecord) || null;
+      return data ? decodePostRecord(data as PostRecord) : null;
     }
-    return readLocalStore().posts.find((p) => p.id === id) || null;
+    const found = readLocalStore().posts.find((p) => p.id === id);
+    return found ? decodePostRecord(found) : null;
   },
 
   async createPost(payload: {
@@ -836,7 +860,9 @@ export const db = {
     author_emoji: string;
     title: string;
     content: string;
+    image_url?: string | null;
   }): Promise<PostRecord> {
+    const encodedTitle = encodePostTitle(payload.title, payload.image_url);
     if (isSupabaseConfigured()) {
       const { data, error } = await getSupabase()
         .from("posts")
@@ -844,14 +870,14 @@ export const db = {
           author_id: payload.author_id,
           author_nickname: payload.author_nickname,
           author_emoji: payload.author_emoji,
-          title: payload.title,
+          title: encodedTitle,
           content: payload.content,
           likes: [],
         })
         .select("*")
         .single();
       if (error) throw error;
-      return data as PostRecord;
+      return decodePostRecord(data as PostRecord);
     }
     const store = readLocalStore();
     const post: PostRecord = {
@@ -859,14 +885,14 @@ export const db = {
       author_id: payload.author_id,
       author_nickname: payload.author_nickname,
       author_emoji: payload.author_emoji,
-      title: payload.title,
+      title: encodedTitle,
       content: payload.content,
       likes: [],
       created_at: new Date().toISOString(),
     };
     store.posts.unshift(post);
     writeLocalStore(store);
-    return post;
+    return decodePostRecord(post);
   },
 
   async togglePostLike(postId: string, userId: string): Promise<PostRecord | null> {

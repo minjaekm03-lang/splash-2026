@@ -39,6 +39,7 @@ export async function GET() {
         author_emoji: p.author_emoji,
         title: p.title,
         content: p.content,
+        image_url: p.image_url || null,
         like_count: p.likes.length,
         liked_by_me: p.likes.includes(session.userId),
         comment_count: postComments.length,
@@ -73,10 +74,14 @@ export async function POST(req: Request) {
     const body = await req.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const content = typeof body.content === "string" ? body.content.trim() : "";
+    const image_url =
+      typeof body.image_url === "string" && body.image_url.trim()
+        ? body.image_url.trim()
+        : null;
 
-    if (!content) {
+    if (!content && !image_url) {
       return NextResponse.json(
-        { error: "내용을 입력해 주세요." },
+        { error: "내용 또는 사진을 입력해 주세요." },
         { status: 400 }
       );
     }
@@ -87,6 +92,7 @@ export async function POST(req: Request) {
       author_emoji: user.nickname_emoji,
       title,
       content,
+      image_url,
     });
 
     const publicPost: PublicPost = {
@@ -95,6 +101,7 @@ export async function POST(req: Request) {
       author_emoji: created.author_emoji,
       title: created.title,
       content: created.content,
+      image_url: created.image_url || null,
       like_count: 0,
       liked_by_me: false,
       comment_count: 0,
