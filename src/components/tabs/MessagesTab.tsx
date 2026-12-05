@@ -326,7 +326,12 @@ export function MessagesTab({
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveThreadId(t.id)}
+              onClick={() => {
+                setActiveThreadId(t.id);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                }
+              }}
               className="w-full text-left rounded-[24px] bg-[#14141A] hover:bg-[#1B1B24] border border-white/10 hover:border-white/20 p-4 transition-all flex items-center gap-3.5"
             >
               <div

@@ -248,7 +248,12 @@ export default function HomePage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (typeof window !== "undefined") {
+                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+                  }
+                }}
                 className={`relative py-2 sm:py-2.5 px-1 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
                   active ? "text-black" : "text-zinc-400 hover:text-white"
                 }`}

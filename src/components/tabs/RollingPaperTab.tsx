@@ -158,6 +158,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
     setSelectedMember(name);
     setComposeOpen(false);
     setError("");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
     loadMemberWall(name);
   };
 
@@ -219,6 +222,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
             type="button"
             onClick={() => {
               setSelectedMember(null);
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              }
               loadCounts();
             }}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"
