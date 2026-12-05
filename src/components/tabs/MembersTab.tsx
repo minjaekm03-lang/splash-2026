@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { Eye, EyeOff, Gift, ListChecks, Send, Sparkles, Users, X } from "lucide-react";
 import { FlipMemberCard } from "@/components/FlipMemberCard";
+import { PartyInfoBanner } from "@/components/PartyInfoBanner";
 import { MANITO_VIEWERS } from "@/lib/constants";
 import type { MemberCardData, PublicUser } from "@/lib/types";
 
@@ -112,6 +113,9 @@ export function MembersTab({
 
   return (
     <div className="space-y-4 pb-8">
+      {/* ================= PARTY D-DAY & NAVER MAP BANNER ================= */}
+      <PartyInfoBanner />
+
       {/* ================= MY MANITO PRIVACY CARD (hidden if excluded from party) ================= */}
       {(!manitoExcluded || canViewAllManito) && (
       <div className="rounded-[24px] bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/12 to-[#14141A] border border-[#FFD600]/30 p-4 flex items-center justify-between gap-3">

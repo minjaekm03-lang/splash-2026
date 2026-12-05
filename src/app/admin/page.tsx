@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  Calendar,
   CheckCircle2,
+  Copy,
   Database,
   Eye,
   EyeOff,
@@ -22,7 +24,7 @@ import {
   Unlock,
   Users,
 } from "lucide-react";
-import { ALLOWED_MEMBERS } from "@/lib/constants";
+import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
 import type { AppSettings, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
@@ -578,7 +580,7 @@ export default function AdminPage() {
 
         {/* ================= 2. 15 MEMBERS & PIN RESET ================= */}
         <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-[#1ED760]" />
               <h2 className="text-lg font-black text-white">
@@ -587,6 +589,110 @@ export default function AdminPage() {
             </div>
             <span className="text-xs text-zinc-500">초기화 기본 PIN: 0000</span>
           </div>
+
+          {/* One-click KakaoTalk Reminder & Party Schedule Copy */}
+          {(() => {
+            const pendingProfile = memberStatuses
+              .filter((m) => !m.profile_completed)
+              .map((m) => m.name);
+            const pendingVote = memberStatuses
+              .filter(
+                (m) =>
+                  m.profile_completed &&
+                  m.total_questions > 0 &&
+                  m.votes_completed < m.total_questions
+              )
+              .map((m) => m.name);
+
+            const copyText = async (text: string, msg: string) => {
+              try {
+                await navigator.clipboard.writeText(text);
+                showToast(msg);
+              } catch {
+                window.prompt("아래 문구를 복사해 주세요:", text);
+              }
+            };
+
+            const handleCopyReminder = () => {
+              const lines = ["🏊‍♂️ [2026 SPLASH 송년회 참여 독려]"];
+              if (pendingProfile.length > 0) {
+                lines.push(
+                  `• 프로필 미작성 (${pendingProfile.length}명): ${pendingProfile.join(", ")}`
+                );
+              }
+              if (pendingVote.length > 0) {
+                lines.push(
+                  `• 어워즈 투표 미완료 (${pendingVote.length}명): ${pendingVote.join(", ")}`
+                );
+              }
+              if (pendingProfile.length === 0 && pendingVote.length === 0) {
+                lines.push("🎉 전원 프로필 & 어워즈 투표 완료! 송년회 날 만나요!");
+              } else {
+                lines.push(
+                  "",
+                  "마감 전까지 프로필 · 어워즈 투표 · 롤링페이퍼 참여 부탁드려요! 🙌"
+                );
+              }
+              lines.push(
+                "",
+                `📅 일시: ${PARTY_EVENT.dateLabel}`,
+                `📍 장소: ${PARTY_EVENT.venueFull}`,
+                `👉 입장하기: ${APP_URL}`
+              );
+              copyText(
+                lines.join("\n"),
+                "📋 미완료 멤버 독려 공지가 복사되었어요! 단톡방에 붙여넣으세요."
+              );
+            };
+
+            const handleCopySchedule = () => {
+              const text = [
+                "🥂 [2026 SPLASH 수영모임 송년회 안내]",
+                `📅 일시: ${PARTY_EVENT.dateLabel}`,
+                `📍 장소: ${PARTY_EVENT.venueFull}`,
+                `🗺️ 네이버지도: ${PARTY_EVENT.naverMapUrl}`,
+                "",
+                "어워즈 투표 & 롤링페이퍼 & 익명 쪽지는 아래 링크에서!",
+                `👉 ${APP_URL}`,
+              ].join("\n");
+              copyText(
+                text,
+                "📅 송년회 일정·지도 공지가 복사되었어요! 단톡방에 붙여넣으세요."
+              );
+            };
+
+            return (
+              <div className="rounded-2xl bg-black/40 border border-white/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-zinc-300 space-y-0.5">
+                  <div className="font-extrabold text-white">
+                    단톡방 공지 원클릭 복사
+                  </div>
+                  <div className="text-[11px] text-zinc-400">
+                    프로필 미작성 {pendingProfile.length}명 · 투표 미완료{" "}
+                    {pendingVote.length}명 자동 추출
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleCopyReminder}
+                    className="px-3.5 py-2 rounded-full bg-[#1ED760] hover:brightness-110 active:scale-95 text-black font-black text-xs inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    미완료 독려 복사
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopySchedule}
+                    className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] active:scale-95 border border-white/15 text-zinc-100 font-extrabold text-xs inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-[#00E5FF]" />
+                    일정·지도 복사
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="space-y-2">
             {memberStatuses.map((m) => (

@@ -9,6 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Delete,
+  Dices,
+  Gift,
   Lock,
   PartyPopper,
   Sparkles,
@@ -16,8 +18,10 @@ import {
   Unlock,
 } from "lucide-react";
 import { PodiumView } from "@/components/PodiumView";
+import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
+import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
 import { getPalette } from "@/lib/constants";
-import type { QuestionResult } from "@/lib/types";
+import type { ManitoAssignmentRecord, QuestionResult } from "@/lib/types";
 
 export default function PresentPage() {
   const [checkingAccess, setCheckingAccess] = useState(true);
@@ -27,6 +31,12 @@ export default function PresentPage() {
   const [unlocking, setUnlocking] = useState(false);
 
   const [results, setResults] = useState<QuestionResult[]>([]);
+  const [manitoAssignments, setManitoAssignments] = useState<
+    ManitoAssignmentRecord[]
+  >([]);
+  const [stageMode, setStageMode] = useState<"awards" | "manito" | "random">(
+    "awards"
+  );
   // slideIndex = -1 is Opening Cover, 0..results.length-1 are questions
   const [slideIndex, setSlideIndex] = useState(-1);
   // revealStage: 0 (question only) -> 3 (1st/2nd/3rd podium + confetti + 4th~end + all reasons)
@@ -39,6 +49,7 @@ export default function PresentPage() {
       .then((data) => {
         if (data?.unlocked) {
           setResults(data.results || []);
+          setManitoAssignments(data.manitoAssignments || []);
           setUnlocked(true);
         }
       })
@@ -79,6 +90,7 @@ export default function PresentPage() {
           return;
         }
         setResults(data.results || []);
+        setManitoAssignments(data.manitoAssignments || []);
         setUnlocked(true);
         scrollToTopClean();
       } catch {
@@ -230,7 +242,7 @@ export default function PresentPage() {
   }, [unlocked, slideIndex, revealStage, scrollToTopClean]);
 
   useEffect(() => {
-    if (!unlocked) return;
+    if (!unlocked || stageMode !== "awards") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
@@ -242,7 +254,7 @@ export default function PresentPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [unlocked, handleAdvance, handleBack]);
+  }, [unlocked, stageMode, handleAdvance, handleBack]);
 
   if (checkingAccess) {
     return (
@@ -434,33 +446,79 @@ export default function PresentPage() {
       </div>
 
       {/* Top Stage Bar */}
-      <header className="sticky top-0 z-20 px-4 sm:px-8 h-12 flex items-center justify-between border-b border-white/10 bg-black/60 backdrop-blur-xl">
+      <header className="sticky top-0 z-20 px-3 sm:px-8 py-2 flex items-center justify-between gap-2 border-b border-white/10 bg-black/65 backdrop-blur-xl">
         <Link
           href="/home"
-          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white"
+          className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
-          나가기
+          <span className="hidden sm:inline">나가기</span>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-[#FFD600]" />
-          <span className="font-poster text-sm sm:text-base font-extrabold tracking-tight">
-            2026 SPLASH
-          </span>
+        {/* 3-Mode Stage Switcher */}
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/12">
+          <button
+            type="button"
+            onClick={() => {
+              setStageMode("awards");
+              scrollToTopClean();
+            }}
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+              stageMode === "awards"
+                ? "bg-[#1ED760] text-black shadow-md"
+                : "text-zinc-300 hover:text-white"
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            어워즈
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStageMode("manito");
+              scrollToTopClean();
+            }}
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+              stageMode === "manito"
+                ? "bg-[#FFD600] text-black shadow-md"
+                : "text-zinc-300 hover:text-white"
+            }`}
+          >
+            <Gift className="w-3.5 h-3.5" />
+            마니또 공개
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStageMode("random");
+              scrollToTopClean();
+            }}
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
+              stageMode === "random"
+                ? "bg-[#00E5FF] text-black shadow-md"
+                : "text-zinc-300 hover:text-white"
+            }`}
+          >
+            <Dices className="w-3.5 h-3.5" />
+            자리/팀
+          </button>
         </div>
 
-        <div className="text-xs font-display font-bold text-zinc-400">
-          {slideIndex === -1
-            ? "시작"
-            : `${String(slideIndex + 1).padStart(2, "0")} / ${String(
-                results.length
-              ).padStart(2, "0")}`}
+        <div className="text-xs font-display font-bold text-zinc-400 shrink-0 min-w-[42px] text-right">
+          {stageMode === "awards"
+            ? slideIndex === -1
+              ? "시작"
+              : `${String(slideIndex + 1).padStart(2, "0")}/${String(
+                  results.length
+                ).padStart(2, "0")}`
+            : stageMode === "manito"
+            ? `${manitoAssignments.length}명`
+            : "LIVE"}
         </div>
       </header>
 
-      {/* Story Progress Bar */}
-      {slideIndex >= 0 && (
+      {/* Story Progress Bar (Awards mode only) */}
+      {stageMode === "awards" && slideIndex >= 0 && (
         <div className="relative z-20 px-4 sm:px-8 pt-2 flex gap-1.5 max-w-5xl w-full mx-auto">
           {results.map((r, idx) => (
             <button
@@ -486,10 +544,19 @@ export default function PresentPage() {
       {/* Main Stage Canvas — justify-start on question slides + overflowAnchor: none prevents scroll jumping */}
       <main
         className={`relative z-10 flex-1 flex flex-col ${
-          slideIndex === -1 ? "justify-center" : "justify-start"
-        } max-w-4xl w-full mx-auto px-3 sm:px-6 pt-2.5 pb-20`}
+          stageMode === "awards" && slideIndex === -1
+            ? "justify-center"
+            : "justify-start"
+        } max-w-4xl w-full mx-auto px-3 sm:px-6 pt-3 pb-20`}
         style={{ overflowAnchor: "none" }}
       >
+        {stageMode === "manito" ? (
+          <ManitoRevealStage assignments={manitoAssignments} />
+        ) : stageMode === "random" ? (
+          <RandomSeatTeamStage
+            defaultParticipants={manitoAssignments.map((a) => a.giver_name)}
+          />
+        ) : (
         <AnimatePresence mode="wait">
           {slideIndex === -1 ? (
             <motion.div
@@ -560,10 +627,11 @@ export default function PresentPage() {
             </motion.div>
           ) : null}
         </AnimatePresence>
+        )}
       </main>
 
-      {/* Fixed Bottom MC Control Dock (fixed instead of sticky so expanding content never pulls scroll!) */}
-      {slideIndex >= 0 && (
+      {/* Fixed Bottom MC Control Dock (Awards mode only) */}
+      {stageMode === "awards" && slideIndex >= 0 && (
         <footer className="fixed bottom-0 left-0 right-0 z-20 px-4 sm:px-6 py-3 border-t border-white/10 bg-black/85 backdrop-blur-xl">
           <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
             <button
@@ -575,16 +643,32 @@ export default function PresentPage() {
               이전
             </button>
 
-            <button
-              type="button"
-              onClick={handleAdvance}
-              className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,215,96,0.4)] flex items-center gap-1.5"
-            >
-              {revealButtonLabel()}
-              {revealStage >= 3 && slideIndex < results.length - 1 && (
-                <ChevronRight className="w-4 h-4" />
+            <div className="flex items-center gap-2">
+              {slideIndex === results.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStageMode("manito");
+                    scrollToTopClean();
+                  }}
+                  className="px-4 py-2.5 rounded-full bg-[#FFD600] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5"
+                >
+                  <Gift className="w-4 h-4" />
+                  마니또 공개 →
+                </button>
               )}
-            </button>
+
+              <button
+                type="button"
+                onClick={handleAdvance}
+                className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,215,96,0.4)] flex items-center gap-1.5"
+              >
+                {revealButtonLabel()}
+                {revealStage >= 3 && slideIndex < results.length - 1 && (
+                  <ChevronRight className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
         </footer>
       )}

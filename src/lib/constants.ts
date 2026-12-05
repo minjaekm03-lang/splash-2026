@@ -2,6 +2,22 @@ import type { QuestionType } from "./types";
 
 export const APP_TITLE = "2026 SPLASH";
 export const APP_SUBTITLE = "수영모임 송년회 어워즈";
+export const APP_URL = "https://splash-2026-woad.vercel.app";
+
+export const PARTY_EVENT = {
+  title: "2026 SPLASH 수영모임 송년회",
+  year: 2026,
+  month: 12,
+  day: 18,
+  hour: 19,
+  minute: 30,
+  dateLabel: "12월 18일 (금) 오후 7:30",
+  venueName: "수우가",
+  venueSub: "숙대입구역",
+  venueFull: "수우가 (숙대입구역)",
+  naverMapUrl:
+    "https://map.naver.com/p/search/%EC%88%98%EC%9A%B0%EA%B0%80%20%EC%88%99%EB%8C%80%EC%9E%85%EA%B5%AC",
+} as const;
 
 export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
   const year = 2008 - i; // 2008 down to 1978
