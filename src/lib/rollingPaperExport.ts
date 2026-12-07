@@ -310,7 +310,7 @@ export async function downloadRollingPaperImage(options: {
   ctx.textAlign = "right";
   ctx.fillStyle = "#1ED760";
   ctx.font = `800 20px ${FONT_FAMILY}`;
-  ctx.fillText("2026.12.18 수우가", WIDTH - PAD_X, HEIGHT - 44);
+  ctx.fillText("2026.12.18 산카이 숙대입구점", WIDTH - PAD_X, HEIGHT - 44);
   ctx.textAlign = "left";
 
   // 10. Download 1 single full-length PNG

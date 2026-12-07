@@ -368,7 +368,7 @@ export function PartyMiniGamesStage({
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-sm mx-auto">
               진실·원샷 카드, 폭탄 돌리기, 라이어 게임은
               <br />
-              12월 18일 수우가 현장에서 함께 즐겨요! 🍻
+              12월 18일 산카이 숙대입구점에서 함께 즐겨요! 🍻
             </p>
           </div>
         </div>

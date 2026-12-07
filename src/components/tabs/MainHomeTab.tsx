@@ -287,8 +287,8 @@ export function MainHomeTab({
             href={PARTY_EVENT.naverMapUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="네이버지도에서 수우가 위치 보기"
-            title="네이버지도에서 수우가 위치 보기"
+            aria-label="네이버지도에서 산카이 숙대입구점 위치 보기"
+            title="네이버지도에서 산카이 숙대입구점 위치 보기"
             className="w-12 h-12 rounded-full bg-white hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 transition-all shadow-[0_6px_22px_rgba(3,199,90,0.4)] ring-2 ring-[#03C75A]/50"
           >
             {/* Iconic Naver Map Pin SVG */}
@@ -674,7 +674,7 @@ export function MainHomeTab({
             </div>
             <div className="text-[11px] font-semibold text-zinc-300 truncate">
               {minigamesLocked
-                ? "12월 18일 수우가 현장에서 오픈됩니다!"
+                ? "12월 18일 산카이 숙대입구점에서 오픈됩니다!"
                 : "진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!"}
             </div>
           </div>

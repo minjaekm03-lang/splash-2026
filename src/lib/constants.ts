@@ -10,13 +10,12 @@ export const PARTY_EVENT = {
   month: 12,
   day: 18,
   hour: 19,
-  minute: 30,
-  dateLabel: "12월 18일 (금) 오후 7:30",
-  venueName: "수우가",
+  minute: 0,
+  dateLabel: "12월 18일 (금) 오후 7:00",
+  venueName: "산카이 숙대입구점",
   venueSub: "숙대입구역",
-  venueFull: "수우가 (숙대입구역)",
-  naverMapUrl:
-    "https://m.map.naver.com/search2/search.naver?query=%EC%88%98%EC%9A%B0%EA%B0%80",
+  venueFull: "산카이 숙대입구점 (숙대입구역)",
+  naverMapUrl: "https://m.place.naver.com/place/34519105/home",
 } as const;
 
 export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {

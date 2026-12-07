@@ -230,7 +230,7 @@ export function RandomSeatTeamStage({
             위 버튼을 눌러 {selected.length}명을 랜덤으로 섞어보세요!
           </p>
           <p className="text-xs text-zinc-400">
-            수우가 테이블 자리 배치나 당일 게임 팀 나누기에 바로 쓸 수 있어요.
+            산카이 숙대입구점 테이블 자리 배치나 당일 게임 팀 나누기에 바로 쓸 수 있어요.
           </p>
         </div>
       ) : mode === "teams" ? (
