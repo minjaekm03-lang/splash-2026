@@ -326,9 +326,9 @@ export default function HomePage() {
                 }
               }}
               aria-label={
-                unreadCount > 0 ? `쪽지 · 읽지 않은 쪽지 ${unreadCount}개` : "쪽지"
+                unreadCount > 0 ? `익명쪽지 · 읽지 않은 쪽지 ${unreadCount}개` : "익명쪽지"
               }
-              title="쪽지"
+              title="익명쪽지"
               className={`relative h-8 sm:h-9 pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 rounded-full flex items-center gap-1 sm:gap-1.5 border transition-all shrink-0 active:scale-95 ${
                 activeTab === "messages"
                   ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_0_14px_rgba(30,215,96,0.45)]"
