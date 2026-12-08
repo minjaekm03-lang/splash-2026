@@ -340,7 +340,7 @@ export default function HomePage() {
                 익명쪽지
               </span>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center border-2 border-[#0B0B0E] shadow-[0_0_10px_rgba(255,46,147,0.8)]">
+                <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,46,147,0.8)]">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
