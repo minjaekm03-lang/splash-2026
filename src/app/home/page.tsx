@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Beer,
-  Bell,
   Home,
   KeyRound,
   Layers,
@@ -65,15 +64,22 @@ export default function HomePage() {
 
   // Live incoming message notification state
   const [unreadCount, setUnreadCount] = useState(0);
-  const [incomingToast, setIncomingToast] = useState<{
+  const [messageBanner, setMessageBanner] = useState<{
+    sig: string;
+    count: number;
     threadId: string;
     senderLabel: string;
-    emoji: string;
     preview: string;
   } | null>(null);
-  const seenMsgIdsRef = useRef<Set<string>>(new Set());
+  const seenUnreadSigRef = useRef<string>("");
+  const dismissedSigRef = useRef<string>("");
   const initialPollDoneRef = useRef(false);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeTabRef = useRef<TabId>("main");
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
 
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");
@@ -112,6 +118,17 @@ export default function HomePage() {
       .catch(() => router.replace("/"));
   }, [router]);
 
+  const closeMessageBanner = useCallback(() => {
+    setMessageBanner((prev) => {
+      if (prev) dismissedSigRef.current = prev.sig;
+      return null;
+    });
+    if (bannerTimerRef.current) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+  }, []);
+
   const checkUnreadMessages = useCallback(async () => {
     if (!user) return;
     try {
@@ -129,63 +146,116 @@ export default function HomePage() {
         readMap = {};
       }
 
-      let count = 0;
-      let newestUnread: PublicThreadSummary | null = null;
-
-      for (const t of threads) {
-        const ts = new Date(t.last_message_at).getTime();
-        const isUnread = !t.last_message_is_mine && ts > (readMap[t.id] || 0);
-        if (isUnread) {
-          count += 1;
-          if (
-            initialPollDoneRef.current &&
-            t.last_message_id &&
-            !seenMsgIdsRef.current.has(t.last_message_id)
-          ) {
-            newestUnread = t;
-          }
-        }
-        if (t.last_message_id) {
-          seenMsgIdsRef.current.add(t.last_message_id);
-        }
-      }
-
-      initialPollDoneRef.current = true;
+      const unread = threads.filter(
+        (t) =>
+          !t.last_message_is_mine &&
+          new Date(t.last_message_at).getTime() > (readMap[t.id] || 0)
+      );
+      const count = unread.length;
       setUnreadCount(count);
 
-      if (newestUnread) {
-        setIncomingToast({
-          threadId: newestUnread.id,
-          senderLabel: newestUnread.display_name,
-          emoji: newestUnread.display_emoji,
-          preview: newestUnread.last_message,
+      // A signature of the currently unread last messages, so the same note
+      // never pops the banner twice (poll to poll, or after being dismissed).
+      const ids = unread.map((t) => t.last_message_id || t.id);
+      const sig = [...ids].sort().join("|");
+      const isFirstPoll = !initialPollDoneRef.current;
+      initialPollDoneRef.current = true;
+
+      const previousIds = new Set(
+        seenUnreadSigRef.current ? seenUnreadSigRef.current.split("|") : []
+      );
+      const hasFreshNote = unread.some((t) =>
+        isFirstPoll ? true : !previousIds.has(t.last_message_id || t.id)
+      );
+      seenUnreadSigRef.current = sig;
+
+      const onMessagesTab = activeTabRef.current === "messages";
+      if (hasFreshNote && !onMessagesTab && sig !== dismissedSigRef.current) {
+        const newest = [...unread].sort(
+          (a, b) =>
+            new Date(b.last_message_at).getTime() -
+            new Date(a.last_message_at).getTime()
+        )[0];
+
+        setMessageBanner({
+          sig,
+          count,
+          threadId: newest.id,
+          senderLabel: newest.display_name,
+          preview: newest.last_message,
         });
+
         if (typeof navigator !== "undefined" && "vibrate" in navigator) {
           try {
-            navigator.vibrate(120);
+            navigator.vibrate([60, 40, 90]);
           } catch {
             // ignore
           }
         }
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => {
-          setIncomingToast(null);
-        }, 5500);
+        if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = setTimeout(() => {
+          setMessageBanner((prev) => {
+            if (prev) dismissedSigRef.current = prev.sig;
+            return null;
+          });
+          bannerTimerRef.current = null;
+        }, 6000);
       }
     } catch {
       // ignore transient network error
     }
   }, [user]);
 
+  // Poll while the screen is visible, and check again the moment the person
+  // comes back to the app (focus / visibilitychange) so a note that arrived
+  // while they were away still pops the banner right away.
   useEffect(() => {
     if (!user) return;
-    checkUnreadMessages();
-    const interval = setInterval(checkUnreadMessages, 5000);
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const stop = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+    const start = () => {
+      if (interval) return;
+      checkUnreadMessages();
+      interval = setInterval(checkUnreadMessages, 8000);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") start();
+      else stop();
+    };
+
+    start();
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", checkUnreadMessages);
+
     return () => {
-      clearInterval(interval);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      stop();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", checkUnreadMessages);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     };
   }, [user, checkUnreadMessages]);
+
+  const openMessagesFromBanner = useCallback(() => {
+    if (messageBanner) {
+      dismissedSigRef.current = messageBanner.sig;
+      setJumpThreadId(messageBanner.threadId);
+    }
+    setMessageBanner(null);
+    if (bannerTimerRef.current) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+    setActiveTab("messages");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, [messageBanner]);
 
   const handleStartAnonymousChat = (targetName: string) => {
     setChatTarget(targetName);
@@ -383,50 +453,65 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* ================= INCOMING MESSAGE TOAST BANNER ================= */}
+      {/* ================= NEW ANONYMOUS NOTE BANNER ================= */}
       <AnimatePresence>
-        {incomingToast && (
+        {messageBanner && (
           <motion.div
-            initial={{ opacity: 0, y: -30, scale: 0.96 }}
+            key={messageBanner.sig}
+            initial={{ opacity: 0, y: -38, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -24, scale: 0.96 }}
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-md"
+            exit={{ opacity: 0, y: -30, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
+            className="fixed top-[60px] sm:top-[72px] inset-x-0 z-50 mx-auto w-[calc(100%-20px)] max-w-md"
           >
             <div
-              onClick={() => {
-                setJumpThreadId(incomingToast.threadId);
-                setActiveTab("messages");
-                setIncomingToast(null);
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+              role="button"
+              tabIndex={0}
+              aria-live="polite"
+              aria-label={`새 익명 쪽지 ${messageBanner.count}개가 도착했어요. 눌러서 확인하기`}
+              onClick={openMessagesFromBanner}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openMessagesFromBanner();
                 }
               }}
-              className="rounded-2xl bg-[#181824]/96 backdrop-blur-2xl border border-[#FF2E93]/60 p-3.5 shadow-[0_14px_40px_rgba(255,46,147,0.3)] flex items-center gap-3 cursor-pointer"
+              className="relative overflow-hidden rounded-2xl bg-[#1A1A23]/97 backdrop-blur-2xl border border-[#FF2E93]/45 shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex items-center gap-3 pl-3 pr-2 py-2.5 cursor-pointer active:scale-[0.99] transition-transform"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/40 flex items-center justify-center text-lg shrink-0">
-                {incomingToast.emoji}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FF2E93]/18 via-transparent to-[#1ED760]/14"
+              />
+              <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF2E93] to-[#FF7AB8] flex items-center justify-center text-base shrink-0 shadow-[0_0_18px_rgba(255,46,147,0.55)]">
+                💌
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Bell className="w-3 h-3 text-[#FF5DA8] shrink-0" />
-                  <span className="text-xs font-black text-white truncate">
-                    {incomingToast.senderLabel}님에게 새 쪽지 도착!
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-300 truncate mt-0.5">
-                  {incomingToast.preview}
+              <div className="relative flex-1 min-w-0">
+                <p className="text-[13px] font-black text-white leading-snug truncate">
+                  새 익명 쪽지 {messageBanner.count}개가 도착했어요!
+                </p>
+                <p className="text-[11px] font-semibold text-zinc-400 leading-snug truncate mt-0.5">
+                  {messageBanner.senderLabel} · 눌러서 확인하기
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="알림 닫기"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setIncomingToast(null);
+                  closeMessageBanner();
                 }}
-                className="p-1 rounded-full text-zinc-400 hover:text-white shrink-0"
+                className="relative w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-400 hover:text-white flex items-center justify-center shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
+              {/* 6s auto-close progress line */}
+              <motion.span
+                aria-hidden
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: 6, ease: "linear" }}
+                className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#FF2E93] to-[#1ED760]"
+              />
             </div>
           </motion.div>
         )}

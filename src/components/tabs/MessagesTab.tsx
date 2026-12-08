@@ -158,6 +158,19 @@ export function MessagesTab({
     loadThreads();
   }, [loadThreads]);
 
+  // Keep the thread list itself fresh while the inbox is open, so a note that
+  // arrives while they are already looking at 익명쪽지 shows up as NEW.
+  useEffect(() => {
+    if (activeThreadId || draftRecipient) return;
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      loadThreads();
+    }, 8000);
+    return () => clearInterval(interval);
+  }, [activeThreadId, draftRecipient, loadThreads]);
+
   // Handle direct jump from a flipped member card ("익명 쪽지 보내기")
   useEffect(() => {
     if (initialRecipientName && initialRecipientName !== currentUser.name) {
