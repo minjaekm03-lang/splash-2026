@@ -21,7 +21,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
+import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
 import type {
   ManitoAssignmentRecord,
@@ -94,7 +94,7 @@ export function MainHomeTab({
 
   // Lightweight live progress stats for quick cards
   const [completedMembers, setCompletedMembers] = useState<number | null>(null);
-  const [totalMembers, setTotalMembers] = useState(15);
+  const [totalMembers, setTotalMembers] = useState(ALLOWED_MEMBERS.length);
   const [myVotesCount, setMyVotesCount] = useState<number | null>(null);
   const [totalQuestions, setTotalQuestions] = useState(12);
   const [awardsLocked, setAwardsLocked] = useState(false);
@@ -142,7 +142,7 @@ export function MainHomeTab({
 
       if (memData?.members) {
         const list: MemberCardData[] = memData.members;
-        setTotalMembers(list.length || 15);
+        setTotalMembers(list.length || ALLOWED_MEMBERS.length);
         setCompletedMembers(list.filter((m) => m.profile_completed).length);
       }
 
@@ -433,7 +433,7 @@ export function MainHomeTab({
             <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
               {completedMembers !== null
                 ? `프로필 완성 ${completedMembers}/${totalMembers}명`
-                : "15명 3D 프로필 구경"}
+                : `${ALLOWED_MEMBERS.length}명 3D 프로필 구경`}
             </div>
           </div>
         </button>

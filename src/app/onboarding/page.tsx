@@ -445,7 +445,7 @@ export default function OnboardingPage() {
                 <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
                   {manitoReceiver
                     ? "송년회 당일에 이 분에게 선물을 준비해 주세요! 🤫"
-                    : "15명 전원 중복 없이 랜덤으로 1명씩 배정됩니다."}
+                    : `${ALLOWED_MEMBERS.length}명 전원 중복 없이 랜덤으로 1명씩 배정됩니다.`}
                 </p>
               </div>
 

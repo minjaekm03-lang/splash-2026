@@ -20,7 +20,7 @@ import {
 import { PodiumView } from "@/components/PodiumView";
 import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
 import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
-import { getPalette } from "@/lib/constants";
+import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
 import type { ManitoAssignmentRecord, QuestionResult } from "@/lib/types";
 
 export default function PresentPage() {
@@ -568,7 +568,7 @@ export default function PresentPage() {
             >
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs sm:text-sm font-extrabold text-[#1ED760]">
                 <Sparkles className="w-4 h-4" />
-                2026 수영모임 송년회 · 15명
+                {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
               </div>
 
               <div className="space-y-3">

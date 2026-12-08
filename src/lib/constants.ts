@@ -42,7 +42,6 @@ export const ALLOWED_MEMBERS: readonly string[] = [
   "김승주",
   "김승현",
   "박성빈",
-  "서진",
   "송한솔",
   "신성찬",
   "안형준",

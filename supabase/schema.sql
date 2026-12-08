@@ -5,7 +5,7 @@
 
 create extension if not exists "pgcrypto";
 
--- 1. 회원 테이블 (15명 화이트리스트 기반)
+-- 1. 회원 테이블 (ALLOWED_MEMBERS 화이트리스트 기반)
 create table if not exists public.users (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,

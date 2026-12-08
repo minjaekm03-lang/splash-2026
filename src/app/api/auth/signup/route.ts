@@ -13,7 +13,7 @@ export async function POST(req: Request) {
 
     if (!ALLOWED_MEMBERS.includes(name)) {
       return NextResponse.json(
-        { error: "수영모임 15명 명단에 있는 이름만 가입할 수 있어요." },
+        { error: `수영모임 ${ALLOWED_MEMBERS.length}명 명단에 있는 이름만 가입할 수 있어요.` },
         { status: 400 }
       );
     }

@@ -267,7 +267,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
               </span>
               <button
                 type="button"
-                onClick={() => setPlayerCount((c) => Math.min(15, c + 1))}
+                onClick={() => setPlayerCount((c) => Math.min(ALLOWED_MEMBERS.length, c + 1))}
                 className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] flex items-center justify-center text-white"
               >
                 <Plus className="w-4 h-4" />

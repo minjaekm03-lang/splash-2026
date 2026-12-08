@@ -748,7 +748,7 @@ export default function AdminPage() {
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-[#1ED760]" />
               <h2 className="text-lg font-black text-white">
-                15명 참여 현황 & 비밀번호 초기화
+                {ALLOWED_MEMBERS.length}명 참여 현황 & 비밀번호 초기화
               </h2>
             </div>
             <span className="text-xs text-zinc-500">초기화 기본 PIN: 0000</span>

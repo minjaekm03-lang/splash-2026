@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, Users } from "lucide-react";
 import { FlipMemberCard } from "@/components/FlipMemberCard";
+import { ALLOWED_MEMBERS } from "@/lib/constants";
 import type { MemberCardData, PublicUser } from "@/lib/types";
 
 interface MembersTabProps {
@@ -54,7 +55,7 @@ export function MembersTab({
               2026 SPLASH
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              우리 모임 15명 프로필 카드
+              우리 모임 {ALLOWED_MEMBERS.length}명 프로필 카드
             </h2>
             <p className="text-xs sm:text-sm text-zinc-300">
               카드를 탭하면 뒷면 프로필을 볼 수 있어요.
@@ -64,7 +65,7 @@ export function MembersTab({
           <div className="flex items-center gap-2">
             <div className="px-3.5 py-2 rounded-2xl bg-black/45 border border-white/10 text-right">
               <div className="font-display text-lg font-extrabold text-[#1ED760] leading-none">
-                {completedCount} / {members.length || 15}
+                {completedCount} / {members.length || ALLOWED_MEMBERS.length}
               </div>
               <div className="text-[10px] font-semibold text-zinc-400 mt-0.5">
                 프로필 완성
@@ -84,7 +85,7 @@ export function MembersTab({
                 : "bg-black/35 text-zinc-300 border border-white/10 hover:text-white"
             }`}
           >
-            전체 15명
+            전체 {ALLOWED_MEMBERS.length}명
           </button>
           <button
             type="button"

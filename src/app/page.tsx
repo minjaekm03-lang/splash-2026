@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, Lock, Sparkles, UserPlus, LogIn, Waves } from "lucide-react";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
-import { APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
+import { ALLOWED_MEMBERS, APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
 import type { PublicUser } from "@/lib/types";
 
 interface RosterItem {
@@ -185,7 +185,7 @@ export default function AuthPage() {
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md">
             <Waves className="w-3.5 h-3.5 text-[#1ED760]" />
             <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase text-zinc-200">
-              2026 수영모임 송년회 · 15명
+              {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
             </span>
           </div>
 
@@ -248,7 +248,7 @@ export default function AuthPage() {
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold tracking-wide text-zinc-300">
-                  1. 본인 이름을 선택하세요 (15명 명단)
+                  1. 본인 이름을 선택하세요 ({ALLOWED_MEMBERS.length}명 명단)
                 </label>
                 {selectedName && (
                   <span className="text-xs font-extrabold text-[#1ED760]">

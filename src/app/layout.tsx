@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Syne } from "next/font/google";
+import { ALLOWED_MEMBERS } from "@/lib/constants";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -16,7 +17,7 @@ const syne = Syne({
 
 export const metadata: Metadata = {
   title: "2026 SPLASH | 수영모임 송년회 어워즈",
-  description: "우리 수영모임 15명의 2026 송년회 — 프로필 카드, 어워즈, 익명 라운지 & 쪽지",
+  description: `우리 수영모임 ${ALLOWED_MEMBERS.length}명의 2026 송년회 — 프로필 카드, 어워즈, 익명 라운지 & 쪽지`,
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
