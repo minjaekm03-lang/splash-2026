@@ -264,11 +264,11 @@ export default function HomePage() {
     icon: React.ReactNode;
     isActive?: boolean;
   }[] = [
+    { id: "main", label: "홈", icon: <Home className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "members", label: "멤버카드", icon: <Layers className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "awards", label: "어워즈", icon: <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "rolling", label: "롤링페이퍼", icon: <StickyNote className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     { id: "board", label: "게시판", icon: <MessageSquare className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: "messages", label: "쪽지", icon: <MessageCircle className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
     {
       id: "bucket",
       label: "더보기",
@@ -315,35 +315,44 @@ export default function HomePage() {
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            {/* Home Button (House Icon) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+            {/* Messages Button (moved up from bottom dock) */}
             <button
               type="button"
               onClick={() => {
-                setActiveTab("main");
+                setActiveTab("messages");
                 if (typeof window !== "undefined") {
                   window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
                 }
               }}
-              aria-label="메인 화면"
-              title="메인 화면"
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all shrink-0 active:scale-95 ${
-                activeTab === "main"
+              aria-label={
+                unreadCount > 0 ? `쪽지 · 읽지 않은 쪽지 ${unreadCount}개` : "쪽지"
+              }
+              title="쪽지"
+              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all shrink-0 active:scale-95 ${
+                activeTab === "messages"
                   ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_0_14px_rgba(30,215,96,0.45)]"
                   : "bg-white/[0.07] hover:bg-white/[0.14] border-white/12 text-zinc-200 hover:text-white"
               }`}
             >
-              <Home className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center border-2 border-[#0B0B0E] shadow-[0_0_10px_rgba(255,46,147,0.8)]">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </button>
 
             {/* Admin Button — ONLY visible to 김민재 */}
             {user.is_admin && (
               <Link
                 href="/admin"
-                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-[#FFD600]/15 hover:bg-[#FFD600]/25 border border-[#FFD600]/40 text-[#FFD600] text-[11px] sm:text-xs font-extrabold flex items-center gap-1 transition-all whitespace-nowrap shrink-0"
+                aria-label="관리자 페이지"
+                title="관리자 페이지"
+                className="w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-2 rounded-full bg-[#FFD600]/15 hover:bg-[#FFD600]/25 border border-[#FFD600]/40 text-[#FFD600] text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-all whitespace-nowrap shrink-0"
               >
                 <Settings className="w-3.5 h-3.5 shrink-0" />
-                <span>관리자</span>
+                <span className="hidden sm:inline">관리자</span>
               </Link>
             )}
 
@@ -355,7 +364,7 @@ export default function HomePage() {
                 setModalView("profile");
                 setProfileModalOpen(true);
               }}
-              className="pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1.5 sm:gap-2 transition-all min-w-0 max-w-[140px] sm:max-w-none"
+              className="pl-1.5 pr-2 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1 sm:gap-2 transition-all min-w-0 max-w-[116px] sm:max-w-none"
             >
               <span className="text-sm sm:text-base leading-none shrink-0">{user.nickname_emoji}</span>
               <div className="text-left min-w-0">
@@ -571,14 +580,7 @@ export default function HomePage() {
                     className="absolute inset-0 rounded-full bg-[#1ED760] shadow-[0_4px_20px_rgba(30,215,96,0.4)]"
                   />
                 )}
-                <span className="relative z-10">
-                  {item.icon}
-                  {item.id === "messages" && unreadCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.8)]">
-                      {unreadCount > 9 ? "9+" : unreadCount}
-                    </span>
-                  )}
-                </span>
+                <span className="relative z-10">{item.icon}</span>
                 <span className="relative z-10 text-[8.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>
