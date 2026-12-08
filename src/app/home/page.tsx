@@ -329,13 +329,16 @@ export default function HomePage() {
                 unreadCount > 0 ? `쪽지 · 읽지 않은 쪽지 ${unreadCount}개` : "쪽지"
               }
               title="쪽지"
-              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all shrink-0 active:scale-95 ${
+              className={`relative h-8 sm:h-9 pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 rounded-full flex items-center gap-1 sm:gap-1.5 border transition-all shrink-0 active:scale-95 ${
                 activeTab === "messages"
                   ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_0_14px_rgba(30,215,96,0.45)]"
                   : "bg-white/[0.07] hover:bg-white/[0.14] border-white/12 text-zinc-200 hover:text-white"
               }`}
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span className="text-[10px] sm:text-xs font-black tracking-tight whitespace-nowrap">
+                익명쪽지
+              </span>
               {unreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black flex items-center justify-center border-2 border-[#0B0B0E] shadow-[0_0_10px_rgba(255,46,147,0.8)]">
                   {unreadCount > 9 ? "9+" : unreadCount}
