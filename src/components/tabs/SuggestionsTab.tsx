@@ -129,10 +129,10 @@ export function SuggestionsTab({
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-[#FFD600]">
             <Lightbulb className="w-3.5 h-3.5" />
-            CLUB FEEDBACK BOX
+            ANONYMOUS FEEDBACK BOX
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
-            익명 모임 건의함
+            익명 건의함
           </h2>
           <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
             수영모임 운영이나 정모·일정 관련해 바라는 점, 개선 아이디어가 있다면 편하게 남겨주세요!{" "}
