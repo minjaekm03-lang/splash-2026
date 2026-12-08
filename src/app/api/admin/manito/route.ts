@@ -25,6 +25,7 @@ export async function GET() {
       assignments,
       participants: ALLOWED_MEMBERS.filter((name) => participantSet.has(name)),
       excluded,
+      manito_revealed: await db.isManitoRevealed(),
     });
   } catch (err) {
     console.error("GET /api/admin/manito error:", err);
@@ -44,11 +45,15 @@ export async function POST(req: Request) {
 
     let participants: string[] | undefined = undefined;
     let mode: "smart" | "reshuffle" = "reshuffle";
+    let revealToggle: boolean | undefined = undefined;
 
     try {
       const body = await req.json();
       if (body?.mode === "smart") {
         mode = "smart";
+      }
+      if (typeof body?.manito_revealed === "boolean") {
+        revealToggle = body.manito_revealed;
       }
       if (Array.isArray(body?.participants)) {
         const filtered: string[] = (body.participants as unknown[]).filter(
@@ -66,6 +71,24 @@ export async function POST(req: Request) {
       }
     } catch {
       // Empty body = reshuffle current participants
+    }
+
+    // 마니또 공개 / 다시 비공개 전환 (전역 설정만 바꾸며 배정 데이터는 건드리지 않음)
+    if (typeof revealToggle === "boolean" && !participants) {
+      await db.updateExtraFlags(admin.id, { manito_revealed: revealToggle });
+      const assignments = await db.getAllManitoAssignments();
+      const participantSet = new Set(assignments.map((a) => a.giver_name));
+      return NextResponse.json({
+        ok: true,
+        mode: "visibility",
+        manito_revealed: revealToggle,
+        count: assignments.length,
+        participants: ALLOWED_MEMBERS.filter((name) => participantSet.has(name)),
+        excluded: ALLOWED_MEMBERS.filter((name) => !participantSet.has(name)),
+        message: revealToggle
+          ? "🔓 마니또를 공개했어요! 이제 멤버들이 각자 마니또를 확인할 수 있습니다."
+          : "🔒 마니또를 다시 비공개로 전환했어요. 멤버 화면에서는 확인할 수 없습니다.",
+      });
     }
 
     if (mode === "smart" && participants) {

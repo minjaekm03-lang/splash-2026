@@ -53,6 +53,8 @@ export interface AppSettings {
   rolling_papers_revealed?: boolean;
   awards_open?: boolean;
   minigames_open?: boolean;
+  /** 전역 마니또 공개 여부 (false = 비공개 잠금, 기본값) */
+  manito_revealed?: boolean;
   updated_at: string;
 }
 

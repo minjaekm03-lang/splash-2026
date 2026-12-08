@@ -49,6 +49,19 @@ export default function OnboardingPage() {
   const [slotName, setSlotName] = useState("???");
   const [manitoReceiver, setManitoReceiver] = useState<string | null>(null);
   const [manitoError, setManitoError] = useState("");
+  // 전역 마니또 공개 여부 (기본 비공개)
+  const [manitoLocked, setManitoLocked] = useState(false);
+
+  // 마니또 공개 여부를 미리 확인해 문구·단계를 맞춘다
+  useEffect(() => {
+    fetch("/api/manito", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setManitoLocked(Boolean(data.locked));
+      })
+      .catch(() => null);
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -122,11 +135,12 @@ export default function OnboardingPage() {
       }
       setUser(data.user);
 
-      // Check if user is in the attending Manito pool; if excluded (불참), go straight to /home
+      // Check if user is in the attending Manito pool; if excluded (불참) or Manito is
+      // globally locked (불참자 확정 전), go straight to /home without the draw step.
       try {
         const mRes = await fetch("/api/manito", { cache: "no-store" });
         const mData = await mRes.json();
-        if (mData?.excluded) {
+        if (mData?.locked || mData?.excluded) {
           router.replace("/home");
           return;
         }
@@ -160,6 +174,14 @@ export default function OnboardingPage() {
       clearInterval(interval);
 
       const data = await res.json();
+      if (data?.locked) {
+        setManitoError(
+          data.message ||
+            "마니또는 아직 비공개예요. 불참자 확정 후 관리자가 공개하면 확인할 수 있어요."
+        );
+        setManitoDrawing(false);
+        return;
+      }
       if (!res.ok || !data.manito) {
         setManitoError(data.error || "마니또 배정을 불러오지 못했습니다.");
         setManitoDrawing(false);
@@ -217,13 +239,25 @@ export default function OnboardingPage() {
           >
             <div className="text-center space-y-2.5">
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.06] border border-white/15 text-xs font-extrabold text-[#1ED760]">
-                STEP 1 / 2 · 프로필 카드 작성
+                {manitoLocked
+                  ? "프로필 카드 작성 · 마니또는 추후 공개"
+                  : "STEP 1 / 2 · 프로필 카드 작성"}
               </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
                 환영해요, <span className="text-[#1ED760]">{user.name}</span>님!
               </h1>
               <p className="text-sm text-zinc-400 max-w-md mx-auto">
-                프로필 카드를 완성하면 바로 <strong className="text-white">송년회 마니또</strong>를 뽑을 수 있어요!
+                {manitoLocked ? (
+                  <>
+                    프로필 카드만 완성하면 바로 송년회 라운지로 들어갈 수 있어요. 마니또는
+                    불참자 확정 후 관리자가 공개하면 확인할 수 있어요.
+                  </>
+                ) : (
+                  <>
+                    프로필 카드를 완성하면 바로{" "}
+                    <strong className="text-white">송년회 마니또</strong>를 뽑을 수 있어요!
+                  </>
+                )}
               </p>
             </div>
 
@@ -384,7 +418,9 @@ export default function OnboardingPage() {
                     <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />
                   ) : (
                     <>
-                      프로필 저장하고 마니또 뽑기
+                      {manitoLocked
+                        ? "프로필 저장하고 입장하기"
+                        : "프로필 저장하고 마니또 뽑기"}
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}

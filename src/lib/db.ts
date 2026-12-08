@@ -622,11 +622,14 @@ export const db = {
     rolling_papers_revealed: boolean;
     awards_open: boolean;
     minigames_open: boolean;
+    manito_revealed: boolean;
   }> {
     const defaults = {
       rolling_papers_revealed: false,
       awards_open: false,
       minigames_open: false,
+      // 마니또는 기본 비공개 (불참자 확정 후 관리자가 직접 공개)
+      manito_revealed: false,
     };
 
     if (isSupabaseConfigured()) {
@@ -661,6 +664,7 @@ export const db = {
                 : legacyRolling,
             awards_open: Boolean(parsed.awards_open),
             minigames_open: Boolean(parsed.minigames_open),
+            manito_revealed: Boolean(parsed.manito_revealed),
           };
         } catch {
           // fallback
@@ -685,6 +689,7 @@ export const db = {
               : legacyRolling,
           awards_open: Boolean(parsed.awards_open),
           minigames_open: Boolean(parsed.minigames_open),
+          manito_revealed: Boolean(parsed.manito_revealed),
         };
       } catch {
         // fallback
@@ -694,7 +699,17 @@ export const db = {
       rolling_papers_revealed: legacyRolling,
       awards_open: Boolean(store.settings.awards_open),
       minigames_open: Boolean(store.settings.minigames_open),
+      manito_revealed: Boolean(store.settings.manito_revealed),
     };
+  },
+
+  /**
+   * 전역 마니또 공개 여부.
+   * 기본값은 false(비공개) — 불참자가 확정되기 전까지 멤버에게는 절대 노출하지 않는다.
+   */
+  async isManitoRevealed(): Promise<boolean> {
+    const flags = await this.getExtraFlags();
+    return Boolean(flags.manito_revealed);
   },
 
   async updateExtraFlags(
@@ -703,11 +718,13 @@ export const db = {
       rolling_papers_revealed: boolean;
       awards_open: boolean;
       minigames_open: boolean;
+      manito_revealed: boolean;
     }>
   ): Promise<{
     rolling_papers_revealed: boolean;
     awards_open: boolean;
     minigames_open: boolean;
+    manito_revealed: boolean;
   }> {
     const current = await this.getExtraFlags();
     const next = { ...current, ...partial };
@@ -744,6 +761,7 @@ export const db = {
     store.settings.rolling_papers_revealed = next.rolling_papers_revealed;
     store.settings.awards_open = next.awards_open;
     store.settings.minigames_open = next.minigames_open;
+    store.settings.manito_revealed = next.manito_revealed;
     const existing = store.posts.find((p) => isExtraFlagsRow(p));
     if (existing) {
       existing.content = serialized;

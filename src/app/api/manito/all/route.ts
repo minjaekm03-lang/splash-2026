@@ -26,6 +26,9 @@ export async function GET() {
       assignments,
       participants: Array.from(participantSet),
       excluded,
+      // 운영진(김민재 · 원지영) 전용 배정표이므로 비공개 상태여도 계속 열람 가능.
+      // 현재 멤버 화면에 공개 중인지만 함께 알려준다.
+      manito_revealed: await db.isManitoRevealed(),
     });
   } catch (err) {
     console.error("GET /api/manito/all error:", err);

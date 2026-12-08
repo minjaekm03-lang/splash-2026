@@ -12,6 +12,7 @@ import {
   Layers,
   Lightbulb,
   ListChecks,
+  Lock,
   MessageCircle,
   MessageSquare,
   Send,
@@ -84,6 +85,8 @@ export function MainHomeTab({
   const [manitoVisible, setManitoVisible] = useState(false);
   const [manitoLoading, setManitoLoading] = useState(false);
   const [manitoExcluded, setManitoExcluded] = useState(false);
+  // 전역 마니또 비공개 상태 (관리자가 공개하기 전까지는 아무도 볼 수 없음)
+  const [manitoLocked, setManitoLocked] = useState(false);
 
   // Full Manito table modal (strictly 김민재 & 원지영 only)
   const canViewAllManito =
@@ -132,7 +135,13 @@ export function MainHomeTab({
     ]).then(([mData, memData, voteData, rollData, bucketData, suggestData, miniData]) => {
       if (!active) return;
 
-      if (mData?.excluded) {
+      if (mData?.locked) {
+        setManitoLocked(true);
+        setManitoExcluded(Boolean(mData.excluded));
+        setManitoName(null);
+        setManitoRevealedOnce(false);
+        setManitoVisible(false);
+      } else if (mData?.excluded) {
         setManitoExcluded(true);
       } else if (mData?.manito) {
         setManitoExcluded(false);
@@ -211,6 +220,13 @@ export function MainHomeTab({
         const res = await fetch("/api/manito", { method: "POST" });
         if (res.ok) {
           const data = await res.json();
+          if (data?.locked) {
+            setManitoLocked(true);
+            setManitoName(null);
+            setManitoRevealedOnce(false);
+            setManitoVisible(false);
+            return;
+          }
           if (data?.manito) {
             setManitoName(data.manito.receiver_name);
             setManitoRevealedOnce(true);
@@ -328,22 +344,49 @@ export function MainHomeTab({
       </motion.div>
 
       {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
-      {(!manitoExcluded || canViewAllManito) && (
+      {(!manitoExcluded || canViewAllManito || manitoLocked) && (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="rounded-[24px] bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/12 to-[#14141A] border border-[#FFD600]/30 p-4 flex items-center justify-between gap-3"
+          className={`rounded-[24px] border p-4 flex items-center justify-between gap-3 ${
+            manitoLocked
+              ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
+              : "bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/12 to-[#14141A] border-[#FFD600]/30"
+          }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#FFD600]/20 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
-              <Gift className="w-5 h-5" />
+            <div
+              className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
+                manitoLocked
+                  ? "bg-white/[0.06] border-white/15 text-zinc-400"
+                  : "bg-[#FFD600]/20 border-[#FFD600]/40 text-[#FFD600]"
+              }`}
+            >
+              {manitoLocked ? (
+                <Lock className="w-5 h-5" />
+              ) : (
+                <Gift className="w-5 h-5" />
+              )}
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-extrabold text-[#FFD600]">
+              <p
+                className={`text-[11px] font-extrabold ${
+                  manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
+                }`}
+              >
                 2026 송년회 마니또 (당일 선물 대상)
               </p>
-              {manitoExcluded ? (
+              {manitoLocked ? (
+                <div className="mt-0.5 space-y-0.5">
+                  <p className="text-xs sm:text-sm font-bold text-zinc-300">
+                    🔒 마니또는 아직 비공개예요
+                  </p>
+                  <p className="text-[11px] text-zinc-500 leading-relaxed">
+                    불참자 확정 후 공개될 예정이에요 · 관리자 공개 후 확인할 수 있어요
+                  </p>
+                </div>
+              ) : manitoExcluded ? (
                 <p className="text-xs font-bold text-zinc-400 mt-0.5">
                   현재 불참 처리되어 배정 대상에서 제외됨
                 </p>
@@ -382,7 +425,7 @@ export function MainHomeTab({
                 전체표
               </button>
             )}
-            {!manitoExcluded && (
+            {!manitoExcluded && !manitoLocked && (
               <button
                 type="button"
                 disabled={manitoLoading}

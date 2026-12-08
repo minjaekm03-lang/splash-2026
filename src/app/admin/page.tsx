@@ -334,6 +334,37 @@ export default function AdminPage() {
     }
   };
 
+  const handleToggleManitoReveal = async (next: boolean) => {
+    const okToChange = window.confirm(
+      next
+        ? "지금 모든 멤버에게 마니또를 공개할까요?\n\n공개하면 각자 메인 화면에서 '내 마니또 확인하기'를 눌러 볼 수 있어요."
+        : "마니또를 다시 비공개로 전환할까요?\n\n멤버 화면에서 마니또 확인 버튼이 사라집니다. (배정 자체는 그대로 유지)"
+    );
+    if (!okToChange) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/manito", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ manito_revealed: next }),
+      });
+      const result = await res.json();
+      if (res.ok) {
+        showToast(
+          result.message ||
+            (next
+              ? "🔓 마니또를 공개했어요!"
+              : "🔒 마니또를 다시 비공개로 전환했어요.")
+        );
+        await loadOverview();
+      } else {
+        showToast(`⚠️ ${result.error || "마니또 공개 상태 변경 실패"}`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleToggleManitoTable = async () => {
     if (showManitoTable) {
       setShowManitoTable(false);
@@ -1076,6 +1107,65 @@ export default function AdminPage() {
                 {showManitoTable ? "배정표 숨기기" : "배정표 보기 (스포 주의)"}
               </button>
             </div>
+          </div>
+
+          {/* Manito Visibility Gate (멤버 화면 공개 / 비공개 전환) */}
+          <div
+            className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+              settings.manito_revealed
+                ? "bg-[#1ED760]/12 border-[#1ED760]/45"
+                : "bg-white/[0.04] border-white/12"
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border ${
+                  settings.manito_revealed
+                    ? "bg-[#1ED760]/20 border-[#1ED760]/45 text-[#1ED760]"
+                    : "bg-white/[0.06] border-white/15 text-zinc-400"
+                }`}
+              >
+                {settings.manito_revealed ? (
+                  <Unlock className="w-5 h-5" />
+                ) : (
+                  <Lock className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-black text-white">마니또 공개 상태</span>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${
+                      settings.manito_revealed
+                        ? "bg-[#1ED760] text-black border-[#1ED760]"
+                        : "bg-white/[0.08] text-zinc-300 border-white/15"
+                    }`}
+                  >
+                    {settings.manito_revealed ? "🔓 현재 공개 중" : "🔒 현재 비공개"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                  {settings.manito_revealed
+                    ? "멤버들이 각자 메인 화면에서 자기 마니또를 확인할 수 있어요."
+                    : "불참자 확정 전까지 잠금 상태예요. 참석자가 정해지면 공개해 주세요. (지금은 여기 관리자만 볼 수 있음)"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleToggleManitoReveal(!settings.manito_revealed)}
+              className={`px-4 py-2.5 rounded-full font-black text-xs transition-all active:scale-95 disabled:opacity-40 whitespace-nowrap ${
+                settings.manito_revealed
+                  ? "bg-white/12 text-zinc-100 border border-white/20"
+                  : "bg-[#1ED760] text-black shadow-[0_6px_20px_rgba(30,215,96,0.3)]"
+              }`}
+            >
+              {settings.manito_revealed
+                ? "🔒 마니또 다시 비공개로 전환"
+                : "🔓 마니또 공개하기"}
+            </button>
           </div>
 
           {/* 15-Member Attendance Toggle Grid (Admin Only) */}

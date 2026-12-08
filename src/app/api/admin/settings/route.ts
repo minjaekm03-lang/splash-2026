@@ -31,6 +31,7 @@ export async function PATCH(req: Request) {
       rolling_papers_revealed: boolean;
       awards_open: boolean;
       minigames_open: boolean;
+      manito_revealed: boolean;
     }> = {};
     if (typeof body.rolling_papers_revealed === "boolean") {
       extraPartial.rolling_papers_revealed = body.rolling_papers_revealed;
@@ -40,6 +41,9 @@ export async function PATCH(req: Request) {
     }
     if (typeof body.minigames_open === "boolean") {
       extraPartial.minigames_open = body.minigames_open;
+    }
+    if (typeof body.manito_revealed === "boolean") {
+      extraPartial.manito_revealed = body.manito_revealed;
     }
 
     if (Object.keys(extraPartial).length > 0) {
