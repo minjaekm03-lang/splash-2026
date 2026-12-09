@@ -45,11 +45,52 @@ function markThreadRead(userId: string, threadId: string, timestampMs?: number) 
   }
 }
 
+const KST_TIME_ZONE = "Asia/Seoul";
+
 function formatClock(iso: string): string {
   return new Date(iso).toLocaleTimeString("ko-KR", {
+    timeZone: KST_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// 한국 시간 기준 YYYY-MM-DD 키 — 대화방 날짜 구분선을 나눌 때 씁니다.
+function getKstDateKey(iso: string | number | Date): string {
+  return new Date(iso).toLocaleDateString("en-CA", {
+    timeZone: KST_TIME_ZONE,
+  });
+}
+
+// 대화방 날짜 구분선 문구: 2026년 12월 5일 (토)
+function formatDaySeparator(iso: string): string {
+  const date = new Date(iso);
+  const day = date.toLocaleDateString("ko-KR", {
+    timeZone: KST_TIME_ZONE,
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const weekday = date.toLocaleDateString("ko-KR", {
+    timeZone: KST_TIME_ZONE,
+    weekday: "short",
+  });
+  return `${day} (${weekday})`;
+}
+
+// 대화 목록 시각: 오늘은 시:분, 어제는 "어제", 같은 해는 12/5, 다른 해는 25.12.5
+function formatThreadTimestamp(iso: string): string {
+  const now = Date.now();
+  const key = getKstDateKey(iso);
+  const todayKey = getKstDateKey(now);
+
+  if (key === todayKey) return formatClock(iso);
+  if (key === getKstDateKey(now - 24 * 60 * 60 * 1000)) return "어제";
+
+  const [year, month, day] = key.split("-");
+  const monthDay = `${Number(month)}/${Number(day)}`;
+  if (year === todayKey.slice(0, 4)) return monthDay;
+  return `${year.slice(2)}.${monthDay.replace("/", ".")}`;
 }
 
 export function MessagesTab({
@@ -356,49 +397,64 @@ export function MessagesTab({
               </p>
             </div>
           ) : (
-            messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${
-                  msg.is_mine ? "items-end" : "items-start"
-                }`}
-              >
-                {!msg.is_mine && (
-                  <span className="text-[11px] font-bold text-zinc-400 ml-1 mb-1">
-                    {activeHeader.display_emoji} {activeHeader.display_name}
-                  </span>
-                )}
-                <div
-                  className={`flex items-end gap-1.5 max-w-[82%] ${
-                    msg.is_mine ? "flex-row-reverse" : "flex-row"
-                  }`}
-                >
+            messages.map((msg, index) => {
+              const prev = index > 0 ? messages[index - 1] : null;
+              const showDaySeparator =
+                !prev ||
+                getKstDateKey(prev.created_at) !== getKstDateKey(msg.created_at);
+
+              return (
+                <React.Fragment key={msg.id}>
+                  {showDaySeparator && (
+                    <div className="flex justify-center py-1">
+                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/[0.05] text-[11px] text-zinc-400">
+                        {formatDaySeparator(msg.created_at)}
+                      </span>
+                    </div>
+                  )}
                   <div
-                    className={`px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
-                      msg.is_mine
-                        ? "rounded-[20px] rounded-tr-[6px] bg-[#1ED760] text-black font-semibold shadow-[0_4px_16px_rgba(30,215,96,0.22)]"
-                        : "rounded-[20px] rounded-tl-[6px] bg-[#20202B] text-white border border-white/10"
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
-                  <div
-                    className={`flex flex-col shrink-0 pb-0.5 ${
+                    className={`flex flex-col ${
                       msg.is_mine ? "items-end" : "items-start"
                     }`}
                   >
-                    {msg.is_mine && msg.is_read === false && (
-                      <span className="text-[10px] font-black text-[#FFD600] leading-none mb-0.5">
-                        1
+                    {!msg.is_mine && (
+                      <span className="text-[11px] font-bold text-zinc-400 ml-1 mb-1">
+                        {activeHeader.display_emoji} {activeHeader.display_name}
                       </span>
                     )}
-                    <span className="text-[10px] text-zinc-500 leading-none">
-                      {formatClock(msg.created_at)}
-                    </span>
+                    <div
+                      className={`flex items-end gap-1.5 max-w-[82%] ${
+                        msg.is_mine ? "flex-row-reverse" : "flex-row"
+                      }`}
+                    >
+                      <div
+                        className={`px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                          msg.is_mine
+                            ? "rounded-[20px] rounded-tr-[6px] bg-[#1ED760] text-black font-semibold shadow-[0_4px_16px_rgba(30,215,96,0.22)]"
+                            : "rounded-[20px] rounded-tl-[6px] bg-[#20202B] text-white border border-white/10"
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                      <div
+                        className={`flex flex-col shrink-0 pb-0.5 ${
+                          msg.is_mine ? "items-end" : "items-start"
+                        }`}
+                      >
+                        {msg.is_mine && msg.is_read === false && (
+                          <span className="text-[10px] font-black text-[#FFD600] leading-none mb-0.5">
+                            1
+                          </span>
+                        )}
+                        <span className="text-[10px] text-zinc-500 leading-none">
+                          {formatClock(msg.created_at)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            ))
+                </React.Fragment>
+              );
+            })
           )}
         </div>
 
@@ -533,7 +589,7 @@ export function MessagesTab({
                       )}
                     </div>
                     <span className="text-[11px] text-zinc-500 shrink-0">
-                      {formatClock(t.last_message_at)}
+                      {formatThreadTimestamp(t.last_message_at)}
                     </span>
                   </div>
                   <p
