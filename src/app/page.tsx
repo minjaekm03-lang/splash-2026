@@ -144,19 +144,90 @@ export default function AuthPage() {
 
   if (checkingSession) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
-          <span className="font-display text-xs tracking-widest text-zinc-400 uppercase">
-            {APP_TITLE}
-          </span>
+      <div className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-6">
+        {/* Ambient neon sky-blue wash */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] rounded-full animate-pulse-glow"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(30,200,255,0.34) 0%, rgba(43,140,255,0.16) 45%, transparent 72%)",
+              filter: "blur(46px)",
+            }}
+          />
+          <div className="absolute -bottom-28 left-1/4 w-80 h-80 rounded-full bg-[#00E5FF]/10 blur-[130px]" />
+          <div className="absolute -top-24 right-0 w-72 h-72 rounded-full bg-[#FF2E93]/8 blur-[130px]" />
+        </div>
+
+        <div className="relative z-10 flex flex-col items-center">
+          {/* Hero character — huge, floating, backlit */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: "easeOut" }}
+            className="relative mb-3"
+          >
+            <div
+              aria-hidden
+              className="absolute inset-0 -m-10 rounded-full animate-pulse-glow"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(30,200,255,0.62) 0%, rgba(43,140,255,0.26) 42%, transparent 70%)",
+                filter: "blur(26px)",
+              }}
+            />
+            <div aria-hidden className="absolute inset-3 rounded-[36%] bg-[#1EC8FF]/40 blur-3xl" />
+            <div
+              aria-hidden
+              className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-32 h-4 rounded-[50%] bg-[#1EC8FF]/30 blur-lg animate-pulse-glow"
+            />
+            <img
+              src="/splash-character.png"
+              alt="2026 SPLASH 파도 캐릭터"
+              width={176}
+              height={189}
+              className="relative w-[168px] h-[168px] sm:w-44 sm:h-44 object-contain animate-float-soft drop-shadow-[0_24px_50px_rgba(30,200,255,0.42)]"
+            />
+          </motion.div>
+
+          {/* Wordmark */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.12, ease: "easeOut" }}
+            className="text-center"
+          >
+            <p className="font-display text-[11px] font-bold tracking-[0.55em] pl-[0.55em] text-[#8AF0FF]/80">
+              2026
+            </p>
+            <h1 className="mt-1 font-poster text-[46px] sm:text-[52px] font-extrabold tracking-[-0.03em] leading-[0.92]">
+              <span className="bg-gradient-to-r from-[#3FA9FF] via-[#1EC8FF] to-[#8AF0FF] bg-clip-text text-transparent">
+                SPLASH
+              </span>
+            </h1>
+            <p className="mt-2.5 text-[12.5px] font-semibold tracking-[0.02em] text-zinc-400">
+              {APP_SUBTITLE}
+            </p>
+          </motion.div>
+
+          {/* Minimal indeterminate loader */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mt-9 w-[142px] sm:w-40"
+          >
+            <div className="h-[3px] w-full rounded-full bg-white/[0.12] overflow-hidden">
+              <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#1EC8FF] to-[#8AF0FF] animate-loading-sweep" />
+            </div>
+          </motion.div>
         </div>
       </div>
     );
   }
 
   return (
-    <main className="relative min-h-screen bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 py-8">
+    <main className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 safe-page">
       {/* Spotify Year-End Ambient Neon Blobs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#1EC8FF]/20 blur-[120px] animate-pulse-glow" />

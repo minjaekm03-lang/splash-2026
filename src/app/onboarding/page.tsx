@@ -206,7 +206,7 @@ export default function OnboardingPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#0B0B0E]">
         <div className="w-9 h-9 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
       </div>
     );
@@ -222,7 +222,7 @@ export default function OnboardingPage() {
   ].filter((s) => s.trim().length > 0).length;
 
   return (
-    <main className="relative min-h-screen bg-[#0B0B0E] noise-overlay px-4 py-8 sm:py-12 overflow-hidden flex items-center justify-center">
+    <main className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay px-4 safe-page overflow-hidden flex items-center justify-center">
       <div className="pointer-events-none fixed inset-0">
         <div className="absolute -top-20 right-0 w-80 h-80 rounded-full bg-[#00E5FF]/20 blur-[120px]" />
         <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-[#1EC8FF]/18 blur-[130px]" />

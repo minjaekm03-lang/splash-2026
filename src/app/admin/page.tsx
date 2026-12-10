@@ -417,7 +417,7 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B0B0E] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#0B0B0E] flex items-center justify-center">
         <div className="w-9 h-9 rounded-full border-2 border-[#FFD600] border-t-transparent animate-spin" />
       </div>
     );
@@ -425,7 +425,7 @@ export default function AdminPage() {
 
   if (forbidden || !data) {
     return (
-      <div className="min-h-screen bg-[#0B0B0E] flex flex-col items-center justify-center px-4 text-center space-y-4">
+      <div className="min-h-[100dvh] bg-[#0B0B0E] flex flex-col items-center justify-center px-4 text-center space-y-4">
         <div className="w-16 h-16 rounded-3xl bg-[#FF2E93]/15 border border-[#FF2E93]/40 flex items-center justify-center">
           <ShieldAlert className="w-8 h-8 text-[#FF2E93]" />
         </div>
@@ -446,7 +446,7 @@ export default function AdminPage() {
   const { settings, stats, memberStatuses, questions, posts, storageMode } = data;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-16">
+    <div className="min-h-[100dvh] bg-[#0B0B0E] noise-overlay text-white pb-16">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">

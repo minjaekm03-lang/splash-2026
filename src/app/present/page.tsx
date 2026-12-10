@@ -258,7 +258,7 @@ export default function PresentPage() {
 
   if (checkingAccess) {
     return (
-      <div className="min-h-screen bg-[#09090D] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#09090D] flex items-center justify-center">
         <div className="w-9 h-9 rounded-full border-2 border-[#FFD600] border-t-transparent animate-spin" />
       </div>
     );
@@ -267,7 +267,7 @@ export default function PresentPage() {
   // ================= PASSCODE GATE (4-DIGIT CODE: 2026) =================
   if (!unlocked) {
     return (
-      <main className="relative min-h-screen bg-[#09090D] noise-overlay text-white flex flex-col items-center justify-center px-4 py-8 overflow-hidden">
+      <main className="relative min-h-[100dvh] bg-[#09090D] noise-overlay text-white flex flex-col items-center justify-center px-4 py-8 overflow-hidden">
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
           <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[500px] h-[360px] rounded-full bg-[#FFD600]/18 blur-[130px]" />
           <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#FF2E93]/18 blur-[130px]" />
@@ -434,7 +434,7 @@ export default function PresentPage() {
 
   return (
     <div
-      className="relative min-h-screen bg-[#09090D] noise-overlay text-white flex flex-col overflow-x-hidden"
+      className="relative min-h-[100dvh] bg-[#09090D] noise-overlay text-white flex flex-col overflow-x-hidden"
       style={{ overflowAnchor: "none" }}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -446,7 +446,7 @@ export default function PresentPage() {
       </div>
 
       {/* Top Stage Bar */}
-      <header className="sticky top-0 z-20 px-3 sm:px-8 py-2 flex items-center justify-between gap-2 border-b border-white/10 bg-black/65 backdrop-blur-xl">
+      <header className="pt-safe sticky top-0 z-20 px-3 sm:px-8 py-2 flex items-center justify-between gap-2 border-b border-white/10 bg-black/65 backdrop-blur-xl">
         <Link
           href="/home"
           className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white shrink-0"
@@ -632,7 +632,7 @@ export default function PresentPage() {
 
       {/* Fixed Bottom MC Control Dock (Awards mode only) */}
       {stageMode === "awards" && slideIndex >= 0 && (
-        <footer className="fixed bottom-0 left-0 right-0 z-20 px-4 sm:px-6 py-3 border-t border-white/10 bg-black/85 backdrop-blur-xl">
+        <footer className="pb-safe fixed bottom-0 left-0 right-0 z-20 px-4 sm:px-6 py-3 border-t border-white/10 bg-black/85 backdrop-blur-xl">
           <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
             <button
               type="button"

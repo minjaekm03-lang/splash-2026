@@ -27,6 +27,67 @@ body {
   word-break: keep-all;
 }
 
+/* Always fill the visible viewport (100vh leaves a gap under Android/iOS browser bars) */
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+/* System bar / gesture area aware spacing — adapts to every phone without per-device values */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-page {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
+}
+
+@media (min-width: 640px) {
+  .safe-page {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 3rem);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 3rem);
+  }
+}
+
+.app-shell {
+  min-height: 100dvh;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);
+}
+
+@media (min-width: 640px) {
+  .app-shell {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem);
+  }
+}
+
+.app-dock {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+
+@media (min-width: 640px) {
+  .app-dock {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+}
+
+/* Soft fade so scrolled content meets the floating dock without a hard edge */
+.dock-fade {
+  background: linear-gradient(
+    to top,
+    #0b0b0e 0%,
+    rgba(11, 11, 14, 0.94) 45%,
+    rgba(11, 11, 14, 0) 100%
+  );
+}
+
 /* Gentle mobile typography density without squishing horizontal layouts */
 @media (max-width: 640px) {
   html {
@@ -117,6 +178,32 @@ body {
 
 .animate-float-slow {
   animation: floatSlow 6s ease-in-out infinite;
+}
+
+@keyframes loadingSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-loading-sweep {
+  animation: loadingSweep 1.4s ease-in-out infinite;
+}
+
+@keyframes floatSlowSoft {
+  0%, 100% {
+    transform: translateY(-4px) scale(1);
+  }
+  50% {
+    transform: translateY(4px) scale(1.015);
+  }
+}
+
+.animate-float-soft {
+  animation: floatSlowSoft 4.5s ease-in-out infinite;
 }
 
 @keyframes pulseGlow {

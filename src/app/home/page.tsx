@@ -322,8 +322,36 @@ export default function HomePage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
-        <div className="w-9 h-9 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
+      <div className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center gap-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%] w-72 h-72 rounded-full animate-pulse-glow"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(30,200,255,0.3) 0%, rgba(43,140,255,0.14) 45%, transparent 72%)",
+            filter: "blur(40px)",
+          }}
+        />
+
+        <div className="relative">
+          <div aria-hidden className="absolute inset-0 -m-6 rounded-full bg-[#1EC8FF]/25 blur-2xl animate-pulse-glow" />
+          <img
+            src="/splash-character.png"
+            alt=""
+            width={96}
+            height={103}
+            className="relative w-24 h-24 object-contain animate-float-soft drop-shadow-[0_14px_30px_rgba(30,200,255,0.32)]"
+          />
+        </div>
+
+        <div className="relative flex flex-col items-center gap-3">
+          <span className="font-poster text-xl font-extrabold tracking-tight bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#8AF0FF] bg-clip-text text-transparent">
+            SPLASH
+          </span>
+          <div className="h-[3px] w-24 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#1EC8FF] to-[#8AF0FF] animate-loading-sweep" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -351,7 +379,7 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-20 sm:pb-24">
+    <div className="app-shell bg-[#0B0B0E] noise-overlay text-white">
       {/* Subtle Ambient Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#1EC8FF]/10 blur-[130px]" />
@@ -359,7 +387,7 @@ export default function HomePage() {
       </div>
 
       {/* ================= TOP STICKY HEADER ================= */}
-      <header className="sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
+      <header className="pt-safe sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
         <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -646,8 +674,12 @@ export default function HomePage() {
       </main>
 
       {/* ================= BOTTOM FLOATING SPOTIFY DOCK ================= */}
-      <nav className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-16px)] max-w-xl">
-        <div className="grid grid-cols-6 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/94 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 dock-fade h-[calc(env(safe-area-inset-bottom,0px)+6rem)]"
+      />
+      <nav className="app-dock fixed left-1/2 -translate-x-1/2 z-30 w-[calc(100%-16px)] max-w-xl p-px rounded-full bg-gradient-to-b from-white/[0.16] via-white/[0.07] to-transparent shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+        <div className="grid grid-cols-6 gap-0.5 p-1 sm:p-1.5 rounded-full bg-[#16161F]/95 backdrop-blur-2xl">
           {navItems.map((item) => {
             const active =
               item.isActive !== undefined
