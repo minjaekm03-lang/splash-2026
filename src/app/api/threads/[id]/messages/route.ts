@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db, parseThreadReadReceipts } from "@/lib/db";
+import { sendNewNotePush } from "@/lib/push";
 import type { PublicMessage } from "@/lib/types";
 
 export async function GET(
@@ -138,6 +139,26 @@ export async function POST(
 
     const createdMs = new Date(created.created_at).getTime();
     await db.markThreadRead(thread, myRole, Math.max(Date.now(), createdMs));
+
+    // 상대방에게 백그라운드 알림 (초기 발신자는 익명 유지) — 응답을 늦추지 않게 응답 후 발송
+    after(async () => {
+      try {
+        const counterpart = isInitiator
+          ? await db.getUserByName(thread.recipient_name)
+          : await db.getUserById(thread.initiator_id);
+        if (counterpart && counterpart.id !== user.id) {
+          await sendNewNotePush({
+            recipientId: counterpart.id,
+            threadId,
+            preview: content,
+            senderName: user.name,
+            senderIsAnonymous: isInitiator,
+          });
+        }
+      } catch (pushErr) {
+        console.error("POST /api/threads/[id]/messages push error:", pushErr);
+      }
+    });
 
     const publicMessage: PublicMessage = {
       id: created.id,

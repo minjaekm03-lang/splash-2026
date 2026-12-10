@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getSession } from "@/lib/auth";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { sendNewNotePush } from "@/lib/push";
 import type { PublicThreadSummary } from "@/lib/types";
 
 export async function GET() {
@@ -119,6 +120,25 @@ export async function POST(req: Request) {
         sender_id: user.id,
         sender_role: "initiator",
         content: initial_message,
+      });
+
+      // 받는 사람에게 백그라운드 알림 (보낸 사람은 익명 — 실명·닉네임 노출 없음)
+      // 쪽지 전송 응답을 늦추지 않도록 응답 후에 보낸다.
+      after(async () => {
+        try {
+          const recipientUser = await db.getUserByName(recipient_name);
+          if (recipientUser && recipientUser.id !== user.id) {
+            await sendNewNotePush({
+              recipientId: recipientUser.id,
+              threadId: thread.id,
+              preview: initial_message,
+              senderName: user.name,
+              senderIsAnonymous: true,
+            });
+          }
+        } catch (pushErr) {
+          console.error("POST /api/threads push error:", pushErr);
+        }
       });
     }
 

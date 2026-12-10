@@ -226,6 +226,38 @@ export default function HomePage() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [applyTabFromHistory, splashState]);
 
+  // 쪽지 알림을 눌러 들어온 경우 해당 쪽지 화면으로 바로 이동한다.
+  // 앱이 꺼져 있었다면 URL 쿼리(?tab=messages&thread=...)로, 켜져 있었다면
+  // 서비스 워커의 메시지로 들어온다.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams(window.location.search);
+    const wantedTab = params.get("tab") as TabId | null;
+    const wantedThread = params.get("thread");
+
+    if (wantedThread) setJumpThreadId(wantedThread);
+    if (wantedTab && wantedTab !== activeTabRef.current) {
+      navigateTab(wantedTab);
+    }
+    if (wantedTab || wantedThread) {
+      // 다시 열어도 같은 화면으로 튀지 않게 쿼리를 걷어낸다
+      window.history.replaceState(window.history.state, "", "/home");
+    }
+
+    if (!("serviceWorker" in navigator)) return;
+    const onServiceWorkerMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; threadId?: string } | null;
+      if (!data || data.type !== "splash-open-thread") return;
+      if (data.threadId) setJumpThreadId(data.threadId);
+      navigateTab("messages");
+    };
+    navigator.serviceWorker.addEventListener("message", onServiceWorkerMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onServiceWorkerMessage);
+    };
+  }, [navigateTab]);
+
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");
   const [editNickname, setEditNickname] = useState("");
