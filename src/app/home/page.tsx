@@ -81,6 +81,66 @@ export default function HomePage() {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
+  // ---- 뒤로 가기(하드웨어/제스처)로 앱이 꺼지지 않고 이전 탭으로 돌아가게 ----
+  const navPushedRef = useRef(0);
+  const restoringRef = useRef(false);
+
+  const applyTabFromHistory = useCallback((tab: TabId) => {
+    restoringRef.current = true;
+    activeTabRef.current = tab;
+    setActiveTab(tab);
+    setProfileModalOpen(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+    // popstate로 복원하는 동안에는 새 히스토리를 쌓지 않도록 플래그를 잠깐 세워 둔다
+    requestAnimationFrame(() => {
+      restoringRef.current = false;
+    });
+  }, []);
+
+  const navigateTab = useCallback((tab: TabId) => {
+    if (activeTabRef.current === tab) return;
+    if (!restoringRef.current) {
+      window.history.pushState({ splashTab: tab }, "");
+      navPushedRef.current += 1;
+    }
+    activeTabRef.current = tab;
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, []);
+
+  const openProfileModal = useCallback(() => {
+    window.history.pushState(
+      { splashTab: activeTabRef.current, splashProfile: true },
+      ""
+    );
+    navPushedRef.current += 1;
+    setProfileModalOpen(true);
+  }, []);
+
+  const closeProfileModal = useCallback(() => {
+    if (navPushedRef.current > 0) {
+      window.history.back();
+    } else {
+      setProfileModalOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      navPushedRef.current = Math.max(0, navPushedRef.current - 1);
+      const state = event.state as { splashTab?: TabId } | null;
+      applyTabFromHistory(state?.splashTab ?? "main");
+    };
+    window.addEventListener("popstate", onPopState);
+    // 지금 화면을 히스토리의 시작점으로 등록해 두어 첫 뒤로 가기가 홈으로 돌아오게
+    window.history.replaceState({ splashTab: activeTabRef.current }, "");
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [applyTabFromHistory]);
+
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");
   const [editNickname, setEditNickname] = useState("");
@@ -251,15 +311,12 @@ export default function HomePage() {
       clearTimeout(bannerTimerRef.current);
       bannerTimerRef.current = null;
     }
-    setActiveTab("messages");
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }
+    navigateTab("messages");
   }, [messageBanner]);
 
   const handleStartAnonymousChat = (targetName: string) => {
     setChatTarget(targetName);
-    setActiveTab("messages");
+    navigateTab("messages");
   };
 
   const handleLogout = async () => {
@@ -391,12 +448,7 @@ export default function HomePage() {
         <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => {
-              setActiveTab("main");
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-              }
-            }}
+            onClick={() => navigateTab("main")}
             className="flex items-center gap-2 shrink-0 text-left group active:scale-95 transition-transform"
             aria-label="메인 화면으로 이동"
           >
@@ -423,12 +475,7 @@ export default function HomePage() {
             {/* Messages Button (moved up from bottom dock) */}
             <button
               type="button"
-              onClick={() => {
-                setActiveTab("messages");
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                }
-              }}
+              onClick={() => navigateTab("messages")}
               aria-label={
                 unreadCount > 0 ? `익명쪽지 · 읽지 않은 쪽지 ${unreadCount}개` : "익명쪽지"
               }
@@ -552,17 +599,12 @@ export default function HomePage() {
       </AnimatePresence>
 
       {/* ================= MAIN TAB CONTENT ================= */}
-      <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5">
+      <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 min-h-[calc(100svh-3.25rem)]">
         {activeTab === "main" && (
           <MainHomeTab
             currentUser={user}
             unreadCount={unreadCount}
-            onNavigateTab={(tab) => {
-              setActiveTab(tab);
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-              }
-            }}
+            onNavigateTab={(tab) => navigateTab(tab)}
             onStartAnonymousChat={handleStartAnonymousChat}
           />
         )}
@@ -574,12 +616,7 @@ export default function HomePage() {
             <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-full bg-[#14141C] border border-white/12 shadow-lg">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("bucket");
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onClick={() => navigateTab("bucket")}
                 className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
                   activeTab === "bucket"
                     ? "bg-[#00E5FF] text-black shadow-[0_4px_16px_rgba(0,229,255,0.35)]"
@@ -591,12 +628,7 @@ export default function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("suggestions");
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onClick={() => navigateTab("suggestions")}
                 className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
                   activeTab === "suggestions"
                     ? "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.35)]"
@@ -608,12 +640,7 @@ export default function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("games");
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onClick={() => navigateTab("games")}
                 className={`py-2.5 px-2 rounded-full text-xs font-black flex items-center justify-center gap-1 transition-all whitespace-nowrap ${
                   activeTab === "games"
                     ? "bg-[#FF2E93] text-white shadow-[0_4px_16px_rgba(255,46,147,0.35)]"
@@ -628,23 +655,13 @@ export default function HomePage() {
             {activeTab === "bucket" && (
               <BucketListTab
                 currentUser={user}
-                onBackMain={() => {
-                  setActiveTab("main");
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onBackMain={() => navigateTab("main")}
               />
             )}
             {activeTab === "suggestions" && (
               <SuggestionsTab
                 currentUser={user}
-                onBackMain={() => {
-                  setActiveTab("main");
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onBackMain={() => navigateTab("main")}
               />
             )}
             {activeTab === "games" && (
@@ -689,12 +706,7 @@ export default function HomePage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
-                }}
+                onClick={() => navigateTab(item.id)}
                 className={`relative py-2 sm:py-2.5 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 transition-all ${
                   active ? "text-black" : "text-zinc-400 hover:text-white"
                 }`}
@@ -723,7 +735,7 @@ export default function HomePage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setProfileModalOpen(false)}
+            onClick={() => closeProfileModal()}
             className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-4"
           >
             <motion.div
@@ -754,7 +766,7 @@ export default function HomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setProfileModalOpen(false)}
+                  onClick={() => closeProfileModal()}
                   className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-zinc-300"
                 >
                   <X className="w-4 h-4" />

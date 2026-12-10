@@ -22,10 +22,35 @@ const rubik = localFont({
   fallback: ["Space Grotesk", "Pretendard Variable", "sans-serif"],
 });
 
+const APP_DESCRIPTION = `우리 수영모임 ${ALLOWED_MEMBERS.length}명의 2026 송년회 — 프로필 카드, 어워즈, 익명 라운지 & 쪽지`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://splash-2026-woad.vercel.app"),
   title: "2026 SPLASH | 수영모임 송년회 어워즈",
-  description: `우리 수영모임 ${ALLOWED_MEMBERS.length}명의 2026 송년회 — 프로필 카드, 어워즈, 익명 라운지 & 쪽지`,
+  description: APP_DESCRIPTION,
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "2026 SPLASH",
+    locale: "ko_KR",
+    title: "2026 SPLASH | 수영모임 송년회 어워즈",
+    description: APP_DESCRIPTION,
+    url: "/",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "2026 SPLASH 수영모임 송년회 어워즈",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "2026 SPLASH | 수영모임 송년회 어워즈",
+    description: APP_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
   appleWebApp: {
     capable: true,
     title: "SPLASH",
@@ -45,6 +70,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
+  // 모바일 키보드가 올라오면 화면이 줄어들어 쪽지·댓글 입력창이 가라앉지 않게
+  interactiveWidget: "resizes-content",
   themeColor: "#0B0B0E",
 };
 
