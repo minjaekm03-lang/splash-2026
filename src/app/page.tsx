@@ -223,7 +223,7 @@ export default function AuthPage() {
               alt="2026 SPLASH 파도 캐릭터"
               width={176}
               height={189}
-              className="relative w-[168px] h-[168px] sm:w-44 sm:h-44 object-contain animate-float-soft drop-shadow-[0_24px_50px_rgba(30,200,255,0.42)]"
+              className="select-none pointer-events-none relative w-[168px] h-[168px] sm:w-44 sm:h-44 object-contain animate-float-soft drop-shadow-[0_24px_50px_rgba(30,200,255,0.42)]"
             />
           </motion.div>
 
@@ -307,7 +307,7 @@ export default function AuthPage() {
               alt="2026 SPLASH 파도 캐릭터"
               width={108}
               height={116}
-              className="relative w-full h-full object-contain drop-shadow-[0_12px_28px_rgba(30,200,255,0.32)]"
+              className="select-none pointer-events-none relative w-full h-full object-contain drop-shadow-[0_12px_28px_rgba(30,200,255,0.32)]"
             />
           </div>
 
@@ -330,7 +330,7 @@ export default function AuthPage() {
           className="rounded-[32px] bg-[#14141A]/90 backdrop-blur-2xl border border-white/12 p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
         >
           {/* Mode Switcher (Default: 회원가입) */}
-          <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/50 border border-white/10 mb-6">
+          <div className="relative grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/50 border border-white/10 mb-6">
             <button
               type="button"
               onClick={() => {
@@ -338,14 +338,23 @@ export default function AuthPage() {
                 setError("");
                 setNotice("");
               }}
-              className={`py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
-                mode === "signup"
-                  ? "bg-[#1EC8FF] text-black shadow-[0_4px_20px_rgba(30,200,255,0.35)]"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              className="relative py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5"
             >
-              <UserPlus className="w-4 h-4" />
-              회원가입
+              {mode === "signup" && (
+                <motion.span
+                  layoutId="auth-mode-pill"
+                  className="absolute inset-0 rounded-full bg-[#1EC8FF] shadow-[0_4px_20px_rgba(30,200,255,0.35)]"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                />
+              )}
+              <span
+                className={`relative z-10 flex items-center justify-center gap-1.5 transition-colors ${
+                  mode === "signup" ? "text-black" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <UserPlus className="w-4 h-4" />
+                회원가입
+              </span>
             </button>
             <button
               type="button"
@@ -354,14 +363,23 @@ export default function AuthPage() {
                 setError("");
                 setNotice("");
               }}
-              className={`py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
-                mode === "login"
-                  ? "bg-white text-black shadow-lg"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              className="relative py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5"
             >
-              <LogIn className="w-4 h-4" />
-              로그인
+              {mode === "login" && (
+                <motion.span
+                  layoutId="auth-mode-pill"
+                  className="absolute inset-0 rounded-full bg-[#1EC8FF] shadow-[0_4px_20px_rgba(30,200,255,0.35)]"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                />
+              )}
+              <span
+                className={`relative z-10 flex items-center justify-center gap-1.5 transition-colors ${
+                  mode === "login" ? "text-black" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <LogIn className="w-4 h-4" />
+                로그인
+              </span>
             </button>
           </div>
 
@@ -433,6 +451,7 @@ export default function AuthPage() {
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                     className="overflow-hidden"
                   >
                     <PinInput

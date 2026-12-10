@@ -340,7 +340,7 @@ export default function HomePage() {
             alt=""
             width={96}
             height={103}
-            className="relative w-24 h-24 object-contain animate-float-soft drop-shadow-[0_14px_30px_rgba(30,200,255,0.32)]"
+            className="select-none pointer-events-none relative w-24 h-24 object-contain animate-float-soft drop-shadow-[0_14px_30px_rgba(30,200,255,0.32)]"
           />
         </div>
 
@@ -406,7 +406,7 @@ export default function HomePage() {
                 alt=""
                 width={36}
                 height={36}
-                className="w-full h-full object-cover"
+                className="select-none pointer-events-none w-full h-full object-cover"
               />
             </div>
             <div className="whitespace-nowrap">

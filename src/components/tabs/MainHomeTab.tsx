@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
+import type { Variants } from "framer-motion";
 import type {
   ManitoAssignmentRecord,
   MemberCardData,
@@ -40,6 +41,25 @@ type NavTabId =
   | "bucket"
   | "suggestions"
   | "games";
+
+// 홈 카드가 위에서 아래로 짧고 경쾌하게 순차 등장
+const homeContainer: Variants = {
+  hidden: {},
+  show: {
+    transition: { staggerChildren: 0.03, delayChildren: 0.02 },
+  },
+};
+
+const homeItem: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+  },
+};
+
+const cardTap = { scale: 0.975, transition: { type: "spring" as const, stiffness: 500, damping: 30 } };
 
 interface MainHomeTabProps {
   currentUser: PublicUser;
@@ -246,11 +266,15 @@ export function MainHomeTab({
   };
 
   return (
-    <div className="space-y-4 pb-8">
+    <motion.div
+      className="space-y-4 pb-8"
+      variants={homeContainer}
+      initial="hidden"
+      animate="show"
+    >
       {/* ================= 1. HERO PARTY SCHEDULE & NAVER MAP ================= */}
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
+        variants={homeItem}
         className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#1EC8FF]/22 via-[#00E5FF]/14 to-[#14141C] border border-white/12 p-5 sm:p-6 shadow-[0_18px_48px_rgba(0,0,0,0.55)]"
       >
         <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-[#1EC8FF]/18 blur-[80px]" />
@@ -346,9 +370,7 @@ export function MainHomeTab({
       {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
       {(!manitoExcluded || canViewAllManito || manitoLocked) && (
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
+          variants={homeItem}
           className={`rounded-[24px] border p-4 flex items-center justify-between gap-3 ${
             manitoLocked
               ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
@@ -458,9 +480,11 @@ export function MainHomeTab({
       {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
       <div className="grid grid-cols-2 gap-3">
         {/* Members Card Shortcut */}
-        <button
+        <motion.button
           type="button"
           onClick={() => onNavigateTab("members")}
+          variants={homeItem}
+          whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#1EC8FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#1EC8FF]/20 hover:border-[#1EC8FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
@@ -479,7 +503,7 @@ export function MainHomeTab({
                 : `${ALLOWED_MEMBERS.length}명 3D 프로필 구경`}
             </div>
           </div>
-        </button>
+        </motion.button>
 
         {/* Awards Shortcut */}
         {(() => {
@@ -495,9 +519,11 @@ export function MainHomeTab({
             myVotesCount !== null ? Math.max(0, totalQuestions - myVotesCount) : 0;
 
           return (
-            <button
+            <motion.button
               type="button"
               onClick={() => onNavigateTab("awards")}
+              variants={homeItem}
+              whileTap={cardTap}
               className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border bg-gradient-to-br ${
                 awardsIncomplete
                   ? "from-[#FF2E93]/16 via-[#FFD600]/8 to-[#14141C] border-[#FF2E93]/45 hover:border-[#FF2E93]/70 shadow-[0_8px_26px_rgba(255,46,147,0.14)]"
@@ -555,14 +581,16 @@ export function MainHomeTab({
                     : "12개 부문 투표하기"}
                 </div>
               </div>
-            </button>
+            </motion.button>
           );
         })()}
 
         {/* Rolling Paper Shortcut */}
-        <button
+        <motion.button
           type="button"
           onClick={() => onNavigateTab("rolling")}
+          variants={homeItem}
+          whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#8B5CF6]/8 via-[#A78BFA]/4 to-[#14141C] hover:brightness-110 border border-[#8B5CF6]/22 hover:border-[#A78BFA]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
@@ -581,12 +609,14 @@ export function MainHomeTab({
                 : "하고 싶었던 말 남기기"}
             </div>
           </div>
-        </button>
+        </motion.button>
 
         {/* Anonymous DM Shortcut */}
-        <button
+        <motion.button
           type="button"
           onClick={() => onNavigateTab("messages")}
+          variants={homeItem}
+          whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
@@ -610,13 +640,15 @@ export function MainHomeTab({
                 : "익명에 기대어 아무말 대잔치"}
             </div>
           </div>
-        </button>
+        </motion.button>
       </div>
 
       {/* Anonymous Board Wide Shortcut */}
-      <button
+      <motion.button
         type="button"
         onClick={() => onNavigateTab("board")}
+        variants={homeItem}
+        whileTap={cardTap}
         className="w-full text-left rounded-[22px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -631,13 +663,15 @@ export function MainHomeTab({
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-      </button>
+      </motion.button>
 
       {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) */}
       <div className="grid grid-cols-2 gap-3">
-        <button
+        <motion.button
           type="button"
           onClick={() => onNavigateTab("bucket")}
+          variants={homeItem}
+          whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between gap-1">
@@ -663,11 +697,13 @@ export function MainHomeTab({
                 : "내년 모임 아이디어 투표"}
             </div>
           </div>
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
           onClick={() => onNavigateTab("suggestions")}
+          variants={homeItem}
+          whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between gap-1">
@@ -691,13 +727,15 @@ export function MainHomeTab({
               모임 운영 · 개선 의견 제안
             </div>
           </div>
-        </button>
+        </motion.button>
       </div>
 
       {/* Suuga Party Mini-Games Shortcut */}
-      <button
+      <motion.button
         type="button"
         onClick={() => onNavigateTab("games")}
+        variants={homeItem}
+        whileTap={cardTap}
         className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/8 via-[#FFD600]/6 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -723,7 +761,7 @@ export function MainHomeTab({
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-      </button>
+      </motion.button>
 
       {/* Home Screen Install Guide (auto-hides once installed as standalone app) */}
       <InstallAppGuideButton />
@@ -800,6 +838,6 @@ export function MainHomeTab({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

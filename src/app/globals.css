@@ -25,6 +25,40 @@ body {
   color: #ffffff;
   font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
   word-break: keep-all;
+  /* 당겨서 새로고침·바운스 방지 (Android Chrome / PWA) */
+  overscroll-behavior: none;
+}
+
+/* 모바일 터치 시 파란 사각 하이라이트 번쩍임 제거 */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 버튼·메뉴·카드·이미지는 길게 눌러도 선택 블록이나 저장 팝업이 뜨지 않게 */
+button,
+a,
+nav,
+[role="button"],
+img,
+svg {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+img,
+a {
+  -webkit-user-drag: none;
+}
+
+/* 입력창과 본문 텍스트는 그대로 복사·선택 가능하게 */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 /* Always fill the visible viewport (100vh leaves a gap under Android/iOS browser bars) */

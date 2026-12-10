@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Rubik } from "next/font/google";
+import localFont from "next/font/local";
+import { Space_Grotesk } from "next/font/google";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import "./globals.css";
 
@@ -9,10 +10,16 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-display",
 });
 
-const rubik = Rubik({
-  subsets: ["latin"],
-  weight: "variable",
+// 포스터 로고 폰트 — Google Fonts가 내려주는 가변 파일이 Light(300)로만 그려져서
+// 700·800 정적 인스턴스를 저장소에 넣고 로컬 폰트로 불러온다.
+const rubik = localFont({
+  src: [
+    { path: "./fonts/Rubik-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/Rubik-800.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-poster",
+  display: "swap",
+  fallback: ["Space Grotesk", "Pretendard Variable", "sans-serif"],
 });
 
 export const metadata: Metadata = {
