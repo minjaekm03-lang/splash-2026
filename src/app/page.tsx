@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Lock, Sparkles, UserPlus, LogIn, Waves } from "lucide-react";
+import { Check, Lock, Sparkles, UserPlus, LogIn } from "lucide-react";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { ALLOWED_MEMBERS, APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
@@ -253,7 +253,7 @@ export default function AuthPage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center space-y-2.5"
         >
-          <div className="relative mx-auto mb-1 w-[76px] h-[76px] sm:w-[84px] sm:h-[84px]">
+          <div className="relative mx-auto mb-2 w-[100px] h-[100px] sm:w-[108px] sm:h-[108px]">
             <div
               aria-hidden
               className="absolute inset-1 rounded-full bg-[#1EC8FF]/30 blur-2xl"
@@ -261,17 +261,10 @@ export default function AuthPage() {
             <img
               src="/splash-character.png"
               alt="2026 SPLASH 파도 캐릭터"
-              width={84}
-              height={90}
+              width={108}
+              height={116}
               className="relative w-full h-full object-contain drop-shadow-[0_12px_28px_rgba(30,200,255,0.32)]"
             />
-          </div>
-
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md">
-            <Waves className="w-3.5 h-3.5 text-[#1EC8FF]" />
-            <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase text-zinc-200">
-              {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
-            </span>
           </div>
 
           <h1 className="font-poster text-5xl sm:text-6xl font-extrabold tracking-tight leading-[0.94]">

@@ -352,7 +352,7 @@ export function MainHomeTab({
           className={`rounded-[24px] border p-4 flex items-center justify-between gap-3 ${
             manitoLocked
               ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
-              : "bg-gradient-to-r from-[#FFD600]/16 via-[#1EC8FF]/12 to-[#14141A] border-[#FFD600]/30"
+              : "bg-gradient-to-r from-[#FFD600]/10 via-[#1EC8FF]/6 to-[#14141A] border-[#FFD600]/22"
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -461,7 +461,7 @@ export function MainHomeTab({
         <button
           type="button"
           onClick={() => onNavigateTab("members")}
-          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#1EC8FF]/45 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#1EC8FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#1EC8FF]/20 hover:border-[#1EC8FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/40 flex items-center justify-center text-[#1EC8FF]">
@@ -498,10 +498,10 @@ export function MainHomeTab({
             <button
               type="button"
               onClick={() => onNavigateTab("awards")}
-              className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border ${
+              className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border bg-gradient-to-br ${
                 awardsIncomplete
-                  ? "bg-[#1C1422] hover:bg-[#23182B] border-[#FF2E93]/55 shadow-[0_8px_26px_rgba(255,46,147,0.16)]"
-                  : "bg-[#14141C] hover:bg-[#191924] border-white/10 hover:border-[#FFD600]/45"
+                  ? "from-[#FF2E93]/16 via-[#FFD600]/8 to-[#14141C] border-[#FF2E93]/45 hover:border-[#FF2E93]/70 shadow-[0_8px_26px_rgba(255,46,147,0.14)]"
+                  : "from-[#FFD600]/8 via-[#FFD600]/4 to-[#14141C] border-[#FFD600]/20 hover:border-[#FFD600]/40 hover:brightness-110"
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
@@ -563,7 +563,7 @@ export function MainHomeTab({
         <button
           type="button"
           onClick={() => onNavigateTab("rolling")}
-          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#7C3AED]/55 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#8B5CF6]/8 via-[#A78BFA]/4 to-[#14141C] hover:brightness-110 border border-[#8B5CF6]/22 hover:border-[#A78BFA]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD]">
@@ -587,7 +587,7 @@ export function MainHomeTab({
         <button
           type="button"
           onClick={() => onNavigateTab("messages")}
-          className="text-left rounded-[24px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#FF2E93]/50 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between">
             <div className="relative w-9 h-9 rounded-xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
@@ -617,7 +617,7 @@ export function MainHomeTab({
       <button
         type="button"
         onClick={() => onNavigateTab("board")}
-        className="w-full text-left rounded-[22px] bg-[#14141C] hover:bg-[#191924] border border-white/10 hover:border-[#00E5FF]/45 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+        className="w-full text-left rounded-[22px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/16 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF] shrink-0">
@@ -638,7 +638,7 @@ export function MainHomeTab({
         <button
           type="button"
           onClick={() => onNavigateTab("bucket")}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/14 via-[#1EC8FF]/10 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/35 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between gap-1">
             <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF]">
@@ -668,7 +668,7 @@ export function MainHomeTab({
         <button
           type="button"
           onClick={() => onNavigateTab("suggestions")}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/14 via-[#FF7A00]/10 to-[#14141C] hover:brightness-110 border border-[#FFD600]/35 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
           <div className="flex items-center justify-between gap-1">
             <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
@@ -698,7 +698,7 @@ export function MainHomeTab({
       <button
         type="button"
         onClick={() => onNavigateTab("games")}
-        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/18 via-[#FFD600]/12 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/8 via-[#FFD600]/6 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8] shrink-0">

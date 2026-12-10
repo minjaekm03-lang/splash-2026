@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Syne } from "next/font/google";
+import { Space_Grotesk, Rubik } from "next/font/google";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import "./globals.css";
 
@@ -9,7 +9,7 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-display",
 });
 
-const syne = Syne({
+const rubik = Rubik({
   subsets: ["latin"],
   weight: ["700", "800"],
   variable: "--font-poster",
@@ -47,7 +47,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={`${spaceGrotesk.variable} ${syne.variable} dark`}>
+    <html lang="ko" className={`${spaceGrotesk.variable} ${rubik.variable} dark`}>
       <head>
         <link
           rel="stylesheet"

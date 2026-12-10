@@ -122,10 +122,10 @@ body {
   -webkit-transform: rotateY(180deg);
 }
 
-/* Spotify Year-End display font utility */
+/* Poster display font utility (Rubik) */
 .font-poster {
   font-family: var(--font-poster), var(--font-display), "Pretendard Variable", sans-serif;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.025em;
 }
 
 .font-display {
