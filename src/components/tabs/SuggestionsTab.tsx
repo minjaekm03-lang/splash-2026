@@ -169,7 +169,7 @@ export function SuggestionsTab({
 
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-zinc-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#1ED760]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#1EC8FF]" />
             From. 익명 ({content.length}/300)
           </span>
           <button
@@ -221,7 +221,7 @@ export function SuggestionsTab({
                     From. 익명
                   </span>
                   {item.is_mine && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] font-black">
+                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-black">
                       내 건의
                     </span>
                   )}

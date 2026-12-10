@@ -164,7 +164,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
       particleCount: 90,
       spread: 85,
       origin: { y: 0.55 },
-      colors: ["#FF2E93", "#1ED760", "#FFD600", "#00E5FF"],
+      colors: ["#FF2E93", "#1EC8FF", "#FFD600", "#00E5FF"],
     });
   };
 
@@ -203,7 +203,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-zinc-300 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-[#1ED760]" />
+              <Users className="w-3.5 h-3.5 text-[#1EC8FF]" />
               참가자 ({activePlayers.length}명)
             </span>
             <div className="inline-flex p-0.5 rounded-full bg-black/50 border border-white/10">
@@ -212,7 +212,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
                 onClick={() => setNameMode("members")}
                 className={`px-3 py-1 rounded-full text-[11px] font-black transition-all ${
                   nameMode === "members"
-                    ? "bg-[#1ED760] text-black"
+                    ? "bg-[#1EC8FF] text-black"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -223,7 +223,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
                 onClick={() => setNameMode("number")}
                 className={`px-3 py-1 rounded-full text-[11px] font-black transition-all ${
                   nameMode === "number"
-                    ? "bg-[#1ED760] text-black"
+                    ? "bg-[#1EC8FF] text-black"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -243,11 +243,11 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
                     onClick={() => toggleMember(name)}
                     className={`py-2 px-2 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1 transition-all ${
                       isOn
-                        ? "bg-[#1ED760]/18 border-[#1ED760]/55 text-white"
+                        ? "bg-[#1EC8FF]/18 border-[#1EC8FF]/55 text-white"
                         : "bg-white/[0.03] border-white/10 text-zinc-500"
                     }`}
                   >
-                    {isOn && <Check className="w-3 h-3 text-[#1ED760] shrink-0" />}
+                    {isOn && <Check className="w-3 h-3 text-[#1EC8FF] shrink-0" />}
                     {name}
                   </button>
                 );
@@ -344,7 +344,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
           type="button"
           disabled={activePlayers.length < 3}
           onClick={startNewRound}
-          className="w-full py-4 rounded-full bg-gradient-to-r from-[#00E5FF] to-[#1ED760] text-black font-black text-base shadow-[0_10px_30px_rgba(0,229,255,0.35)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
+          className="w-full py-4 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#00E5FF] text-black font-black text-base shadow-[0_10px_30px_rgba(0,229,255,0.35)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
         >
           {activePlayers.length < 3
             ? "최소 3명 이상 선택해 주세요"
@@ -385,7 +385,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
               key={idx}
               className={`h-1.5 flex-1 rounded-full transition-all ${
                 idx < round.turnIndex
-                  ? "bg-[#1ED760]"
+                  ? "bg-[#1EC8FF]"
                   : idx === round.turnIndex
                   ? "bg-[#00E5FF] shadow-[0_0_8px_#00E5FF]"
                   : "bg-white/12"
@@ -434,7 +434,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
               className={`rounded-[30px] border-2 p-7 sm:p-10 text-center space-y-6 shadow-2xl min-h-[300px] flex flex-col items-center justify-center ${
                 currentIsLiar
                   ? "bg-gradient-to-br from-[#FF2E93]/35 via-[#7C3AED]/25 to-[#14141C] border-[#FF2E93]"
-                  : "bg-gradient-to-br from-[#1ED760]/28 via-[#00E5FF]/15 to-[#14141C] border-[#1ED760]"
+                  : "bg-gradient-to-br from-[#1EC8FF]/28 via-[#00E5FF]/15 to-[#14141C] border-[#1EC8FF]"
               }`}
             >
               <div className="px-3.5 py-1 rounded-full bg-black/45 border border-white/15 text-xs font-extrabold text-zinc-200">
@@ -453,7 +453,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="text-xs font-black tracking-widest uppercase text-[#1ED760]">
+                  <div className="text-xs font-black tracking-widest uppercase text-[#1EC8FF]">
                     당신은 시민입니다 · 제시어
                   </div>
                   <div className="text-4xl sm:text-6xl font-black text-white tracking-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
@@ -524,7 +524,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 text-[#1ED760]" />
+                  <Play className="w-3.5 h-3.5 text-[#1EC8FF]" />
                   시작
                 </>
               )}
@@ -570,7 +570,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
     <motion.div
       initial={{ opacity: 0, scale: 0.94 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-[30px] bg-gradient-to-br from-[#FF2E93]/28 via-[#14141C] to-[#1ED760]/18 border border-[#FF2E93]/50 p-6 sm:p-9 text-center space-y-6 shadow-2xl"
+      className="rounded-[30px] bg-gradient-to-br from-[#FF2E93]/28 via-[#14141C] to-[#1EC8FF]/18 border border-[#FF2E93]/50 p-6 sm:p-9 text-center space-y-6 shadow-2xl"
     >
       <div className="space-y-2">
         <div className="text-xs font-black tracking-widest uppercase text-[#FF7AB8]">
@@ -585,7 +585,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
         <div className="text-xs font-bold text-zinc-400">
           이번 판 제시어 ({round.category})
         </div>
-        <div className="text-3xl sm:text-4xl font-black text-[#1ED760]">
+        <div className="text-3xl sm:text-4xl font-black text-[#1EC8FF]">
           {round.word}
         </div>
       </div>
@@ -598,7 +598,7 @@ export function LiarGamePanel({ customWords }: LiarGamePanelProps) {
         <button
           type="button"
           onClick={startNewRound}
-          className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 transition-all"
+          className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
         >
           <Sparkles className="w-4 h-4" />
           같은 멤버로 바로 다음 판!

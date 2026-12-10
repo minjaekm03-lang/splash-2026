@@ -465,7 +465,7 @@ export default function AdminPage() {
             <span
               className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                 storageMode === "supabase"
-                  ? "bg-[#1ED760]/15 border-[#1ED760]/40 text-[#1ED760]"
+                  ? "bg-[#1EC8FF]/15 border-[#1EC8FF]/40 text-[#1EC8FF]"
                   : "bg-[#00E5FF]/15 border-[#00E5FF]/35 text-[#7CEEFF]"
               }`}
             >
@@ -482,7 +482,7 @@ export default function AdminPage() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="sticky top-20 z-20 rounded-2xl bg-[#1ED760] text-black px-4 py-3 text-sm font-black shadow-2xl text-center"
+            className="sticky top-20 z-20 rounded-2xl bg-[#1EC8FF] text-black px-4 py-3 text-sm font-black shadow-2xl text-center"
           >
             {toast}
           </motion.div>
@@ -627,7 +627,7 @@ export default function AdminPage() {
                 {settings.voting_closed ? (
                   <Lock className="w-6 h-6 text-[#FF2E93] shrink-0" />
                 ) : (
-                  <Unlock className="w-6 h-6 text-[#1ED760] shrink-0" />
+                  <Unlock className="w-6 h-6 text-[#1EC8FF] shrink-0" />
                 )}
               </div>
 
@@ -651,7 +651,7 @@ export default function AdminPage() {
             <div
               className={`rounded-3xl p-5 border transition-all flex flex-col justify-between gap-4 ${
                 settings.results_revealed
-                  ? "bg-[#1ED760]/15 border-[#1ED760]/50"
+                  ? "bg-[#1EC8FF]/15 border-[#1EC8FF]/50"
                   : "bg-white/[0.04] border-white/10"
               }`}
             >
@@ -668,7 +668,7 @@ export default function AdminPage() {
                   </p>
                 </div>
                 {settings.results_revealed ? (
-                  <Eye className="w-6 h-6 text-[#1ED760] shrink-0" />
+                  <Eye className="w-6 h-6 text-[#1EC8FF] shrink-0" />
                 ) : (
                   <EyeOff className="w-6 h-6 text-zinc-400 shrink-0" />
                 )}
@@ -683,7 +683,7 @@ export default function AdminPage() {
                 className={`w-full py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
                   settings.results_revealed
                     ? "bg-white/15 text-white border border-white/20"
-                    : "bg-[#1ED760] text-black shadow-[0_6px_20px_rgba(30,215,96,0.35)]"
+                    : "bg-[#1EC8FF] text-black shadow-[0_6px_20px_rgba(30,200,255,0.35)]"
                 }`}
               >
                 {settings.results_revealed
@@ -759,7 +759,7 @@ export default function AdminPage() {
             </div>
             <div className="rounded-2xl bg-black/35 border border-white/10 p-3.5">
               <div className="text-[11px] font-bold text-zinc-400">전체 투표 완료</div>
-              <div className="font-display text-2xl font-black text-[#1ED760] mt-0.5">
+              <div className="font-display text-2xl font-black text-[#1EC8FF] mt-0.5">
                 {stats.fullVotersCount}
                 <span className="text-sm text-zinc-500">/{stats.totalMembers}</span>
               </div>
@@ -777,7 +777,7 @@ export default function AdminPage() {
         <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#1ED760]" />
+              <Users className="w-5 h-5 text-[#1EC8FF]" />
               <h2 className="text-lg font-black text-white">
                 {ALLOWED_MEMBERS.length}명 참여 현황 & 비밀번호 초기화
               </h2>
@@ -871,7 +871,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={handleCopyReminder}
-                    className="px-3.5 py-2 rounded-full bg-[#1ED760] hover:brightness-110 active:scale-95 text-black font-black text-xs inline-flex items-center gap-1.5 transition-all"
+                    className="px-3.5 py-2 rounded-full bg-[#1EC8FF] hover:brightness-110 active:scale-95 text-black font-black text-xs inline-flex items-center gap-1.5 transition-all"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     미완료 독려 복사
@@ -931,7 +931,7 @@ export default function AdminPage() {
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
                       m.total_questions > 0 &&
                       m.votes_completed >= m.total_questions
-                        ? "bg-[#1ED760]/20 text-[#1ED760]"
+                        ? "bg-[#1EC8FF]/20 text-[#1EC8FF]"
                         : "bg-white/[0.06] text-zinc-400"
                     }`}
                   >
@@ -987,7 +987,7 @@ export default function AdminPage() {
               <button
                 type="submit"
                 disabled={busy || !newQuestionText.trim()}
-                className="rounded-xl bg-[#1ED760] text-black font-black text-xs py-2.5 flex items-center justify-center gap-1 disabled:opacity-40"
+                className="rounded-xl bg-[#1EC8FF] text-black font-black text-xs py-2.5 flex items-center justify-center gap-1 disabled:opacity-40"
               >
                 <Plus className="w-4 h-4" />
                 질문 추가
@@ -1010,7 +1010,7 @@ export default function AdminPage() {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-xs font-black text-[#1ED760]">
+                    <span className="font-display text-xs font-black text-[#1EC8FF]">
                       질문 {String(idx + 1).padStart(2, "0")}
                     </span>
                     {q.question_type === "free" && (
@@ -1080,7 +1080,7 @@ export default function AdminPage() {
                 </h2>
                 <p className="text-xs text-zinc-400">
                   참석자만 마니또 풀에 포함됩니다 (현재 참석{" "}
-                  <strong className="text-[#1ED760]">{attendingPool.length}명</strong> / 불참{" "}
+                  <strong className="text-[#1EC8FF]">{attendingPool.length}명</strong> / 불참{" "}
                   <strong className="text-zinc-300">
                     {ALLOWED_MEMBERS.length - attendingPool.length}명
                   </strong>
@@ -1113,7 +1113,7 @@ export default function AdminPage() {
           <div
             className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
               settings.manito_revealed
-                ? "bg-[#1ED760]/12 border-[#1ED760]/45"
+                ? "bg-[#1EC8FF]/12 border-[#1EC8FF]/45"
                 : "bg-white/[0.04] border-white/12"
             }`}
           >
@@ -1121,7 +1121,7 @@ export default function AdminPage() {
               <div
                 className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border ${
                   settings.manito_revealed
-                    ? "bg-[#1ED760]/20 border-[#1ED760]/45 text-[#1ED760]"
+                    ? "bg-[#1EC8FF]/20 border-[#1EC8FF]/45 text-[#1EC8FF]"
                     : "bg-white/[0.06] border-white/15 text-zinc-400"
                 }`}
               >
@@ -1137,7 +1137,7 @@ export default function AdminPage() {
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11px] font-black border ${
                       settings.manito_revealed
-                        ? "bg-[#1ED760] text-black border-[#1ED760]"
+                        ? "bg-[#1EC8FF] text-black border-[#1EC8FF]"
                         : "bg-white/[0.08] text-zinc-300 border-white/15"
                     }`}
                   >
@@ -1159,7 +1159,7 @@ export default function AdminPage() {
               className={`px-4 py-2.5 rounded-full font-black text-xs transition-all active:scale-95 disabled:opacity-40 whitespace-nowrap ${
                 settings.manito_revealed
                   ? "bg-white/12 text-zinc-100 border border-white/20"
-                  : "bg-[#1ED760] text-black shadow-[0_6px_20px_rgba(30,215,96,0.3)]"
+                  : "bg-[#1EC8FF] text-black shadow-[0_6px_20px_rgba(30,200,255,0.3)]"
               }`}
             >
               {settings.manito_revealed
@@ -1175,7 +1175,7 @@ export default function AdminPage() {
                 멤버를 눌러 송년회 참석 / 불참(마니또 제외) 전환
               </span>
               <span className="text-[11px] text-zinc-500">
-                초록: 참석 · 회색: 불참
+                파랑: 참석 · 회색: 불참
               </span>
             </div>
 
@@ -1189,7 +1189,7 @@ export default function AdminPage() {
                     onClick={() => toggleAttendee(memberName)}
                     className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all border flex items-center justify-center gap-1.5 ${
                       attending
-                        ? "bg-[#1ED760]/20 border-[#1ED760]/60 text-[#1ED760]"
+                        ? "bg-[#1EC8FF]/20 border-[#1EC8FF]/60 text-[#1EC8FF]"
                         : "bg-white/[0.03] border-white/10 text-zinc-500 line-through"
                     }`}
                   >
@@ -1211,8 +1211,8 @@ export default function AdminPage() {
             )}
 
             {manitoChangeReport && (
-              <div className="rounded-2xl bg-[#1ED760]/12 border border-[#1ED760]/40 p-3.5 space-y-1.5 text-xs">
-                <div className="font-black text-[#1ED760]">
+              <div className="rounded-2xl bg-[#1EC8FF]/12 border border-[#1EC8FF]/40 p-3.5 space-y-1.5 text-xs">
+                <div className="font-black text-[#1EC8FF]">
                   ✅ 스마트 최소 변경 완료! (나머지 멤버는 기존 마니또 그대로 유지)
                 </div>
                 {manitoChangeReport.addedMembers.length > 0 && (

@@ -175,7 +175,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   if (loading) {
     return (
       <div className="py-20 flex justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -183,7 +183,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   if (awardsLocked) {
     return (
       <div className="pb-8">
-        <div className="rounded-[30px] bg-gradient-to-br from-[#FFD600]/16 via-[#14141C] to-[#1ED760]/12 border border-white/12 p-10 sm:p-14 text-center space-y-4 shadow-2xl">
+        <div className="rounded-[30px] bg-gradient-to-br from-[#FFD600]/16 via-[#14141C] to-[#1EC8FF]/12 border border-white/12 p-10 sm:p-14 text-center space-y-4 shadow-2xl">
           <div className="w-16 h-16 mx-auto rounded-3xl bg-[#FFD600]/15 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600]">
             <Lock className="w-8 h-8" />
           </div>
@@ -227,7 +227,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
             onClick={() => setSubTab("vote")}
             className={`py-2 px-2.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-extrabold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
               subTab === "vote"
-                ? "bg-[#1ED760] text-black"
+                ? "bg-[#1EC8FF] text-black"
                 : "text-zinc-400 hover:text-white"
             }`}
           >
@@ -288,7 +288,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     isActive
                       ? "bg-white scale-y-125 shadow-[0_0_10px_rgba(255,255,255,0.8)]"
                       : answered
-                      ? "bg-[#1ED760]"
+                      ? "bg-[#1EC8FF]"
                       : "bg-white/15 hover:bg-white/30"
                   }`}
                 />
@@ -386,12 +386,12 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder={currentQuestion.placeholder}
-                    className="w-full rounded-2xl bg-white/[0.05] border border-white/12 px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] transition-colors resize-none disabled:opacity-60"
+                    className="w-full rounded-2xl bg-white/[0.05] border border-white/12 px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF] transition-colors resize-none disabled:opacity-60"
                   />
                 </div>
 
                 {toast && (
-                  <div className="rounded-2xl bg-[#1ED760]/15 border border-[#1ED760]/35 px-3.5 py-2.5 text-xs font-bold text-[#1ED760]">
+                  <div className="rounded-2xl bg-[#1EC8FF]/15 border border-[#1EC8FF]/35 px-3.5 py-2.5 text-xs font-bold text-[#1EC8FF]">
                     {toast}
                   </div>
                 )}
@@ -414,7 +414,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                       onClick={() =>
                         handleSaveVote(currentIndex < questions.length - 1)
                       }
-                      className="flex-1 h-12 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_8px_24px_rgba(30,215,96,0.3)] flex items-center justify-center gap-1.5"
+                      className="flex-1 h-12 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
                     >
                       {saving ? (
                         <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
@@ -469,7 +469,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                 <button
                   type="button"
                   onClick={() => setSubTab("vote")}
-                  className="px-6 py-3 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 transition-all"
+                  className="px-6 py-3 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 transition-all"
                 >
                   내 투표 확인 / 수정하기 ({answeredCount}/{questions.length})
                 </button>
@@ -551,7 +551,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                         );
                         scrollTopForVote();
                       }}
-                      className="flex-1 h-12 rounded-full bg-[#1ED760] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-35 transition-all shadow-[0_8px_24px_rgba(30,215,96,0.3)] flex items-center justify-center gap-1.5"
+                      className="flex-1 h-12 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-35 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
                     >
                       {selectedResultIdx < results.length - 1 ? (
                         <>

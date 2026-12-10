@@ -342,7 +342,7 @@ export function MessagesTab({
               <ArrowLeft className="w-4 h-4" />
             </button>
 
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#00E5FF]/25 to-[#1ED760]/25 border border-white/15 flex items-center justify-center text-lg shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#00E5FF]/25 to-[#1EC8FF]/25 border border-white/15 flex items-center justify-center text-lg shrink-0">
               {activeHeader.display_emoji}
             </div>
 
@@ -355,7 +355,7 @@ export function MessagesTab({
                   className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
                     activeHeader.is_partner_anonymous
                       ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
-                      : "bg-[#1ED760]/20 text-[#1ED760]"
+                      : "bg-[#1EC8FF]/20 text-[#1EC8FF]"
                   }`}
                 >
                   {activeHeader.is_partner_anonymous
@@ -379,7 +379,7 @@ export function MessagesTab({
         >
           <div className="text-center pb-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-[11px] text-zinc-400">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#1ED760]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1EC8FF]" />
               {activeHeader.is_partner_anonymous
                 ? "이 대화방은 발신자 익명이 철저히 보장됩니다"
                 : `${activeHeader.display_name}님에게는 '익명'으로만 표시돼요`}
@@ -430,7 +430,7 @@ export function MessagesTab({
                       <div
                         className={`px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                           msg.is_mine
-                            ? "rounded-[20px] rounded-tr-[6px] bg-[#1ED760] text-black font-semibold shadow-[0_4px_16px_rgba(30,215,96,0.22)]"
+                            ? "rounded-[20px] rounded-tr-[6px] bg-[#1EC8FF] text-black font-semibold shadow-[0_4px_16px_rgba(30,200,255,0.22)]"
                             : "rounded-[20px] rounded-tl-[6px] bg-[#20202B] text-white border border-white/10"
                         }`}
                       >
@@ -468,12 +468,12 @@ export function MessagesTab({
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder="메시지를 입력하세요..."
-            className="flex-1 rounded-full bg-white/[0.07] border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+            className="flex-1 rounded-full bg-white/[0.07] border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF]"
           />
           <button
             type="submit"
             disabled={sending || !inputText.trim()}
-            className="h-11 w-11 rounded-full bg-[#1ED760] text-black flex items-center justify-center shrink-0 hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all"
+            className="h-11 w-11 rounded-full bg-[#1EC8FF] text-black flex items-center justify-center shrink-0 hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all"
           >
             <Send className="w-4 h-4" />
           </button>
@@ -498,7 +498,7 @@ export function MessagesTab({
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
-          className="px-4 py-3 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_24px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 transition-all shrink-0"
+          className="px-4 py-3 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_8px_24px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all shrink-0"
         >
           <MessageSquarePlus className="w-4 h-4" />
           새 쪽지
@@ -524,7 +524,7 @@ export function MessagesTab({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="mt-2 px-5 py-2.5 rounded-full bg-[#1ED760] text-black text-xs font-black"
+            className="mt-2 px-5 py-2.5 rounded-full bg-[#1EC8FF] text-black text-xs font-black"
           >
             첫 익명 쪽지 보내기
           </button>
@@ -558,7 +558,7 @@ export function MessagesTab({
                   className={`relative w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 border ${
                     t.is_partner_anonymous
                       ? "bg-[#FF2E93]/15 border-[#FF2E93]/35"
-                      : "bg-[#1ED760]/15 border-[#1ED760]/35"
+                      : "bg-[#1EC8FF]/15 border-[#1EC8FF]/35"
                   }`}
                 >
                   {t.display_emoji}
@@ -577,7 +577,7 @@ export function MessagesTab({
                         className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
                           t.is_partner_anonymous
                             ? "bg-[#FF2E93]/20 text-[#FF7AB8]"
-                            : "bg-[#1ED760]/15 text-[#1ED760]"
+                            : "bg-[#1EC8FF]/15 text-[#1EC8FF]"
                         }`}
                       >
                         {t.is_partner_anonymous ? "익명 도착" : "익명 발신"}
@@ -630,7 +630,7 @@ export function MessagesTab({
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
                     받는 사람 화면에는{" "}
-                    <span className="text-[#1ED760] font-bold">익명</span>
+                    <span className="text-[#1EC8FF] font-bold">익명</span>
                     으로만 표시돼요! (게시판 닉네임도 비공개)
                   </p>
                 </div>
@@ -650,7 +650,7 @@ export function MessagesTab({
                       key={name}
                       type="button"
                       onClick={() => startChatWithMember(name)}
-                      className="py-3 px-2 rounded-2xl bg-white/[0.05] hover:bg-[#1ED760] hover:text-black border border-white/10 text-sm font-bold text-white transition-all active:scale-95"
+                      className="py-3 px-2 rounded-2xl bg-white/[0.05] hover:bg-[#1EC8FF] hover:text-black border border-white/10 text-sm font-bold text-white transition-all active:scale-95"
                     >
                       {name}
                     </button>

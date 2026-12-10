@@ -146,7 +146,7 @@ export default function AuthPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+          <div className="w-10 h-10 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
           <span className="font-display text-xs tracking-widest text-zinc-400 uppercase">
             {APP_TITLE}
           </span>
@@ -159,7 +159,7 @@ export default function AuthPage() {
     <main className="relative min-h-screen bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 py-8">
       {/* Spotify Year-End Ambient Neon Blobs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#1ED760]/20 blur-[120px] animate-pulse-glow" />
+        <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#1EC8FF]/20 blur-[120px] animate-pulse-glow" />
         <div className="absolute top-1/3 -right-28 w-96 h-96 rounded-full bg-[#FF2E93]/18 blur-[120px]" />
         <div className="absolute -bottom-24 left-1/4 w-96 h-96 rounded-full bg-[#00E5FF]/15 blur-[130px]" />
       </div>
@@ -170,7 +170,7 @@ export default function AuthPage() {
         preserveAspectRatio="none"
         viewBox="0 0 1200 800"
       >
-        <path d="M-100 650 Q 300 480, 650 620 T 1350 450" stroke="#1ED760" strokeWidth="18" fill="none" />
+        <path d="M-100 650 Q 300 480, 650 620 T 1350 450" stroke="#1EC8FF" strokeWidth="18" fill="none" />
         <path d="M-100 710 Q 300 540, 650 680 T 1350 510" stroke="#00E5FF" strokeWidth="10" fill="none" />
         <path d="M-100 180 Q 320 60, 700 190 T 1350 90" stroke="#FF2E93" strokeWidth="14" fill="none" />
       </svg>
@@ -182,8 +182,22 @@ export default function AuthPage() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center space-y-2.5"
         >
+          <div className="relative mx-auto mb-1 w-[76px] h-[76px] sm:w-[84px] sm:h-[84px]">
+            <div
+              aria-hidden
+              className="absolute inset-1 rounded-full bg-[#1EC8FF]/30 blur-2xl"
+            />
+            <img
+              src="/splash-character.png"
+              alt="2026 SPLASH 파도 캐릭터"
+              width={84}
+              height={90}
+              className="relative w-full h-full object-contain drop-shadow-[0_12px_28px_rgba(30,200,255,0.32)]"
+            />
+          </div>
+
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 backdrop-blur-md">
-            <Waves className="w-3.5 h-3.5 text-[#1ED760]" />
+            <Waves className="w-3.5 h-3.5 text-[#1EC8FF]" />
             <span className="font-display text-[11px] font-bold tracking-[0.16em] uppercase text-zinc-200">
               {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
             </span>
@@ -191,7 +205,7 @@ export default function AuthPage() {
 
           <h1 className="font-poster text-5xl sm:text-6xl font-extrabold tracking-tight leading-[0.94]">
             <span className="block text-white">2026</span>
-            <span className="block bg-gradient-to-r from-[#1ED760] via-[#00E5FF] to-[#FF2E93] bg-clip-text text-transparent">
+            <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#6FE9FF] bg-clip-text text-transparent">
               SPLASH
             </span>
           </h1>
@@ -218,7 +232,7 @@ export default function AuthPage() {
               }}
               className={`py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all ${
                 mode === "signup"
-                  ? "bg-[#1ED760] text-black shadow-[0_4px_20px_rgba(30,215,96,0.35)]"
+                  ? "bg-[#1EC8FF] text-black shadow-[0_4px_20px_rgba(30,200,255,0.35)]"
                   : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -251,7 +265,7 @@ export default function AuthPage() {
                   1. 본인 이름을 선택하세요 ({ALLOWED_MEMBERS.length}명 명단)
                 </label>
                 {selectedName && (
-                  <span className="text-xs font-extrabold text-[#1ED760]">
+                  <span className="text-xs font-extrabold text-[#1EC8FF]">
                     선택: {selectedName}
                   </span>
                 )}
@@ -267,7 +281,7 @@ export default function AuthPage() {
                       onClick={() => handleSelectName(item)}
                       className={`relative py-2.5 px-2 rounded-2xl text-sm font-bold transition-all border flex items-center justify-center gap-1 ${
                         isSelected
-                          ? "bg-[#1ED760] text-black border-[#1ED760] scale-[1.03] shadow-[0_6px_18px_rgba(30,215,96,0.35)]"
+                          ? "bg-[#1EC8FF] text-black border-[#1EC8FF] scale-[1.03] shadow-[0_6px_18px_rgba(30,200,255,0.35)]"
                           : item.registered
                           ? "bg-white/[0.06] text-white border-white/15 hover:bg-white/[0.12]"
                           : "bg-white/[0.025] text-zinc-300 border-white/[0.08] hover:border-white/25 hover:text-white"
@@ -278,7 +292,7 @@ export default function AuthPage() {
                         <span
                           title="가입 완료"
                           className={`w-1.5 h-1.5 rounded-full ${
-                            isSelected ? "bg-black" : "bg-[#1ED760]"
+                            isSelected ? "bg-black" : "bg-[#1EC8FF]"
                           }`}
                         />
                       )}
@@ -287,8 +301,8 @@ export default function AuthPage() {
                 })}
               </div>
               <p className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#1ED760]" />
-                초록 점이 표시된 이름은 이미 가입 완료된 멤버예요
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#1EC8FF]" />
+                파란 점이 표시된 이름은 이미 가입 완료된 멤버예요
               </p>
             </div>
 
@@ -351,7 +365,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 rounded-full font-black text-base tracking-tight bg-[#1ED760] text-black hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_10px_30px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+              className="w-full py-4 rounded-full font-black text-base tracking-tight bg-[#1EC8FF] text-black hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_10px_30px_rgba(30,200,255,0.35)] flex items-center justify-center gap-2"
             >
               {loading ? (
                 <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />

@@ -28,7 +28,7 @@ export function PinInput({
 
   const borderClass =
     matchState === "match"
-      ? "border-[#1ED760] bg-[#1ED760]/10 shadow-[0_0_16px_rgba(30,215,96,0.2)]"
+      ? "border-[#1EC8FF] bg-[#1EC8FF]/10 shadow-[0_0_16px_rgba(30,200,255,0.2)]"
       : matchState === "mismatch"
       ? "border-[#FF2E93] bg-[#FF2E93]/10"
       : "border-white/15 bg-white/[0.04]";
@@ -43,7 +43,7 @@ export function PinInput({
           <span
             className={`text-xs font-medium ${
               matchState === "match"
-                ? "text-[#1ED760]"
+                ? "text-[#1EC8FF]"
                 : matchState === "mismatch"
                 ? "text-[#FF2E93]"
                 : "text-zinc-500"
@@ -79,7 +79,7 @@ export function PinInput({
               key={idx}
               className={`h-14 rounded-2xl border-2 flex items-center justify-center transition-all duration-200 ${
                 active
-                  ? "border-[#1ED760] bg-[#1ED760]/10 scale-[1.03] shadow-[0_0_20px_rgba(30,215,96,0.25)]"
+                  ? "border-[#1EC8FF] bg-[#1EC8FF]/10 scale-[1.03] shadow-[0_0_20px_rgba(30,200,255,0.25)]"
                   : borderClass
               }`}
             >

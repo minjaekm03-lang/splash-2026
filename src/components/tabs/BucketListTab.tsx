@@ -129,7 +129,7 @@ export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
       {/* Hero + Inline Composer */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-[28px] bg-gradient-to-br from-[#00E5FF]/22 via-[#1ED760]/16 to-[#14141C] border border-white/12 p-5 space-y-4"
+        className="rounded-[28px] bg-gradient-to-br from-[#00E5FF]/22 via-[#1EC8FF]/16 to-[#14141C] border border-white/12 p-5 space-y-4"
       >
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-[#00E5FF]">
@@ -153,7 +153,7 @@ export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
               onClick={() => setCategory(cat)}
               className={`px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all ${
                 category === cat
-                  ? "bg-[#1ED760] text-black border-[#1ED760] shadow-[0_4px_14px_rgba(30,215,96,0.3)]"
+                  ? "bg-[#1EC8FF] text-black border-[#1EC8FF] shadow-[0_4px_14px_rgba(30,200,255,0.3)]"
                   : "bg-black/40 text-zinc-300 border-white/12 hover:text-white"
               }`}
             >
@@ -235,7 +235,7 @@ export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
                 animate={{ opacity: 1, y: 0 }}
                 className={`rounded-[24px] p-4 border flex items-center justify-between gap-3 transition-all ${
                   isTop1
-                    ? "bg-gradient-to-r from-[#FFD600]/16 via-[#1ED760]/10 to-[#14141C] border-[#FFD600]/45 shadow-[0_10px_28px_rgba(255,214,0,0.14)]"
+                    ? "bg-gradient-to-r from-[#FFD600]/16 via-[#1EC8FF]/10 to-[#14141C] border-[#FFD600]/45 shadow-[0_10px_28px_rgba(255,214,0,0.14)]"
                     : "bg-[#14141C] border-white/10"
                 }`}
               >
@@ -275,7 +275,7 @@ export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
                     onClick={() => handleToggleVote(item.id)}
                     className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 border active:scale-95 transition-all ${
                       item.voted_by_me
-                        ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_4px_16px_rgba(30,215,96,0.35)]"
+                        ? "bg-[#1EC8FF] border-[#1EC8FF] text-black shadow-[0_4px_16px_rgba(30,200,255,0.35)]"
                         : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-zinc-200"
                     }`}
                   >

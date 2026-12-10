@@ -13,9 +13,9 @@ interface RandomSeatTeamStageProps {
 const TEAM_COLORS = [
   {
     name: "TEAM 1",
-    gradient: "from-[#1ED760]/28 via-[#1ED760]/10 to-[#14141C]",
-    border: "border-[#1ED760]/45",
-    badge: "bg-[#1ED760] text-black",
+    gradient: "from-[#1EC8FF]/28 via-[#1EC8FF]/10 to-[#14141C]",
+    border: "border-[#1EC8FF]/45",
+    badge: "bg-[#1EC8FF] text-black",
   },
   {
     name: "TEAM 2",
@@ -86,7 +86,7 @@ export function RandomSeatTeamStage({
           particleCount: 70,
           spread: 70,
           origin: { y: 0.55 },
-          colors: ["#1ED760", "#00E5FF", "#FFD600", "#FF2E93"],
+          colors: ["#1EC8FF", "#00E5FF", "#FFD600", "#FF2E93"],
         });
       }
     }, 70);
@@ -141,11 +141,11 @@ export function RandomSeatTeamStage({
                     onClick={() => toggleMember(name)}
                     className={`py-2 px-2 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1 transition-all ${
                       isOn
-                        ? "bg-[#1ED760]/18 border-[#1ED760]/50 text-white"
+                        ? "bg-[#1EC8FF]/18 border-[#1EC8FF]/50 text-white"
                         : "bg-white/[0.03] border-white/10 text-zinc-500 line-through"
                     }`}
                   >
-                    {isOn && <Check className="w-3 h-3 text-[#1ED760]" />}
+                    {isOn && <Check className="w-3 h-3 text-[#1EC8FF]" />}
                     {name}
                   </button>
                 );
@@ -163,7 +163,7 @@ export function RandomSeatTeamStage({
                 onClick={() => setMode("teams")}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 transition-all ${
                   mode === "teams"
-                    ? "bg-[#1ED760] text-black"
+                    ? "bg-[#1EC8FF] text-black"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -208,7 +208,7 @@ export function RandomSeatTeamStage({
             type="button"
             disabled={selected.length < 2 || shuffling}
             onClick={runShuffle}
-            className="w-full sm:w-auto px-6 py-3 rounded-full bg-gradient-to-r from-[#1ED760] to-[#00E5FF] text-black font-black text-sm flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 disabled:opacity-45 transition-all"
+            className="w-full sm:w-auto px-6 py-3 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#00E5FF] text-black font-black text-sm flex items-center justify-center gap-2 shadow-[0_8px_28px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 disabled:opacity-45 transition-all"
           >
             <Shuffle className={`w-4 h-4 ${shuffling ? "animate-spin" : ""}`} />
             {shuffling

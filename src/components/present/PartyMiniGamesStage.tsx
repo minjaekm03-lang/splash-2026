@@ -51,8 +51,8 @@ const CARD_STYLE_MAP: Record<
     gradient: "from-[#FFD600]/26 via-[#F97316]/18 to-[#14141C]",
   },
   "단체 건배": {
-    color: "#1ED760",
-    gradient: "from-[#1ED760]/28 via-[#00C896]/18 to-[#14141C]",
+    color: "#1EC8FF",
+    gradient: "from-[#1EC8FF]/28 via-[#00B3E6]/18 to-[#14141C]",
   },
 };
 
@@ -469,7 +469,7 @@ export function PartyMiniGamesStage({
 
       {/* Save Toast */}
       {saveToast && (
-        <div className="rounded-2xl bg-[#1ED760] text-black px-4 py-2.5 text-xs font-black text-center flex items-center justify-center gap-1.5">
+        <div className="rounded-2xl bg-[#1EC8FF] text-black px-4 py-2.5 text-xs font-black text-center flex items-center justify-center gap-1.5">
           <Check className="w-4 h-4" />
           {saveToast}
         </div>
@@ -540,7 +540,7 @@ export function PartyMiniGamesStage({
                   <button
                     type="submit"
                     disabled={savingConfig || !newCardText.trim()}
-                    className="px-4 py-2.5 rounded-xl bg-[#1ED760] text-black font-black text-xs flex items-center gap-1 shrink-0 disabled:opacity-40"
+                    className="px-4 py-2.5 rounded-xl bg-[#1EC8FF] text-black font-black text-xs flex items-center gap-1 shrink-0 disabled:opacity-40"
                   >
                     <Plus className="w-4 h-4" />
                     추가
@@ -594,7 +594,7 @@ export function PartyMiniGamesStage({
                 <button
                   type="submit"
                   disabled={savingConfig || !newBombTopic.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-[#1ED760] text-black font-black text-xs flex items-center gap-1 shrink-0 disabled:opacity-40"
+                  className="px-4 py-2.5 rounded-xl bg-[#1EC8FF] text-black font-black text-xs flex items-center gap-1 shrink-0 disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4" />
                   추가
@@ -800,7 +800,7 @@ export function PartyMiniGamesStage({
                   >
                     {soundOn ? (
                       <>
-                        <Volume2 className="w-3.5 h-3.5 text-[#1ED760]" />
+                        <Volume2 className="w-3.5 h-3.5 text-[#1EC8FF]" />
                         소리 ON
                       </>
                     ) : (

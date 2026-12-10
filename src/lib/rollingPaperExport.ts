@@ -10,7 +10,7 @@ interface ExportSlipStyle {
 
 const EXPORT_SLIPS: readonly ExportSlipStyle[] = [
   {
-    bg: "#1ED760",
+    bg: "#1EC8FF",
     ink: "#09090B",
     subInk: "#093B1B",
     tape: "rgba(255,255,255,0.42)",
@@ -48,7 +48,7 @@ const EXPORT_SLIPS: readonly ExportSlipStyle[] = [
     bg: "#1D1D27",
     ink: "#FFFFFF",
     subInk: "#A1A1AA",
-    tape: "rgba(30,215,96,0.62)",
+    tape: "rgba(30,200,255,0.62)",
     border: "rgba(255,255,255,0.18)",
   },
 ];
@@ -199,7 +199,7 @@ export async function downloadRollingPaperImage(options: {
   ctx.fillRect(0, 0, WIDTH, 600);
 
   const glow2 = ctx.createRadialGradient(120, HEIGHT - 120, 20, 120, HEIGHT - 120, 440);
-  glow2.addColorStop(0, "rgba(30,215,96,0.2)");
+  glow2.addColorStop(0, "rgba(30,200,255,0.2)");
   glow2.addColorStop(1, "rgba(14,14,20,0)");
   ctx.fillStyle = glow2;
   ctx.fillRect(0, HEIGHT - 600, WIDTH, 600);
@@ -208,7 +208,7 @@ export async function downloadRollingPaperImage(options: {
   const topGrad = ctx.createLinearGradient(0, 0, WIDTH, 0);
   topGrad.addColorStop(0, accentColor);
   topGrad.addColorStop(0.55, "#00E5FF");
-  topGrad.addColorStop(1, "#1ED760");
+  topGrad.addColorStop(1, "#1EC8FF");
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, WIDTH, 10);
 
@@ -308,7 +308,7 @@ export async function downloadRollingPaperImage(options: {
   ctx.font = `700 20px ${FONT_FAMILY}`;
   ctx.fillText("2026 SPLASH · 수영모임 송년회 어워즈", PAD_X, HEIGHT - 44);
   ctx.textAlign = "right";
-  ctx.fillStyle = "#1ED760";
+  ctx.fillStyle = "#1EC8FF";
   ctx.font = `800 20px ${FONT_FAMILY}`;
   ctx.fillText("2026.12.18 산카이 숙대입구점", WIDTH - PAD_X, HEIGHT - 44);
   ctx.textAlign = "left";

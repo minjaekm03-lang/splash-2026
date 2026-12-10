@@ -118,10 +118,10 @@ export interface CardPalette {
 export const SPOTIFY_PALETTES: readonly CardPalette[] = [
   {
     id: 0,
-    name: "Spotify Pulse",
-    gradient: "from-[#1ED760] via-[#00D2A0] to-[#0B3B2E]",
-    accent: "#1ED760",
-    glow: "rgba(30, 215, 96, 0.35)",
+    name: "Neon Wave",
+    gradient: "from-[#2B8CFF] via-[#1EC8FF] to-[#072A45]",
+    accent: "#1EC8FF",
+    glow: "rgba(30, 200, 255, 0.35)",
     textOnAccent: "#09090B",
     patternColor: "rgba(9, 9, 11, 0.14)",
   },

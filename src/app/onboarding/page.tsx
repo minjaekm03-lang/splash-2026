@@ -194,7 +194,7 @@ export default function OnboardingPage() {
         particleCount: 90,
         spread: 75,
         origin: { y: 0.55 },
-        colors: ["#1ED760", "#00E5FF", "#FFD600", "#FF2E93", "#FFFFFF"],
+        colors: ["#1EC8FF", "#00E5FF", "#FFD600", "#FF2E93", "#FFFFFF"],
       });
     } catch {
       clearInterval(interval);
@@ -207,7 +207,7 @@ export default function OnboardingPage() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
-        <div className="w-9 h-9 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+        <div className="w-9 h-9 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -225,7 +225,7 @@ export default function OnboardingPage() {
     <main className="relative min-h-screen bg-[#0B0B0E] noise-overlay px-4 py-8 sm:py-12 overflow-hidden flex items-center justify-center">
       <div className="pointer-events-none fixed inset-0">
         <div className="absolute -top-20 right-0 w-80 h-80 rounded-full bg-[#00E5FF]/20 blur-[120px]" />
-        <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-[#1ED760]/18 blur-[130px]" />
+        <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full bg-[#1EC8FF]/18 blur-[130px]" />
       </div>
 
       <AnimatePresence mode="wait">
@@ -238,13 +238,13 @@ export default function OnboardingPage() {
             className="relative z-10 w-full max-w-4xl mx-auto space-y-6"
           >
             <div className="text-center space-y-2.5">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.06] border border-white/15 text-xs font-extrabold text-[#1ED760]">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.06] border border-white/15 text-xs font-extrabold text-[#1EC8FF]">
                 {manitoLocked
                   ? "프로필 카드 작성 · 마니또는 추후 공개"
                   : "STEP 1 / 2 · 프로필 카드 작성"}
               </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-                환영해요, <span className="text-[#1ED760]">{user.name}</span>님!
+                환영해요, <span className="text-[#1EC8FF]">{user.name}</span>님!
               </h1>
               <p className="text-sm text-zinc-400 max-w-md mx-auto">
                 {manitoLocked ? (
@@ -270,14 +270,14 @@ export default function OnboardingPage() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-zinc-400">프로필 완성도</span>
-                    <span className="text-[#1ED760]">{filledCount} / 6</span>
+                    <span className="text-[#1EC8FF]">{filledCount} / 6</span>
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
                       <div
                         key={i}
                         className={`h-1.5 rounded-full transition-all duration-300 ${
-                          i < filledCount ? "bg-[#1ED760]" : "bg-white/10"
+                          i < filledCount ? "bg-[#1EC8FF]" : "bg-white/10"
                         }`}
                       />
                     ))}
@@ -297,7 +297,7 @@ export default function OnboardingPage() {
                         onClick={handleRandomNickname}
                         className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 flex items-center gap-1 transition-colors"
                       >
-                        <Dices className="w-3.5 h-3.5 text-[#1ED760]" />
+                        <Dices className="w-3.5 h-3.5 text-[#1EC8FF]" />
                         랜덤 추천
                       </button>
                     </div>
@@ -308,7 +308,7 @@ export default function OnboardingPage() {
                       value={nickname}
                       onChange={(e) => handleNicknameChange(e.target.value)}
                       placeholder="익명 게시판에서 쓸 닉네임 (2~14자)"
-                      className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-3 text-sm font-bold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+                      className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-3 text-sm font-bold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF]"
                     />
 
                     <p className="text-[11px] font-semibold text-[#FFD600] flex items-center gap-1">
@@ -320,14 +320,14 @@ export default function OnboardingPage() {
                   {/* MBTI + Birth Year Row */}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-sm font-extrabold text-[#1ED760]">
+                      <label className="flex items-center gap-1.5 text-sm font-extrabold text-[#1EC8FF]">
                         <User className="w-4 h-4" />
                         MBTI
                       </label>
                       <select
                         value={mbti}
                         onChange={(e) => setMbti(e.target.value)}
-                        className="w-full rounded-2xl bg-[#1C1C26] border border-white/12 px-3.5 py-3.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                        className="w-full rounded-2xl bg-[#1C1C26] border border-white/12 px-3.5 py-3.5 text-sm font-bold text-white focus:outline-none focus:border-[#1EC8FF]"
                       >
                         <option value="">선택하세요</option>
                         {MBTI_TYPES.map((type) => (
@@ -339,13 +339,13 @@ export default function OnboardingPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-sm font-extrabold text-[#1ED760]">
+                      <label className="flex items-center gap-1.5 text-sm font-extrabold text-[#1EC8FF]">
                         출생연도 (몇년생)
                       </label>
                       <select
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
-                        className="w-full rounded-2xl bg-[#1C1C26] border border-white/12 px-3.5 py-3.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                        className="w-full rounded-2xl bg-[#1C1C26] border border-white/12 px-3.5 py-3.5 text-sm font-bold text-white focus:outline-none focus:border-[#1EC8FF]"
                       >
                         <option value="">몇년생 선택</option>
                         {BIRTH_YEARS.map((y) => (
@@ -412,7 +412,7 @@ export default function OnboardingPage() {
                 <button
                   type="submit"
                   disabled={saving || filledCount < 6}
-                  className="w-full py-4 rounded-full font-black text-base bg-[#1ED760] text-black hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_10px_30px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+                  className="w-full py-4 rounded-full font-black text-base bg-[#1EC8FF] text-black hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_10px_30px_rgba(30,200,255,0.35)] flex items-center justify-center gap-2"
                 >
                   {saving ? (
                     <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />
@@ -453,7 +453,7 @@ export default function OnboardingPage() {
                   onClick={() => setPreviewFlipped((f) => !f)}
                   className="px-4 py-2 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-xs font-bold text-zinc-200 flex items-center gap-1.5 transition-colors"
                 >
-                  <RotateCw className="w-3.5 h-3.5 text-[#1ED760]" />
+                  <RotateCw className="w-3.5 h-3.5 text-[#1EC8FF]" />
                   카드 {previewFlipped ? "앞면" : "뒷면"} 미리보기
                 </button>
               </div>
@@ -489,7 +489,7 @@ export default function OnboardingPage() {
               <div
                 className={`relative rounded-[28px] p-8 border transition-all overflow-hidden ${
                   manitoReceiver
-                    ? "bg-gradient-to-br from-[#1ED760] via-[#00D2A0] to-[#0B3B2E] border-white/30 shadow-[0_18px_50px_rgba(30,215,96,0.4)]"
+                    ? "bg-gradient-to-br from-[#2B8CFF] via-[#1EC8FF] to-[#072A45] border-white/30 shadow-[0_18px_50px_rgba(30,200,255,0.4)]"
                     : "bg-gradient-to-br from-white/[0.07] to-white/[0.02] border-white/15"
                 }`}
               >
@@ -552,7 +552,7 @@ export default function OnboardingPage() {
                   <button
                     type="button"
                     onClick={() => router.replace("/home")}
-                    className="w-full py-4 rounded-full bg-[#1ED760] text-black font-black text-base hover:brightness-110 active:scale-[0.98] transition-all shadow-[0_10px_30px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+                    className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base hover:brightness-110 active:scale-[0.98] transition-all shadow-[0_10px_30px_rgba(30,200,255,0.35)] flex items-center justify-center gap-2"
                   >
                     2026 SPLASH 입장하기
                     <ArrowRight className="w-4 h-4" />

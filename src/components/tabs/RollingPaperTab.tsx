@@ -33,13 +33,13 @@ const SPOTIFY_SLIPS: readonly SpotifySlipTheme[] = [
   {
     id: 0,
     name: "스포티파이 그린",
-    bg: "#1ED760",
+    bg: "#1EC8FF",
     ink: "#09090B",
     subInk: "#093B1B",
     border: "rgba(9,9,11,0.16)",
     tapeBg: "rgba(255, 255, 255, 0.34)",
     foldBg: "#149E45",
-    swatch: "#1ED760",
+    swatch: "#1EC8FF",
   },
   {
     id: 1,
@@ -92,7 +92,7 @@ const SPOTIFY_SLIPS: readonly SpotifySlipTheme[] = [
     ink: "#FFFFFF",
     subInk: "#A1A1AA",
     border: "rgba(255,255,255,0.18)",
-    tapeBg: "rgba(30, 215, 96, 0.58)",
+    tapeBg: "rgba(30, 200, 255, 0.58)",
     foldBg: "#2E2E3D",
     isGrid: true,
     swatch: "#1D1D27",
@@ -275,7 +275,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                   setError("");
                   setComposeOpen(true);
                 }}
-                className="px-4 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_6px_22px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 transition-all"
+                className="px-4 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_6px_22px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
               >
                 <PenLine className="w-4 h-4" />
                 메모 붙이기
@@ -293,7 +293,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
           />
           <div
             className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full blur-[120px] opacity-15"
-            style={{ backgroundColor: "#1ED760" }}
+            style={{ backgroundColor: "#1EC8FF" }}
           />
 
           {/* Top Gradient Edge Strip */}
@@ -354,7 +354,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                     setColorIndex(0);
                     setComposeOpen(true);
                   }}
-                  className="mt-2 px-6 py-3 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm hover:brightness-110 transition-all"
+                  className="mt-2 px-6 py-3 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm hover:brightness-110 transition-all"
                 >
                   첫 메모 붙이기
                 </button>
@@ -596,7 +596,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                 <button
                   type="submit"
                   disabled={submitting || !content.trim()}
-                  className="w-full py-4 rounded-full bg-[#1ED760] text-black font-black text-base shadow-[0_10px_30px_rgba(30,215,96,0.4)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
+                  className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base shadow-[0_10px_30px_rgba(30,200,255,0.4)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
                   {submitting ? "붙이는 중..." : "롤링페이퍼에 붙이기"}
                 </button>
@@ -614,9 +614,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
   return (
     <div className="space-y-5 pb-8">
       {/* Header Banner */}
-      <div className="rounded-[28px] bg-gradient-to-br from-[#1ED760]/22 via-[#7C3AED]/18 to-[#14141A] border border-white/12 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-[28px] bg-gradient-to-br from-[#1EC8FF]/22 via-[#7C3AED]/18 to-[#14141A] border border-white/12 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="font-display text-[11px] font-extrabold tracking-[0.16em] uppercase text-[#1ED760]">
+          <div className="font-display text-[11px] font-extrabold tracking-[0.16em] uppercase text-[#1EC8FF]">
             2026 SPLASH · {totalNotes} NOTES
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">
@@ -636,7 +636,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
         <button
           type="button"
           onClick={() => openMemberWall(currentUser.name)}
-          className="px-4 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 transition-all shrink-0 flex items-center gap-1 shadow-[0_6px_22px_rgba(30,215,96,0.35)]"
+          className="px-4 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 transition-all shrink-0 flex items-center gap-1 shadow-[0_6px_22px_rgba(30,200,255,0.35)]"
         >
           내 롤링페이퍼 ({counts[currentUser.name] || 0})
           <ArrowUpRight className="w-4 h-4" />

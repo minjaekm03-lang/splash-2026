@@ -152,7 +152,7 @@ export default function PresentPage() {
       particleCount: 95,
       spread: 80,
       origin: { y: 0.55 },
-      colors: ["#FFD600", "#1ED760", "#00E5FF", "#FF2E93", "#FFFFFF"],
+      colors: ["#FFD600", "#1EC8FF", "#00E5FF", "#FF2E93", "#FFFFFF"],
     });
     setTimeout(() => {
       confetti({
@@ -160,7 +160,7 @@ export default function PresentPage() {
         angle: 60,
         spread: 60,
         origin: { x: 0.1, y: 0.6 },
-        colors: ["#FFD600", "#1ED760", "#00E5FF"],
+        colors: ["#FFD600", "#1EC8FF", "#00E5FF"],
       });
       confetti({
         particleCount: 55,
@@ -314,7 +314,7 @@ export default function PresentPage() {
                       key={idx}
                       className={`h-14 rounded-2xl border-2 flex items-center justify-center font-display text-2xl font-black transition-all ${
                         char
-                          ? "border-[#1ED760] bg-[#1ED760]/12 text-white shadow-[0_0_16px_rgba(30,215,96,0.2)]"
+                          ? "border-[#1EC8FF] bg-[#1EC8FF]/12 text-white shadow-[0_0_16px_rgba(30,200,255,0.2)]"
                           : active
                           ? "border-white/50 bg-white/[0.06] text-zinc-500"
                           : "border-white/12 bg-white/[0.03] text-zinc-600"
@@ -341,7 +341,7 @@ export default function PresentPage() {
                   }
                 }}
                 placeholder="키보드로 숫자 4자리 직접 입력 또는 아래 버튼 터치"
-                className="w-full text-center rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs text-zinc-300 placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+                className="w-full text-center rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs text-zinc-300 placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF]"
               />
             </div>
 
@@ -397,7 +397,7 @@ export default function PresentPage() {
             <button
               type="submit"
               disabled={unlocking || passcode.length < 4}
-              className="w-full py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all shadow-[0_10px_28px_rgba(30,215,96,0.35)] flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all shadow-[0_10px_28px_rgba(30,200,255,0.35)] flex items-center justify-center gap-2"
             >
               {unlocking ? (
                 <span className="w-5 h-5 rounded-full border-2 border-black border-t-transparent animate-spin" />
@@ -465,7 +465,7 @@ export default function PresentPage() {
             }}
             className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-black flex items-center gap-1 transition-all whitespace-nowrap ${
               stageMode === "awards"
-                ? "bg-[#1ED760] text-black shadow-md"
+                ? "bg-[#1EC8FF] text-black shadow-md"
                 : "text-zinc-300 hover:text-white"
             }`}
           >
@@ -533,7 +533,7 @@ export default function PresentPage() {
                 idx === slideIndex
                   ? "bg-white shadow-[0_0_12px_white]"
                   : idx < slideIndex
-                  ? "bg-[#1ED760]"
+                  ? "bg-[#1EC8FF]"
                   : "bg-white/15 hover:bg-white/30"
               }`}
             />
@@ -566,7 +566,7 @@ export default function PresentPage() {
               exit={{ opacity: 0, y: -24 }}
               className="text-center space-y-8 py-12"
             >
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs sm:text-sm font-extrabold text-[#1ED760]">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs sm:text-sm font-extrabold text-[#1EC8FF]">
                 <Sparkles className="w-4 h-4" />
                 {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
               </div>
@@ -574,7 +574,7 @@ export default function PresentPage() {
               <div className="space-y-3">
                 <h1 className="font-poster text-6xl sm:text-8xl font-extrabold leading-[0.9] tracking-tight">
                   <span className="block text-white">2026</span>
-                  <span className="block bg-gradient-to-r from-[#1ED760] via-[#00E5FF] to-[#FFD600] bg-clip-text text-transparent">
+                  <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
                     SPLASH
                   </span>
                 </h1>
@@ -587,7 +587,7 @@ export default function PresentPage() {
                 <button
                   type="button"
                   onClick={handleAdvance}
-                  className="px-10 py-5 rounded-full bg-[#1ED760] text-black font-black text-lg sm:text-xl hover:brightness-110 active:scale-95 transition-all shadow-[0_14px_45px_rgba(30,215,96,0.45)] flex items-center gap-2"
+                  className="px-10 py-5 rounded-full bg-[#1EC8FF] text-black font-black text-lg sm:text-xl hover:brightness-110 active:scale-95 transition-all shadow-[0_14px_45px_rgba(30,200,255,0.45)] flex items-center gap-2"
                 >
                   <PartyPopper className="w-6 h-6" />
                   시상식 시작하기
@@ -661,7 +661,7 @@ export default function PresentPage() {
               <button
                 type="button"
                 onClick={handleAdvance}
-                className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,215,96,0.4)] flex items-center gap-1.5"
+                className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,200,255,0.4)] flex items-center gap-1.5"
               >
                 {revealButtonLabel()}
                 {revealStage >= 3 && slideIndex < results.length - 1 && (

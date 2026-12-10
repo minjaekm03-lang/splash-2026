@@ -53,7 +53,7 @@ export function ManitoRevealStage({ assignments }: ManitoRevealStageProps) {
       particleCount: 80,
       spread: 75,
       origin: { y: 0.55 },
-      colors: ["#FFD600", "#1ED760", "#00E5FF", "#FF2E93", "#FFFFFF"],
+      colors: ["#FFD600", "#1EC8FF", "#00E5FF", "#FF2E93", "#FFFFFF"],
     });
   }, []);
 
@@ -131,7 +131,7 @@ export function ManitoRevealStage({ assignments }: ManitoRevealStageProps) {
           onClick={() => setShowAllBoard((v) => !v)}
           className="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-extrabold text-zinc-100 inline-flex items-center gap-1.5 transition-all"
         >
-          <Grid className="w-3.5 h-3.5 text-[#1ED760]" />
+          <Grid className="w-3.5 h-3.5 text-[#1EC8FF]" />
           {showAllBoard ? "한 명씩 공개로 돌아가기" : "전체 매칭표 한눈에 보기"}
         </button>
       </div>
@@ -151,7 +151,7 @@ export function ManitoRevealStage({ assignments }: ManitoRevealStageProps) {
                 i === index
                   ? "bg-[#FFD600] shadow-[0_0_10px_#FFD600]"
                   : revealedSet.has(i)
-                  ? "bg-[#1ED760]"
+                  ? "bg-[#1EC8FF]"
                   : "bg-white/15 hover:bg-white/30"
               }`}
             />
@@ -311,7 +311,7 @@ export function ManitoRevealStage({ assignments }: ManitoRevealStageProps) {
               onClick={handleAdvance}
               className={`px-6 sm:px-8 py-2.5 rounded-full font-black text-sm sm:text-base active:scale-95 transition-all flex items-center gap-1.5 ${
                 revealed
-                  ? "bg-[#1ED760] text-black shadow-[0_8px_28px_rgba(30,215,96,0.4)]"
+                  ? "bg-[#1EC8FF] text-black shadow-[0_8px_28px_rgba(30,200,255,0.4)]"
                   : "bg-[#FFD600] text-black shadow-[0_8px_28px_rgba(255,214,0,0.4)]"
               }`}
             >

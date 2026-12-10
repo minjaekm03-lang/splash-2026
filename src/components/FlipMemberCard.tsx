@@ -254,7 +254,7 @@ export function FlipMemberCard({
                 e.stopPropagation();
                 onSendMessage(member.name);
               }}
-              className="w-full py-2 sm:py-2.5 rounded-full font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 bg-[#1ED760] text-black hover:brightness-110 shadow-[0_6px_20px_rgba(30,215,96,0.3)] shrink-0 whitespace-nowrap"
+              className="w-full py-2 sm:py-2.5 rounded-full font-bold text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 bg-[#1EC8FF] text-black hover:brightness-110 shadow-[0_6px_20px_rgba(30,200,255,0.3)] shrink-0 whitespace-nowrap"
             >
               <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
               익명 쪽지 보내기

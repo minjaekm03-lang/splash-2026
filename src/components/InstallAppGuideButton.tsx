@@ -63,7 +63,7 @@ export function InstallAppGuideButton() {
         className="w-full rounded-[20px] bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 px-4 py-3 flex items-center justify-between gap-3 transition-all text-left"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#1ED760]/15 border border-[#1ED760]/40 flex items-center justify-center text-[#1ED760] shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#1EC8FF]/15 border border-[#1EC8FF]/40 flex items-center justify-center text-[#1EC8FF] shrink-0">
             <Smartphone className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -98,7 +98,7 @@ export function InstallAppGuideButton() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-black text-[#1ED760] tracking-wider">
+                  <div className="text-[11px] font-black text-[#1EC8FF] tracking-wider">
                     HOME SCREEN APP
                   </div>
                   <h3 className="text-lg sm:text-xl font-black text-white mt-0.5">
@@ -126,7 +126,7 @@ export function InstallAppGuideButton() {
                 <button
                   type="button"
                   onClick={handleDirectInstall}
-                  className="w-full py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-95 transition-all"
+                  className="w-full py-3.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_24px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
                 >
                   <Download className="w-4 h-4" />
                   지금 바로 홈 화면에 설치하기
@@ -151,7 +151,7 @@ export function InstallAppGuideButton() {
                   onClick={() => setOsTab("android")}
                   className={`py-2 rounded-full text-xs font-black transition-all ${
                     osTab === "android"
-                      ? "bg-[#1ED760] text-black"
+                      ? "bg-[#1EC8FF] text-black"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -208,7 +208,7 @@ export function InstallAppGuideButton() {
                       key={item.step}
                       className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-start gap-3"
                     >
-                      <span className="w-6 h-6 rounded-lg bg-[#1ED760] text-black font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-6 h-6 rounded-lg bg-[#1EC8FF] text-black font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {item.step}
                       </span>
                       <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed font-medium">

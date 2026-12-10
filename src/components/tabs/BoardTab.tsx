@@ -267,7 +267,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
           value={newContent}
           onChange={(e) => setNewContent(e.target.value)}
           placeholder={`${currentUser.nickname}(으)로 지금 떠오르는 얘기를 가볍게 남겨보세요...`}
-          className="w-full rounded-2xl bg-black/35 border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] resize-none"
+          className="w-full rounded-2xl bg-black/35 border border-white/12 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF] resize-none"
         />
 
         {/* Attached Photo Preview */}
@@ -311,12 +311,12 @@ export function BoardTab({ currentUser }: BoardTabProps) {
             >
               {uploadingImage ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1ED760]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1EC8FF]" />
                   올리는 중...
                 </>
               ) : (
                 <>
-                  <ImagePlus className="w-3.5 h-3.5 text-[#1ED760]" />
+                  <ImagePlus className="w-3.5 h-3.5 text-[#1EC8FF]" />
                   {uploadedImageUrl ? "사진 변경" : "사진 첨부"}
                 </>
               )}
@@ -348,7 +348,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
               (!newContent.trim() && !uploadedImageUrl)
             }
             onClick={() => setPostEmojiOpen(false)}
-            className="px-5 py-2.5 rounded-full bg-[#1ED760] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all shadow-[0_6px_20px_rgba(30,215,96,0.3)]"
+            className="px-5 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all shadow-[0_6px_20px_rgba(30,200,255,0.3)]"
           >
             {submitting ? "올리는 중..." : "익명으로 올리기"}
           </button>
@@ -431,7 +431,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                             {post.author_nickname}
                           </span>
                           {post.is_mine && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] font-bold">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-bold">
                               나
                             </span>
                           )}
@@ -524,7 +524,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                                     {comment.author_nickname}
                                   </span>
                                   {comment.is_mine && (
-                                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] font-bold">
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-bold">
                                       나
                                     </span>
                                   )}
@@ -564,7 +564,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                             </div>
 
                             {replies.length > 0 && (
-                              <div className="pl-4 sm:pl-6 space-y-1.5 border-l-2 border-[#1ED760]/35 ml-3">
+                              <div className="pl-4 sm:pl-6 space-y-1.5 border-l-2 border-[#1EC8FF]/35 ml-3">
                                 {replies.map((reply) => (
                                   <div
                                     key={reply.id}
@@ -572,13 +572,13 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-1.5 flex-wrap">
-                                        <CornerDownRight className="w-3 h-3 text-[#1ED760]" />
+                                        <CornerDownRight className="w-3 h-3 text-[#1EC8FF]" />
                                         <span className="text-xs">{reply.author_emoji}</span>
                                         <span className="text-[11px] font-extrabold text-zinc-100">
                                           {reply.author_nickname}
                                         </span>
                                         {reply.is_mine && (
-                                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1ED760]/20 text-[#1ED760] font-bold">
+                                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-bold">
                                             나
                                           </span>
                                         )}
@@ -665,12 +665,12 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                             ? `${activeReply.author_nickname}님에게 대댓글...`
                             : "익명 댓글 달기..."
                         }
-                        className="flex-1 min-w-0 rounded-full bg-white/[0.06] border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760]"
+                        className="flex-1 min-w-0 rounded-full bg-white/[0.06] border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF]"
                       />
                       <button
                         type="submit"
                         disabled={savingPostId === post.id || !inputValue.trim()}
-                        className="h-9 w-9 rounded-full bg-[#1ED760] text-black flex items-center justify-center shrink-0 hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all"
+                        className="h-9 w-9 rounded-full bg-[#1EC8FF] text-black flex items-center justify-center shrink-0 hover:brightness-110 active:scale-95 disabled:opacity-40 transition-all"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>

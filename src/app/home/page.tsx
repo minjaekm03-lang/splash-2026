@@ -323,7 +323,7 @@ export default function HomePage() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0B0B0E]">
-        <div className="w-9 h-9 rounded-full border-2 border-[#1ED760] border-t-transparent animate-spin" />
+        <div className="w-9 h-9 rounded-full border-2 border-[#1EC8FF] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -354,7 +354,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#0B0B0E] noise-overlay text-white pb-20 sm:pb-24">
       {/* Subtle Ambient Background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#1ED760]/10 blur-[130px]" />
+        <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-[#1EC8FF]/10 blur-[130px]" />
         <div className="absolute top-1/2 -right-32 w-96 h-96 rounded-full bg-[#FF2E93]/10 blur-[130px]" />
       </div>
 
@@ -372,11 +372,17 @@ export default function HomePage() {
             className="flex items-center gap-2 shrink-0 text-left group active:scale-95 transition-transform"
             aria-label="메인 화면으로 이동"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1ED760] to-[#00E5FF] flex items-center justify-center text-black font-poster font-extrabold text-xs sm:text-sm shadow-[0_0_20px_rgba(30,215,96,0.35)] shrink-0 group-hover:brightness-110 transition-all">
-              26
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl overflow-hidden ring-1 ring-white/15 shadow-[0_0_18px_rgba(30,200,255,0.35)] shrink-0 group-hover:brightness-110 transition-all">
+              <img
+                src="/splash-character.png"
+                alt=""
+                width={36}
+                height={36}
+                className="w-full h-full object-cover"
+              />
             </div>
             <div className="whitespace-nowrap">
-              <h1 className="font-poster text-sm sm:text-base font-extrabold tracking-tight leading-none whitespace-nowrap group-hover:text-[#1ED760] transition-colors">
+              <h1 className="font-poster text-sm sm:text-base font-extrabold tracking-tight leading-none whitespace-nowrap group-hover:text-[#1EC8FF] transition-colors">
                 SPLASH
               </h1>
               <p className="text-[10px] font-semibold text-zinc-400 mt-0.5 whitespace-nowrap">
@@ -401,7 +407,7 @@ export default function HomePage() {
               title="익명쪽지"
               className={`relative h-8 sm:h-9 pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 rounded-full flex items-center gap-1 sm:gap-1.5 border transition-all shrink-0 active:scale-95 ${
                 activeTab === "messages"
-                  ? "bg-[#1ED760] border-[#1ED760] text-black shadow-[0_0_14px_rgba(30,215,96,0.45)]"
+                  ? "bg-[#1EC8FF] border-[#1EC8FF] text-black shadow-[0_0_14px_rgba(30,200,255,0.45)]"
                   : "bg-white/[0.07] hover:bg-white/[0.14] border-white/12 text-zinc-200 hover:text-white"
               }`}
             >
@@ -444,7 +450,7 @@ export default function HomePage() {
                 <div className="text-[11px] sm:text-xs font-extrabold text-white leading-none whitespace-nowrap truncate">
                   {user.name}
                 </div>
-                <div className="text-[10px] text-[#1ED760] font-semibold leading-none mt-0.5 whitespace-nowrap truncate">
+                <div className="text-[10px] text-[#1EC8FF] font-semibold leading-none mt-0.5 whitespace-nowrap truncate">
                   {user.nickname}
                 </div>
               </div>
@@ -480,7 +486,7 @@ export default function HomePage() {
             >
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FF2E93]/18 via-transparent to-[#1ED760]/14"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FF2E93]/18 via-transparent to-[#1EC8FF]/14"
               />
               <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF2E93] to-[#FF7AB8] flex items-center justify-center text-base shrink-0 shadow-[0_0_18px_rgba(255,46,147,0.55)]">
                 💌
@@ -510,7 +516,7 @@ export default function HomePage() {
                 initial={{ scaleX: 1 }}
                 animate={{ scaleX: 0 }}
                 transition={{ duration: 6, ease: "linear" }}
-                className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#FF2E93] to-[#1ED760]"
+                className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#FF2E93] to-[#1EC8FF]"
               />
             </div>
           </motion.div>
@@ -665,7 +671,7 @@ export default function HomePage() {
                   <motion.div
                     layoutId="activeDockPill"
                     transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                    className="absolute inset-0 rounded-full bg-[#1ED760] shadow-[0_4px_20px_rgba(30,215,96,0.4)]"
+                    className="absolute inset-0 rounded-full bg-[#1EC8FF] shadow-[0_4px_20px_rgba(30,200,255,0.4)]"
                   />
                 )}
                 <span className="relative z-10">{item.icon}</span>
@@ -697,7 +703,7 @@ export default function HomePage() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-11 h-11 rounded-2xl bg-[#1ED760]/15 border border-[#1ED760]/35 flex items-center justify-center text-2xl">
+                  <span className="w-11 h-11 rounded-2xl bg-[#1EC8FF]/15 border border-[#1EC8FF]/35 flex items-center justify-center text-2xl">
                     {user.nickname_emoji}
                   </span>
                   <div>
@@ -709,7 +715,7 @@ export default function HomePage() {
                         </span>
                       )}
                     </h3>
-                    <p className="text-xs font-bold text-[#1ED760]">
+                    <p className="text-xs font-bold text-[#1EC8FF]">
                       익명 닉네임: {user.nickname}
                     </p>
                   </div>
@@ -781,19 +787,19 @@ export default function HomePage() {
                       disabled={user.nickname_locked}
                       value={user.nickname_locked ? user.nickname : editNickname}
                       onChange={(e) => setEditNickname(e.target.value)}
-                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:border-[#1ED760]"
+                      className="w-full rounded-xl bg-white/[0.06] border border-white/12 px-3.5 py-2.5 text-sm font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:border-[#1EC8FF]"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-[#1ED760]">
+                      <label className="text-xs font-bold text-[#1EC8FF]">
                         MBTI
                       </label>
                       <select
                         value={mbti}
                         onChange={(e) => setMbti(e.target.value)}
-                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1EC8FF]"
                       >
                         <option value="">선택</option>
                         {MBTI_TYPES.map((t) => (
@@ -804,13 +810,13 @@ export default function HomePage() {
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-[#1ED760]">
+                      <label className="text-xs font-bold text-[#1EC8FF]">
                         출생연도 (몇년생)
                       </label>
                       <select
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
-                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1ED760]"
+                        className="w-full rounded-xl bg-[#1F1F2B] border border-white/12 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#1EC8FF]"
                       >
                         <option value="">선택</option>
                         {BIRTH_YEARS.map((y) => (
@@ -857,7 +863,7 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={modalSaving}
-                    className="w-full py-3 rounded-full bg-[#1ED760] text-black font-black text-sm"
+                    className="w-full py-3 rounded-full bg-[#1EC8FF] text-black font-black text-sm"
                   >
                     {modalSaving ? "저장 중..." : "프로필 저장"}
                   </button>
@@ -889,7 +895,7 @@ export default function HomePage() {
                   <button
                     type="submit"
                     disabled={modalSaving}
-                    className="w-full py-3 rounded-full bg-[#1ED760] text-black font-black text-sm"
+                    className="w-full py-3 rounded-full bg-[#1EC8FF] text-black font-black text-sm"
                   >
                     {modalSaving ? "변경 중..." : "비밀번호 변경"}
                   </button>
@@ -897,7 +903,7 @@ export default function HomePage() {
               )}
 
               {modalMessage && (
-                <p className="text-center text-xs font-bold text-[#1ED760]">
+                <p className="text-center text-xs font-bold text-[#1EC8FF]">
                   {modalMessage}
                 </p>
               )}

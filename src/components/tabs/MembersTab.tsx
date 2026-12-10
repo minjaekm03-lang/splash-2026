@@ -47,10 +47,10 @@ export function MembersTab({
   return (
     <div className="space-y-4 pb-8">
       {/* Hero Banner */}
-      <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#1ED760]/25 via-[#00E5FF]/15 to-[#14141A] border border-white/12 p-5 sm:p-6">
+      <div className="relative rounded-[28px] overflow-hidden bg-gradient-to-br from-[#1EC8FF]/25 via-[#00E5FF]/15 to-[#14141A] border border-white/12 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest uppercase text-[#1ED760]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest uppercase text-[#1EC8FF]">
               <Sparkles className="w-3.5 h-3.5" />
               2026 SPLASH
             </div>
@@ -64,7 +64,7 @@ export function MembersTab({
 
           <div className="flex items-center gap-2">
             <div className="px-3.5 py-2 rounded-2xl bg-black/45 border border-white/10 text-right">
-              <div className="font-display text-lg font-extrabold text-[#1ED760] leading-none">
+              <div className="font-display text-lg font-extrabold text-[#1EC8FF] leading-none">
                 {completedCount} / {members.length || ALLOWED_MEMBERS.length}
               </div>
               <div className="text-[10px] font-semibold text-zinc-400 mt-0.5">
@@ -92,7 +92,7 @@ export function MembersTab({
             onClick={() => setFilter("completed")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all flex items-center gap-1 ${
               filter === "completed"
-                ? "bg-[#1ED760] text-black"
+                ? "bg-[#1EC8FF] text-black"
                 : "bg-black/35 text-zinc-300 border border-white/10 hover:text-white"
             }`}
           >

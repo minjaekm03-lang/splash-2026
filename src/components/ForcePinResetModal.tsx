@@ -110,7 +110,7 @@ export function ForcePinResetModal({
           <button
             type="submit"
             disabled={saving || newPin.length !== 4 || confirmNewPin.length !== 4}
-            className="w-full py-3.5 rounded-full bg-[#1ED760] text-black font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_28px_rgba(30,215,96,0.35)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
+            className="w-full py-3.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm flex items-center justify-center gap-1.5 shadow-[0_8px_28px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
           >
             <ShieldCheck className="w-4 h-4" />
             {saving ? "저장 중..." : "새 비밀번호 저장하고 입장"}
