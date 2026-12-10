@@ -19,6 +19,10 @@ interface MessagesTabProps {
   initialThreadId?: string | null;
   onConsumedInitialThread?: () => void;
   onReadStateChange?: () => void;
+  /** 채팅방·새 쪽지 고르기가 열리고 닫힐 때 홈에 알려 뒤로 가기 히스토리와 맞춘다 */
+  onDetailOpenChange?: (open: boolean) => void;
+  /** 뒤로 가기 때 홈이 직접 불러 목록으로 나가게, 닫기 함수를 등록해 둔다 */
+  registerDetailClose?: (close: (() => void) | null) => void;
 }
 
 function getReadStorageKey(userId: string): string {
@@ -100,6 +104,8 @@ export function MessagesTab({
   initialThreadId,
   onConsumedInitialThread,
   onReadStateChange,
+  onDetailOpenChange,
+  registerDetailClose,
 }: MessagesTabProps) {
   const [threads, setThreads] = useState<PublicThreadSummary[]>([]);
   const [readMap, setReadMap] = useState<Record<string, number>>({});
@@ -158,26 +164,31 @@ export function MessagesTab({
 
   const startChatWithMember = useCallback(
     async (recipientName: string) => {
-      setPickerOpen(false);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
       }
 
       // Check latest threads to see if we already started a real conversation with this member
       const res = await fetch("/api/threads", { cache: "no-store" });
+      let existing: PublicThreadSummary | undefined;
       if (res.ok) {
         const data = await res.json();
         const list: PublicThreadSummary[] = data.threads || [];
         setThreads(list);
-        const existing = list.find(
+        existing = list.find(
           (t) => t.my_role === "initiator" && t.display_name === recipientName
         );
-        if (existing) {
-          setDraftRecipient(null);
-          setActiveThreadId(existing.id);
-          await loadChatMessages(existing.id);
-          return;
-        }
+      }
+
+      // 고르기 창을 닫는 순간과 채팅방이 열리는 순간을 한 번에 처리해,
+      // 뒤로 가기 히스토리가 잠깐 비었다가 다시 쌓이는 일이 없게 한다.
+      setPickerOpen(false);
+
+      if (existing) {
+        setDraftRecipient(null);
+        setActiveThreadId(existing.id);
+        await loadChatMessages(existing.id);
+        return;
       }
 
       // Open a pure client-side draft chat — DO NOT create a DB thread until the first message is actually sent!
@@ -253,6 +264,36 @@ export function MessagesTab({
       messagesBoxRef.current.scrollTop = messagesBoxRef.current.scrollHeight;
     }
   }, [messages.length, activeThreadId]);
+
+  // ---- 뒤로 가기 히스토리와 상세 화면(채팅방·새 쪽지 고르기) 상태를 맞춘다 ----
+  const detailOpen = Boolean(
+    pickerOpen || ((activeThreadId || draftRecipient) && activeHeader)
+  );
+  const reportedDetailOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (reportedDetailOpenRef.current === detailOpen) return;
+    reportedDetailOpenRef.current = detailOpen;
+    onDetailOpenChange?.(detailOpen);
+  }, [detailOpen, onDetailOpenChange]);
+
+  const closeChatRoom = useCallback(() => {
+    setPickerOpen(false);
+    setActiveThreadId(null);
+    setDraftRecipient(null);
+    setActiveHeader(null);
+    setMessages([]);
+    loadThreads();
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    }
+  }, [loadThreads]);
+
+  // 폰 뒤로 가기로 상세 화면을 벗어날 때 홈이 바로 부를 수 있게 닫기 함수를 맡겨 둔다
+  useEffect(() => {
+    registerDetailClose?.(closeChatRoom);
+    return () => registerDetailClose?.(null);
+  }, [registerDetailClose, closeChatRoom]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -331,12 +372,8 @@ export function MessagesTab({
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => {
-                setActiveThreadId(null);
-                setDraftRecipient(null);
-                setActiveHeader(null);
-                loadThreads();
-              }}
+              onClick={closeChatRoom}
+              aria-label="채팅방 나가기"
               className="w-9 h-9 rounded-full bg-white/[0.06] flex items-center justify-center text-white hover:bg-white/15 shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />

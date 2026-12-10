@@ -296,160 +296,163 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
             })}
           </div>
 
-          {/* Question Hero Poster Card */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentQuestion.id}
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.22 }}
-              className="space-y-4"
-            >
-              <div
-                className={`relative rounded-[30px] overflow-hidden bg-gradient-to-br ${palette.gradient} p-6 sm:p-7 border border-white/20 shadow-2xl`}
-                style={{ boxShadow: `0 18px 50px -15px ${palette.glow}` }}
+          {/* Question Hero Poster Card — 슬라이드가 화면 밖으로 삐져나가도
+              문서 폭을 밀어내지 않도록 이 상자 안에서 잘라 낸다 (fixed 하단 바 흔들림 방지) */}
+          <div className="-mx-3 overflow-x-clip px-3 sm:-mx-4 sm:px-4">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentQuestion.id}
+                initial={{ opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -24 }}
+                transition={{ duration: 0.22 }}
+                className="space-y-4"
               >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="font-display text-xs font-black tracking-wider px-3 py-1 rounded-full bg-black/35 backdrop-blur-md text-white">
-                    질문 {String(currentIndex + 1).padStart(2, "0")} / {String(questions.length).padStart(2, "0")}
-                  </span>
-                  {myVotes.has(currentQuestion.id) && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-black text-[11px] font-black">
-                      <Check className="w-3 h-3" />
-                      응답 완료
+                <div
+                  className={`relative rounded-[30px] overflow-hidden bg-gradient-to-br ${palette.gradient} p-6 sm:p-7 border border-white/20 shadow-2xl`}
+                  style={{ boxShadow: `0 18px 50px -15px ${palette.glow}` }}
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="font-display text-xs font-black tracking-wider px-3 py-1 rounded-full bg-black/35 backdrop-blur-md text-white">
+                      질문 {String(currentIndex + 1).padStart(2, "0")} / {String(questions.length).padStart(2, "0")}
                     </span>
-                  )}
+                    {myVotes.has(currentQuestion.id) && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-black text-[11px] font-black">
+                        <Check className="w-3 h-3" />
+                        응답 완료
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-xl sm:text-2xl font-black text-white leading-snug tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.3)]">
+                    {currentQuestion.text}
+                  </h3>
                 </div>
 
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-snug tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.3)]">
-                  {currentQuestion.text}
-                </h3>
-              </div>
-
-              {/* Answer Input Panel */}
-              <div className="rounded-[28px] bg-[#14141A] border border-white/10 p-5 space-y-5">
-                {currentQuestion.question_type === "member" && (
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-extrabold text-zinc-300">
-                        멤버 선택 (1명)
-                      </label>
-                      {selectedTarget && (
-                        <span
-                          className="text-xs font-black px-2.5 py-0.5 rounded-full text-black"
-                          style={{ backgroundColor: palette.accent }}
-                        >
-                          {selectedTarget} 선택됨
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {ALLOWED_MEMBERS.map((memberName) => {
-                        const isSelf = memberName === currentUser.name;
-                        const active = selectedTarget === memberName;
-                        return (
-                          <button
-                            key={memberName}
-                            type="button"
-                            disabled={settings.voting_closed || isSelf}
-                            onClick={() => {
-                              if (!isSelf) setSelectedTarget(memberName);
-                            }}
-                            title={isSelf ? "본인에게는 투표할 수 없어요" : undefined}
-                            className={`py-2.5 px-2 rounded-2xl text-sm font-bold transition-all border ${
-                              isSelf
-                                ? "bg-white/[0.02] text-zinc-600 border-white/[0.05] cursor-not-allowed line-through"
-                                : active
-                                ? "bg-white text-black border-white scale-[1.04] shadow-lg"
-                                : "bg-white/[0.04] text-zinc-200 border-white/10 hover:bg-white/[0.1] disabled:opacity-60"
-                            }`}
+                {/* Answer Input Panel */}
+                <div className="rounded-[28px] bg-[#14141A] border border-white/10 p-5 space-y-5">
+                  {currentQuestion.question_type === "member" && (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-extrabold text-zinc-300">
+                          멤버 선택 (1명)
+                        </label>
+                        {selectedTarget && (
+                          <span
+                            className="text-xs font-black px-2.5 py-0.5 rounded-full text-black"
+                            style={{ backgroundColor: palette.accent }}
                           >
-                            {isSelf ? `${memberName} (나)` : memberName}
-                          </button>
-                        );
-                      })}
+                            {selectedTarget} 선택됨
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                        {ALLOWED_MEMBERS.map((memberName) => {
+                          const isSelf = memberName === currentUser.name;
+                          const active = selectedTarget === memberName;
+                          return (
+                            <button
+                              key={memberName}
+                              type="button"
+                              disabled={settings.voting_closed || isSelf}
+                              onClick={() => {
+                                if (!isSelf) setSelectedTarget(memberName);
+                              }}
+                              title={isSelf ? "본인에게는 투표할 수 없어요" : undefined}
+                              className={`py-2.5 px-2 rounded-2xl text-sm font-bold transition-all border ${
+                                isSelf
+                                  ? "bg-white/[0.02] text-zinc-600 border-white/[0.05] cursor-not-allowed line-through"
+                                  : active
+                                  ? "bg-white text-black border-white scale-[1.04] shadow-lg"
+                                  : "bg-white/[0.04] text-zinc-200 border-white/10 hover:bg-white/[0.1] disabled:opacity-60"
+                              }`}
+                            >
+                              {isSelf ? `${memberName} (나)` : memberName}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-extrabold text-zinc-300 block">
+                      {currentQuestion.question_type === "free"
+                        ? "하고 싶은 말 (송년회 피날레에 익명으로 공개돼요!)"
+                        : "간단한 설명 / 이유 (익명으로 공개돼요!)"}
+                    </label>
+                    <textarea
+                      rows={currentQuestion.question_type === "free" ? 5 : 3}
+                      disabled={settings.voting_closed}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder={currentQuestion.placeholder}
+                      className="w-full rounded-2xl bg-white/[0.05] border border-white/12 px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF] transition-colors resize-none disabled:opacity-60"
+                    />
                   </div>
-                )}
 
-                <div className="space-y-2">
-                  <label className="text-xs font-extrabold text-zinc-300 block">
-                    {currentQuestion.question_type === "free"
-                      ? "하고 싶은 말 (송년회 피날레에 익명으로 공개돼요!)"
-                      : "간단한 설명 / 이유 (익명으로 공개돼요!)"}
-                  </label>
-                  <textarea
-                    rows={currentQuestion.question_type === "free" ? 5 : 3}
-                    disabled={settings.voting_closed}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder={currentQuestion.placeholder}
-                    className="w-full rounded-2xl bg-white/[0.05] border border-white/12 px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1EC8FF] transition-colors resize-none disabled:opacity-60"
-                  />
-                </div>
+                  {toast && (
+                    <div className="rounded-2xl bg-[#1EC8FF]/15 border border-[#1EC8FF]/35 px-3.5 py-2.5 text-xs font-bold text-[#1EC8FF]">
+                      {toast}
+                    </div>
+                  )}
 
-                {toast && (
-                  <div className="rounded-2xl bg-[#1EC8FF]/15 border border-[#1EC8FF]/35 px-3.5 py-2.5 text-xs font-bold text-[#1EC8FF]">
-                    {toast}
-                  </div>
-                )}
-
-                {/* Navigation & Save Actions */}
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={currentIndex === 0}
-                    onClick={() => goToQuestion(Math.max(0, currentIndex - 1))}
-                    className="h-12 w-12 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white disabled:opacity-30 hover:bg-white/[0.12] transition-colors shrink-0"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
-
-                  {!settings.voting_closed ? (
+                  {/* Navigation & Save Actions */}
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      disabled={saving}
-                      onClick={() =>
-                        handleSaveVote(currentIndex < questions.length - 1)
-                      }
-                      className="flex-1 h-12 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
+                      disabled={currentIndex === 0}
+                      onClick={() => goToQuestion(Math.max(0, currentIndex - 1))}
+                      className="h-12 w-12 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white disabled:opacity-30 hover:bg-white/[0.12] transition-colors shrink-0"
                     >
-                      {saving ? (
-                        <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
-                      ) : currentIndex < questions.length - 1 ? (
-                        <>
-                          저장하고 다음 질문
-                          <ChevronRight className="w-4 h-4" />
-                        </>
-                      ) : (
-                        <>
-                          <PartyPopper className="w-4 h-4" />
-                          마지막 답변 저장하기
-                        </>
-                      )}
+                      <ChevronLeft className="w-5 h-5" />
                     </button>
-                  ) : (
-                    <div className="flex-1 h-12 rounded-full bg-white/[0.06] text-zinc-400 font-bold text-xs flex items-center justify-center">
-                      투표가 마감되었습니다
-                    </div>
-                  )}
 
-                  <button
-                    type="button"
-                    disabled={currentIndex === questions.length - 1}
-                    onClick={() =>
-                      goToQuestion(Math.min(questions.length - 1, currentIndex + 1))
-                    }
-                    className="h-12 w-12 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white disabled:opacity-30 hover:bg-white/[0.12] transition-colors shrink-0"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
+                    {!settings.voting_closed ? (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          handleSaveVote(currentIndex < questions.length - 1)
+                        }
+                        className="flex-1 h-12 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
+                      >
+                        {saving ? (
+                          <span className="w-4 h-4 rounded-full border-2 border-black border-t-transparent animate-spin" />
+                        ) : currentIndex < questions.length - 1 ? (
+                          <>
+                            저장하고 다음 질문
+                            <ChevronRight className="w-4 h-4" />
+                          </>
+                        ) : (
+                          <>
+                            <PartyPopper className="w-4 h-4" />
+                            마지막 답변 저장하기
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="flex-1 h-12 rounded-full bg-white/[0.06] text-zinc-400 font-bold text-xs flex items-center justify-center">
+                        투표가 마감되었습니다
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={currentIndex === questions.length - 1}
+                      onClick={() =>
+                        goToQuestion(Math.min(questions.length - 1, currentIndex + 1))
+                      }
+                      className="h-12 w-12 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-white disabled:opacity-30 hover:bg-white/[0.12] transition-colors shrink-0"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       )}
 

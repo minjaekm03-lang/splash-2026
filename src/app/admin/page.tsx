@@ -32,8 +32,6 @@ interface AdminMemberStatus {
   userId: string | null;
   registered: boolean;
   isAdmin: boolean;
-  nickname: string | null;
-  nickname_emoji: string | null;
   profile_completed: boolean;
   votes_completed: number;
   total_questions: number;
@@ -896,8 +894,19 @@ export default function AdminPage() {
                 className="rounded-2xl bg-white/[0.035] border border-white/[0.07] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-[160px]">
-                  <span className="text-lg">
-                    {m.registered ? m.nickname_emoji : "⚪"}
+                  {/* 익명성: 관리자 화면에서도 실명과 익명 니네임을 이어 붙이지 않는다 (가입 여부만 표시) */}
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                      m.registered
+                        ? "bg-[#1EC8FF]/18 border border-[#1EC8FF]/45 text-[#1EC8FF]"
+                        : "bg-white/[0.05] border border-white/12 text-zinc-500"
+                    }`}
+                  >
+                    {m.registered ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Lock className="w-3 h-3" />
+                    )}
                   </span>
                   <div>
                     <div className="flex items-center gap-1.5">
@@ -910,8 +919,12 @@ export default function AdminPage() {
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-zinc-400">
-                      {m.registered ? m.nickname : "아직 미가입"}
+                    <div
+                      className={`text-[11px] font-bold ${
+                        m.registered ? "text-[#7CEEFF]" : "text-zinc-500"
+                      }`}
+                    >
+                      {m.registered ? "가입 완료" : "아직 미가입"}
                     </div>
                   </div>
                 </div>

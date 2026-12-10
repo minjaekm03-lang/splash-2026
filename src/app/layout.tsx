@@ -90,7 +90,7 @@ export default function RootLayout({
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
       </head>
-      <body className="min-h-[100dvh] bg-[#0B0B0E] text-white antialiased selection:bg-[#1EC8FF] selection:text-black overflow-x-hidden">
+      <body className="min-h-[100dvh] bg-[#0B0B0E] text-white antialiased selection:bg-[#1EC8FF] selection:text-black overflow-x-clip">
         {children}
       </body>
     </html>

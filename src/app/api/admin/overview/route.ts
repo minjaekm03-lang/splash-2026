@@ -33,6 +33,8 @@ export async function GET() {
       votesByUser.set(v.voter_id, (votesByUser.get(v.voter_id) || 0) + 1);
     }
 
+    // 익명성 보장: 실명과 익명 닉네임을 이어 줄 수 있는 값은 응답에 담지 않는다.
+    // (관리자 화면에서도 누가 어떤 익명 닉네임인지 알 수 없어야 한다)
     const memberStatuses = ALLOWED_MEMBERS.map((name) => {
       const u = userByName.get(name);
       return {
@@ -40,8 +42,6 @@ export async function GET() {
         userId: u?.id || null,
         registered: Boolean(u),
         isAdmin: name === ADMIN_NAME,
-        nickname: u?.nickname || null,
-        nickname_emoji: u?.nickname_emoji || null,
         profile_completed: Boolean(u?.profile_completed),
         votes_completed: u ? votesByUser.get(u.id) || 0 : 0,
         total_questions: questions.length,

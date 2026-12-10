@@ -64,6 +64,12 @@ select,
 /* Always fill the visible viewport (100vh leaves a gap under Android/iOS browser bars) */
 html {
   min-height: 100%;
+  /*
+    가로로 넘치는 요소(탭 전환 슬라이드 등)가 있으면 모바일 브라우저가 페이지를
+    화면 폭에 맞춰 축소하면서 레이아웃 뷰포트가 넓어지고, 그만큼 fixed 요소가
+    아래로 밀려 내려간다. clip은 스크롤 컨테이너를 만들지 않아 sticky 헤더는 그대로.
+  */
+  overflow-x: clip;
 }
 
 body {

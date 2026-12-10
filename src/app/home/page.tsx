@@ -81,65 +81,150 @@ export default function HomePage() {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
-  // ---- 뒤로 가기(하드웨어/제스처)로 앱이 꺼지지 않고 이전 탭으로 돌아가게 ----
-  const navPushedRef = useRef(0);
-  const restoringRef = useRef(false);
+  // ---- 뒤로 가기 계층: 홈(시작점) → 탭 → 채팅방·모달 ----
+  // 홈은 히스토리의 시작점이다. 홈에서 다른 탭으로 갈 때만 한 칸을 쌓고, 탭끼리
+  // 옮겨 다닐 때는 그 칸을 replaceState로 갈아 끼운다. 그래서 어느 비-홈 탭의
+  // 최상위에서든 뒤로 가기 1번이면 홈으로 돌아오고, 홈에서 한 번 더 누르면 앱이
+  // 종료된다. 그 위로 채팅방·모달은 각각 한 칸을 더 써서 뒤로 가기가 먼저 그
+  // 화면을 닫는다 (채팅방 → 목록 → 홈 → 종료).
+  const tabEntryRef = useRef(false);
+  const detailEntryRef = useRef(false);
+  const modalEntryRef = useRef(false);
+  // 채팅방 칸을 걷어내면서 탭을 바꾸는 중이면, 착지한 칸을 새 탭으로 바꾼다
+  const pendingTabReplaceRef = useRef<TabId | null>(null);
+  // 쪽지 탭이 맡겨 둔 "상세 화면 닫기" 함수 (뒤로 가기 때 부른다)
+  const closeDetailRef = useRef<(() => void) | null>(null);
+  const registerDetailClose = useCallback((close: (() => void) | null) => {
+    closeDetailRef.current = close;
+  }, []);
+
+  // Next.js 라우터가 히스토리 state에 자기 표식(__NA·트리)을 넣어 두는데, 우리가 그걸
+  // 지우고 state를 새로 쓰면 뒤로 가기 때 라우터가 모르는 칸이라 판단해 페이지를
+  // 통째로 다시 불러온다. 그래서 기존 state를 그대로 두고 splash 정보만 얹는다.
+  const splashState = useCallback(
+    (extra: Record<string, unknown>) => {
+      const prev = window.history.state;
+      const base = prev && typeof prev === "object" ? prev : {};
+      return { ...base, ...extra };
+    },
+    []
+  );
 
   const applyTabFromHistory = useCallback((tab: TabId) => {
-    restoringRef.current = true;
     activeTabRef.current = tab;
     setActiveTab(tab);
     setProfileModalOpen(false);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
-    // popstate로 복원하는 동안에는 새 히스토리를 쌓지 않도록 플래그를 잠깐 세워 둔다
-    requestAnimationFrame(() => {
-      restoringRef.current = false;
-    });
   }, []);
 
   const navigateTab = useCallback((tab: TabId) => {
     if (activeTabRef.current === tab) return;
-    if (!restoringRef.current) {
-      window.history.pushState({ splashTab: tab }, "");
-      navPushedRef.current += 1;
-    }
+    const from = activeTabRef.current;
     activeTabRef.current = tab;
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
-  }, []);
+
+    if (tab === "main") {
+      // 홈으로 돌아갈 때는 위에 쌓아 둔 칸(채팅방·탭)을 모두 걷어낸다
+      const depth =
+        (detailEntryRef.current ? 1 : 0) + (tabEntryRef.current ? 1 : 0);
+      detailEntryRef.current = false;
+      tabEntryRef.current = false;
+      if (depth > 0) window.history.go(-depth);
+      return;
+    }
+
+    if (from === "main" && !tabEntryRef.current) {
+      // 홈 → 비-홈 탭: 딱 한 칸만 쌓는다
+      window.history.pushState(splashState({ splashTab: tab }), "");
+      tabEntryRef.current = true;
+      return;
+    }
+
+    if (detailEntryRef.current) {
+      // 채팅방 칸을 걷어낸 뒤 착지한 탭 칸을 새 탭으로 바꾼다 (히스토리 길이 유지)
+      detailEntryRef.current = false;
+      pendingTabReplaceRef.current = tab;
+      window.history.back();
+      return;
+    }
+
+    // 이미 비-홈 탭 칸이 있으니 새로 쌓지 않고 그 칸만 갈아 끼운다
+    window.history.replaceState(splashState({ splashTab: tab }), "");
+    tabEntryRef.current = true;
+  }, [splashState]);
+
+  // 채팅방을 열면 히스토리에 한 칸을 더 쌓고, 닫으면 그 칸을 탭 칸으로 접는다
+  const handleDetailOpenChange = useCallback((open: boolean) => {
+    if (open) {
+      if (!detailEntryRef.current) {
+        window.history.pushState(
+          splashState({ splashTab: activeTabRef.current, splashDetail: true }),
+          ""
+        );
+        detailEntryRef.current = true;
+      }
+      return;
+    }
+    if (detailEntryRef.current) {
+      detailEntryRef.current = false;
+      window.history.replaceState(splashState({ splashTab: activeTabRef.current }), "");
+      tabEntryRef.current = true;
+    }
+  }, [splashState]);
 
   const openProfileModal = useCallback(() => {
     window.history.pushState(
-      { splashTab: activeTabRef.current, splashProfile: true },
+      splashState({ splashTab: activeTabRef.current, splashProfile: true }),
       ""
     );
-    navPushedRef.current += 1;
+    modalEntryRef.current = true;
     setProfileModalOpen(true);
-  }, []);
+  }, [splashState]);
 
   const closeProfileModal = useCallback(() => {
-    if (navPushedRef.current > 0) {
-      window.history.back();
-    } else {
-      setProfileModalOpen(false);
+    if (modalEntryRef.current) {
+      // 모달 칸을 지금 탭 칸으로 접는다 (뒤로 가기 한 번은 홈으로 이어지게)
+      modalEntryRef.current = false;
+      window.history.replaceState(splashState({ splashTab: activeTabRef.current }), "");
     }
-  }, []);
+    setProfileModalOpen(false);
+  }, [splashState]);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
-      navPushedRef.current = Math.max(0, navPushedRef.current - 1);
+      if (pendingTabReplaceRef.current) {
+        const tab = pendingTabReplaceRef.current;
+        pendingTabReplaceRef.current = null;
+        tabEntryRef.current = true;
+        window.history.replaceState(splashState({ splashTab: tab }), "");
+        return;
+      }
+      // 모달이 열려 있으면 뒤로 가기는 모달만 닫는다
+      if (modalEntryRef.current) {
+        modalEntryRef.current = false;
+        setProfileModalOpen(false);
+        return;
+      }
+      // 채팅방 안이면 뒤로 가기는 목록으로 나온다
+      if (detailEntryRef.current) {
+        detailEntryRef.current = false;
+        closeDetailRef.current?.();
+        return;
+      }
+      tabEntryRef.current = false;
       const state = event.state as { splashTab?: TabId } | null;
       applyTabFromHistory(state?.splashTab ?? "main");
     };
     window.addEventListener("popstate", onPopState);
-    // 지금 화면을 히스토리의 시작점으로 등록해 두어 첫 뒤로 가기가 홈으로 돌아오게
-    window.history.replaceState({ splashTab: activeTabRef.current }, "");
+    // 지금 화면을 히스토리의 시작점(홈)으로 등록해 두어 첫 뒤로 가기가 홈에서 끝나게
+    window.history.replaceState(splashState({ splashTab: activeTabRef.current }), "");
     return () => window.removeEventListener("popstate", onPopState);
-  }, [applyTabFromHistory]);
+  }, [applyTabFromHistory, splashState]);
 
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");
@@ -516,7 +601,7 @@ export default function HomePage() {
               onClick={() => {
                 setModalMessage("");
                 setModalView("profile");
-                setProfileModalOpen(true);
+                openProfileModal();
               }}
               className="pl-1.5 pr-2 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1 sm:gap-2 transition-all min-w-0 max-w-[116px] sm:max-w-none"
             >
@@ -686,6 +771,8 @@ export default function HomePage() {
             initialThreadId={jumpThreadId}
             onConsumedInitialThread={() => setJumpThreadId(null)}
             onReadStateChange={checkUnreadMessages}
+            onDetailOpenChange={handleDetailOpenChange}
+            registerDetailClose={registerDetailClose}
           />
         )}
       </main>
