@@ -59,7 +59,15 @@ export default function HomePage() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("main");
   const [chatTarget, setChatTarget] = useState<string | null>(null);
-  const [jumpThreadId, setJumpThreadId] = useState<string | null>(null);
+  const [jumpThreadId, setJumpThreadId] = useState<string | null>(() => {
+    // 쪽지 알림을 눌러 들어온 경우: URL의 thread 값으로 대화방을 바로 연다
+    if (typeof window === "undefined") return null;
+    try {
+      return new URLSearchParams(window.location.search).get("thread");
+    } catch {
+      return null;
+    }
+  });
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Live incoming message notification state
@@ -234,13 +242,11 @@ export default function HomePage() {
 
     const params = new URLSearchParams(window.location.search);
     const wantedTab = params.get("tab") as TabId | null;
-    const wantedThread = params.get("thread");
 
-    if (wantedThread) setJumpThreadId(wantedThread);
     if (wantedTab && wantedTab !== activeTabRef.current) {
       navigateTab(wantedTab);
     }
-    if (wantedTab || wantedThread) {
+    if (wantedTab || params.get("thread")) {
       // 다시 열어도 같은 화면으로 튀지 않게 쿼리를 걷어낸다
       window.history.replaceState(window.history.state, "", "/home");
     }
