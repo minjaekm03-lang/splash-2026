@@ -124,7 +124,7 @@ export async function POST(req: Request) {
 
       // 받는 사람에게 백그라운드 알림 (보낸 사람은 익명 — 실명·닉네임 노출 없음)
       // 쪽지 전송 응답을 늦추지 않도록 응답 후에 보낸다.
-      after(async () => {
+      const deliverPush = async () => {
         try {
           const recipientUser = await db.getUserByName(recipient_name);
           if (recipientUser && recipientUser.id !== user.id) {
@@ -139,7 +139,12 @@ export async function POST(req: Request) {
         } catch (pushErr) {
           console.error("POST /api/threads push error:", pushErr);
         }
-      });
+      };
+      try {
+        after(deliverPush);
+      } catch {
+        void deliverPush();
+      }
     }
 
     return NextResponse.json({
