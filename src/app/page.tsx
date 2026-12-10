@@ -15,6 +15,10 @@ interface RosterItem {
   card_theme: number;
 }
 
+// 대문이 너무 빨리 사라지지 않도록 하는 최소 노출 시간과 페이드 전환 길이
+const SPLASH_MIN_MS = 1000;
+const SPLASH_FADE_MS = 450;
+
 export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"signup" | "login">("signup");
@@ -26,11 +30,22 @@ export default function AuthPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [splashFadingOut, setSplashFadingOut] = useState(false);
   const [resetPendingUser, setResetPendingUser] = useState<PublicUser | null>(null);
 
   useEffect(() => {
     let active = true;
+    const startedAt = Date.now();
+
+    const waitForMinimumSplash = async () => {
+      const remaining = SPLASH_MIN_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remaining));
+      }
+    };
+
     async function init() {
+      let redirectTarget: string | null = null;
       try {
         const [meRes, rosterRes] = await Promise.all([
           fetch("/api/auth/me", { cache: "no-store" }),
@@ -44,20 +59,32 @@ export default function AuthPage() {
             if (meData.user.pin_reset_required) {
               setResetPendingUser(meData.user);
             } else {
-              router.replace(meData.user.profile_completed ? "/home" : "/onboarding");
-              return;
+              redirectTarget = meData.user.profile_completed ? "/home" : "/onboarding";
             }
           }
         }
-        if (rosterRes.ok) {
+        if (!redirectTarget && rosterRes.ok) {
           const rosterData = await rosterRes.json();
           setRoster(rosterData.roster || []);
         }
       } catch {
         // ignore
-      } finally {
-        if (active) setCheckingSession(false);
       }
+
+      // 세션이 이미 있어도 대문을 잠깐 보여 준 뒤 은은하게 넘어간다
+      await waitForMinimumSplash();
+      if (!active) return;
+
+      if (redirectTarget) {
+        setSplashFadingOut(true);
+        const target = redirectTarget;
+        window.setTimeout(() => {
+          if (active) router.replace(target);
+        }, SPLASH_FADE_MS - 60);
+        return;
+      }
+
+      setCheckingSession(false);
     }
     init();
     return () => {
@@ -142,9 +169,19 @@ export default function AuthPage() {
     }
   };
 
-  if (checkingSession) {
-    return (
-      <div className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-6">
+  return (
+    <div className="relative min-h-[100dvh] bg-[#0B0B0E]">
+      {/* ================= SPLASH (대문) ================= */}
+      <AnimatePresence>
+        {checkingSession && (
+          <motion.div
+            key="splash"
+            initial={false}
+            animate={splashFadingOut ? { opacity: 0 } : { opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: SPLASH_FADE_MS / 1000, ease: "easeOut" }}
+            className="fixed inset-0 z-50 min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-6"
+          >
         {/* Ambient neon sky-blue wash */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
@@ -222,12 +259,19 @@ export default function AuthPage() {
             </div>
           </motion.div>
         </div>
-      </div>
-    );
-  }
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-  return (
-    <main className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 safe-page">
+      {/* ================= LOGIN / SIGNUP ================= */}
+      {!checkingSession && (
+        <motion.main
+          key="auth"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: (SPLASH_FADE_MS + 100) / 1000, ease: "easeOut" }}
+          className="relative min-h-[100dvh] bg-[#0B0B0E] noise-overlay overflow-hidden flex flex-col items-center justify-center px-4 safe-page"
+        >
       {/* Spotify Year-End Ambient Neon Blobs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-[#1EC8FF]/20 blur-[120px] animate-pulse-glow" />
@@ -466,6 +510,8 @@ export default function AuthPage() {
           }}
         />
       )}
-    </main>
+        </motion.main>
+      )}
+    </div>
   );
 }
