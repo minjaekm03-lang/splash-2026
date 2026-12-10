@@ -11,7 +11,7 @@ const spaceGrotesk = Space_Grotesk({
 
 const rubik = Rubik({
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: "variable",
   variable: "--font-poster",
 });
 
