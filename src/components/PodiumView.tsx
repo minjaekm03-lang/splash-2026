@@ -3,7 +3,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Crown, MessageSquareQuote } from "lucide-react";
-import type { QuestionResult } from "@/lib/types";
+import type { QuestionResult, RankedCandidate } from "@/lib/types";
 import { getPalette } from "@/lib/constants";
 
 interface PodiumViewProps {
@@ -11,6 +11,240 @@ interface PodiumViewProps {
   /** 0: hidden, 1: 3rd, 2: 2nd, 3: 1st + 4th~end + all reasons all at once! */
   revealStage?: number;
   large?: boolean;
+}
+
+type PodiumPlace = 1 | 2 | 3;
+
+interface PodiumStyle {
+  medal: string;
+  medalLabel: string;
+  emojiClass: string;
+  blockHeight: string;
+  blockClass: string;
+  numberClass: string;
+  labelClass: string;
+  unrevealedLabelClass: string;
+  statClass: string;
+  nameColorClass: string;
+  initialY: number;
+  initialScale: number;
+  stiffness: number;
+  damping: number;
+  crown: boolean;
+}
+
+// All podium colors/heights live here so ties at any place share one rendering path.
+const PLACE_STYLES: Record<PodiumPlace, PodiumStyle> = {
+  1: {
+    medal: "🥇",
+    medalLabel: "금메달",
+    emojiClass: "text-2xl sm:text-3xl",
+    blockHeight: "h-22 sm:h-28",
+    blockClass:
+      "bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] shadow-[0_-10px_36px_rgba(255,214,0,0.42)]",
+    numberClass:
+      "font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/85 leading-none",
+    labelClass: "text-[10px] font-black text-amber-950/75 mt-0.5",
+    unrevealedLabelClass: "text-[#FFD600] text-sm font-black animate-pulse",
+    statClass: "text-xs font-extrabold text-[#FFD600] mt-0.5",
+    nameColorClass:
+      "text-[#FFE875] drop-shadow-[0_2px_12px_rgba(255,214,0,0.45)]",
+    initialY: 36,
+    initialScale: 0.88,
+    stiffness: 200,
+    damping: 16,
+    crown: true,
+  },
+  2: {
+    medal: "🥈",
+    medalLabel: "은메달",
+    emojiClass: "text-xl sm:text-2xl",
+    blockHeight: "h-16 sm:h-22",
+    blockClass:
+      "bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 shadow-[0_-8px_24px_rgba(148,163,184,0.28)]",
+    numberClass:
+      "font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/80 leading-none",
+    labelClass: "text-[10px] font-black text-slate-900/70 mt-0.5",
+    unrevealedLabelClass: "text-zinc-500 text-xs font-bold",
+    statClass: "text-[11px] font-bold text-slate-300 mt-0.5",
+    nameColorClass: "text-white",
+    initialY: 28,
+    initialScale: 0.92,
+    stiffness: 220,
+    damping: 20,
+    crown: false,
+  },
+  3: {
+    medal: "🥉",
+    medalLabel: "동메달",
+    emojiClass: "text-xl sm:text-2xl",
+    blockHeight: "h-12 sm:h-15",
+    blockClass:
+      "bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 shadow-[0_-8px_22px_rgba(234,88,12,0.28)]",
+    numberClass:
+      "font-poster text-xl sm:text-2xl font-extrabold text-orange-950/85 leading-none",
+    labelClass: "text-[9px] font-black text-orange-950/75 mt-0.5",
+    unrevealedLabelClass: "text-zinc-500 text-xs font-bold",
+    statClass: "text-[11px] font-bold text-amber-300/90 mt-0.5",
+    nameColorClass: "text-white",
+    initialY: 24,
+    initialScale: 0.92,
+    stiffness: 220,
+    damping: 20,
+    crown: false,
+  },
+};
+
+/** Shared podium places get tighter type so co-winners fit on a 390px screen. */
+function tieNameClass(count: number, place: PodiumPlace) {
+  if (count >= 4) return "text-[11px] sm:text-sm";
+  if (count === 3) return "text-[12px] sm:text-base";
+  return place === 1 ? "text-[13px] sm:text-lg" : "text-[12px] sm:text-base";
+}
+
+function PodiumColumn({
+  place,
+  members,
+  revealed,
+  large,
+}: {
+  place: PodiumPlace;
+  members: RankedCandidate[];
+  revealed: boolean;
+  large: boolean;
+}) {
+  const s = PLACE_STYLES[place];
+  const isEmptyPlace = members.length === 0;
+  // A place that has not been revealed yet must not hint that it is empty:
+  // an early "-" would spoil a shared 1st before the big reveal.
+  const showMembers = revealed && !isEmptyPlace;
+  const showEmpty = revealed && isEmptyPlace;
+  const isTie = members.length > 1;
+  const top = members[0];
+
+  return (
+    <div className="flex flex-col items-center min-w-0 w-full">
+      <AnimatePresence>
+        {showMembers ? (
+          <motion.div
+            key={`place-${place}-revealed`}
+            initial={{ opacity: 0, y: s.initialY, scale: s.initialScale }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{
+              type: "spring",
+              stiffness: s.stiffness,
+              damping: s.damping,
+            }}
+            className="w-full flex flex-col items-center"
+          >
+            <div className="mb-1.5 text-center w-full px-0.5">
+              {s.crown && (
+                <motion.div
+                  animate={{ y: [0, -3, 0] }}
+                  transition={{ repeat: Infinity, duration: 2.4 }}
+                  className="inline-flex items-center justify-center mb-0.5"
+                >
+                  <Crown className="w-5 h-5 text-[#FFD600] drop-shadow-[0_0_12px_rgba(255,214,0,0.8)]" />
+                </motion.div>
+              )}
+              <div className={`leading-none mb-0.5 ${s.emojiClass}`}>
+                {s.medal}
+              </div>
+
+              {isTie && (
+                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 mb-1 rounded-full bg-white/10 border border-white/20">
+                  <span className="text-[9px] sm:text-[10px] font-black text-white/95 leading-none whitespace-nowrap">
+                    공동 {place}위 · {members.length}명
+                  </span>
+                </div>
+              )}
+
+              {isTie ? (
+                <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0 leading-[1.15]">
+                  {members.map((m) => (
+                    <span
+                      key={m.name}
+                      className={`font-black ${
+                        s.nameColorClass
+                      } ${tieNameClass(
+                        members.length,
+                        place
+                      )} leading-tight whitespace-nowrap`}
+                    >
+                      {m.name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className={`font-black ${s.nameColorClass} leading-tight break-keep ${
+                    place === 1
+                      ? large
+                        ? "text-xl sm:text-2xl"
+                        : "text-lg sm:text-xl"
+                      : large
+                      ? "text-base sm:text-xl"
+                      : "text-base"
+                  }`}
+                >
+                  {top.name}
+                </div>
+              )}
+
+              <div className={s.statClass}>
+                {top.count}표 · {top.percentage}%
+              </div>
+            </div>
+
+            <div
+              className={`w-full ${s.blockHeight} rounded-t-xl sm:rounded-t-2xl ${s.blockClass} flex flex-col items-center justify-center`}
+            >
+              <span className={s.numberClass}>{place}</span>
+              <span className={s.labelClass}>{s.medalLabel}</span>
+            </div>
+          </motion.div>
+        ) : showEmpty ? (
+          <div
+            key={`place-${place}-empty`}
+            className="w-full flex flex-col items-center"
+          >
+            <div className="mb-1.5 text-zinc-500 text-xs font-bold leading-none">
+              -
+            </div>
+            <div
+              className={`w-full ${s.blockHeight} rounded-t-xl sm:rounded-t-2xl bg-white/[0.06] border-t border-white/10 flex items-center justify-center`}
+            >
+              <span
+                className={`font-poster ${
+                  place === 1 ? "text-3xl" : place === 2 ? "text-2xl" : "text-xl"
+                } text-white/20`}
+              >
+                {place}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div
+            key={`place-${place}-hidden`}
+            className="w-full flex flex-col items-center opacity-30"
+          >
+            <div className={`mb-1.5 ${s.unrevealedLabelClass}`}>???</div>
+            <div
+              className={`w-full ${s.blockHeight} rounded-t-xl sm:rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center`}
+            >
+              <span
+                className={`font-poster ${
+                  place === 1 ? "text-3xl" : place === 2 ? "text-2xl" : "text-xl"
+                } text-white/30`}
+              >
+                {place}
+              </span>
+            </div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 
 export function PodiumView({
@@ -77,10 +311,13 @@ export function PodiumView({
     );
   }
 
-  const first = rankings[0] || null;
-  const second = rankings[1] || null;
-  const third = rankings[2] || null;
-  const rest = rankings.slice(3);
+  // Group by rank so tied candidates share one podium together.
+  // computeResults() gives ties the same rank (1, 1, 3 …), so a missing
+  // 2nd/3rd place is genuinely empty rather than filled by a co-winner.
+  const firstGroup = rankings.filter((r) => r.rank === 1);
+  const secondGroup = rankings.filter((r) => r.rank === 2);
+  const thirdGroup = rankings.filter((r) => r.rank === 3);
+  const rest = rankings.filter((r) => r.rank > 3);
 
   const show3rd = revealStage >= 1;
   const show2nd = revealStage >= 2;
@@ -98,166 +335,30 @@ export function PodiumView({
       >
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
 
-        <div className="grid grid-cols-3 items-end gap-2.5 sm:gap-4 w-full max-w-2xl mx-auto">
+        <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 w-full max-w-2xl mx-auto">
           {/* ---------- 2ND PLACE (SILVER - LEFT) ---------- */}
-          <div className="flex flex-col items-center">
-            <AnimatePresence>
-              {second && show2nd ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 28, scale: 0.92 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                  className="w-full flex flex-col items-center"
-                >
-                  <div className="mb-1.5 text-center">
-                    <span className={`${large ? "text-xl sm:text-2xl" : "text-xl"} block leading-none mb-0.5`}>
-                      🥈
-                    </span>
-                    <div
-                      className={`${
-                        large ? "text-base sm:text-xl" : "text-base"
-                      } font-black text-white leading-tight`}
-                    >
-                      {second.name}
-                    </div>
-                    <div className="text-[11px] font-bold text-slate-300 mt-0.5">
-                      {second.count}표 · {second.percentage}%
-                    </div>
-                  </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-16 sm:h-22" : "h-16 sm:h-22"
-                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 flex flex-col items-center justify-center shadow-[0_-8px_24px_rgba(148,163,184,0.28)]`}
-                  >
-                    <span className="font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/80 leading-none">
-                      2
-                    </span>
-                    <span className="text-[10px] font-black text-slate-900/70 mt-0.5">
-                      은메달
-                    </span>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="w-full flex flex-col items-center opacity-25">
-                  <div className="mb-1.5 text-zinc-500 text-xs font-bold">
-                    {second ? "???" : "-"}
-                  </div>
-                  <div className="w-full h-16 sm:h-22 rounded-t-xl sm:rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
-                    <span className="font-poster text-2xl text-white/30">2</span>
-                  </div>
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
+          <PodiumColumn
+            place={2}
+            members={secondGroup}
+            revealed={show2nd}
+            large={large}
+          />
 
           {/* ---------- 1ST PLACE (GOLD - CENTER, TALLEST) ---------- */}
-          <div className="flex flex-col items-center">
-            <AnimatePresence>
-              {first && show1stAndAll ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 36, scale: 0.88 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 200, damping: 16 }}
-                  className="w-full flex flex-col items-center"
-                >
-                  <div className="mb-2 text-center relative">
-                    <motion.div
-                      animate={{ y: [0, -3, 0] }}
-                      transition={{ repeat: Infinity, duration: 2.4 }}
-                      className="inline-flex items-center justify-center mb-0.5"
-                    >
-                      <Crown className="w-5 h-5 text-[#FFD600] drop-shadow-[0_0_12px_rgba(255,214,0,0.8)]" />
-                    </motion.div>
-                    <div className={`${large ? "text-2xl sm:text-3xl" : "text-2xl"} leading-none mb-0.5`}>
-                      🥇
-                    </div>
-                    <div
-                      className={`${
-                        large ? "text-xl sm:text-2xl" : "text-lg sm:text-xl"
-                      } font-black text-[#FFE875] leading-tight drop-shadow-[0_2px_12px_rgba(255,214,0,0.45)]`}
-                    >
-                      {first.name}
-                    </div>
-                    <div className="text-xs font-extrabold text-[#FFD600] mt-0.5">
-                      {first.count}표 · {first.percentage}%
-                    </div>
-                  </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-22 sm:h-28" : "h-22 sm:h-28"
-                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] flex flex-col items-center justify-center shadow-[0_-10px_36px_rgba(255,214,0,0.42)]`}
-                  >
-                    <span className="font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/85 leading-none">
-                      1
-                    </span>
-                    <span className="text-[10px] font-black text-amber-950/75 mt-0.5">
-                      금메달
-                    </span>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="w-full flex flex-col items-center opacity-30">
-                  <div className="mb-2 text-[#FFD600] text-sm font-black animate-pulse">
-                    ???
-                  </div>
-                  <div className="w-full h-22 sm:h-28 rounded-t-xl sm:rounded-t-2xl bg-[#FFD600]/15 border-t border-[#FFD600]/30 flex items-center justify-center">
-                    <span className="font-poster text-3xl text-[#FFD600]/40">1</span>
-                  </div>
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
+          <PodiumColumn
+            place={1}
+            members={firstGroup}
+            revealed={show1stAndAll}
+            large={large}
+          />
 
           {/* ---------- 3RD PLACE (BRONZE - RIGHT) ---------- */}
-          <div className="flex flex-col items-center">
-            <AnimatePresence>
-              {third && show3rd ? (
-                <motion.div
-                  initial={{ opacity: 0, y: 24, scale: 0.92 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                  className="w-full flex flex-col items-center"
-                >
-                  <div className="mb-1.5 text-center">
-                    <span className={`${large ? "text-xl sm:text-2xl" : "text-xl"} block leading-none mb-0.5`}>
-                      🥉
-                    </span>
-                    <div
-                      className={`${
-                        large ? "text-base sm:text-xl" : "text-base"
-                      } font-black text-white leading-tight`}
-                    >
-                      {third.name}
-                    </div>
-                    <div className="text-[11px] font-bold text-amber-300/90 mt-0.5">
-                      {third.count}표 · {third.percentage}%
-                    </div>
-                  </div>
-                  <div
-                    className={`w-full ${
-                      large ? "h-12 sm:h-15" : "h-12 sm:h-15"
-                    } rounded-t-xl sm:rounded-t-2xl bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 flex flex-col items-center justify-center shadow-[0_-8px_22px_rgba(234,88,12,0.28)]`}
-                  >
-                    <span className="font-poster text-xl sm:text-2xl font-extrabold text-orange-950/85 leading-none">
-                      3
-                    </span>
-                    <span className="text-[9px] font-black text-orange-950/75 mt-0.5">
-                      동메달
-                    </span>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="w-full flex flex-col items-center opacity-25">
-                  <div className="mb-1.5 text-zinc-500 text-xs font-bold">
-                    {third ? "???" : "-"}
-                  </div>
-                  <div className="w-full h-12 sm:h-15 rounded-t-xl sm:rounded-t-2xl bg-white/10 border-t border-white/15 flex items-center justify-center">
-                    <span className="font-poster text-xl text-white/30">3</span>
-                  </div>
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
+          <PodiumColumn
+            place={3}
+            members={thirdGroup}
+            revealed={show3rd}
+            large={large}
+          />
         </div>
 
         {/* Podium Floor Line */}
@@ -283,8 +384,7 @@ export function PodiumView({
           </div>
 
           <div className="space-y-2">
-            {rest.map((item, idx) => {
-              const displayRank = idx + 4;
+            {rest.map((item) => {
               const barColor = getPalette(item.card_theme).accent;
               return (
                 <div
@@ -292,15 +392,15 @@ export function PodiumView({
                   className="w-full rounded-2xl px-3.5 py-3 bg-white/[0.03] border border-white/[0.06]"
                 >
                   <div className="flex items-center justify-between gap-3 mb-1.5">
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-sm font-bold text-zinc-400 w-7">
-                        {displayRank}위
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-display text-sm font-bold text-zinc-400 w-7 shrink-0">
+                        {item.rank}위
                       </span>
-                      <span className="font-bold text-white text-sm sm:text-base">
+                      <span className="font-bold text-white text-sm sm:text-base truncate">
                         {item.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-bold text-zinc-300">
                         {item.count}표
                       </span>
@@ -338,9 +438,15 @@ export function PodiumView({
           </h4>
 
           <div className="space-y-3">
-            {candidatesWithReasons.map((cand, idx) => {
+            {candidatesWithReasons.map((cand) => {
               const medal =
-                idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+                cand.rank === 1
+                  ? "🥇"
+                  : cand.rank === 2
+                  ? "🥈"
+                  : cand.rank === 3
+                  ? "🥉"
+                  : `${cand.rank}위`;
               const accent = getPalette(cand.card_theme).accent;
               return (
                 <div
