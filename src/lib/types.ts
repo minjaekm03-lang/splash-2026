@@ -210,8 +210,6 @@ export interface PublicBucketItem {
   id: string;
   category: string;
   content: string;
-  author_nickname: string;
-  author_emoji: string;
   vote_count: number;
   voted_by_me: boolean;
   is_mine: boolean;

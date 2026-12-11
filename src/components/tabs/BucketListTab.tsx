@@ -246,14 +246,9 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
                   </div>
 
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-200">
-                        {item.category}
-                      </span>
-                      <span className="text-[10px] font-semibold text-zinc-500">
-                        {item.author_emoji} {item.author_nickname}
-                      </span>
-                    </div>
+                    <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-200">
+                      {item.category}
+                    </span>
                     <p className="text-sm sm:text-base font-black text-white leading-snug break-words">
                       {item.content}
                     </p>

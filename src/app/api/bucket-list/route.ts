@@ -12,6 +12,9 @@ const ALLOWED_CATEGORIES = [
   "🍻 회식·친목",
 ];
 
+// 버킷리스트는 누가 썼는지 알 수 없게 작성자 정보를 아예 내보내지 않습니다.
+// (닉네임·이모지도, "익명 N" 같은 표시도 응답에 담지 않는다)
+
 export async function GET() {
   try {
     const session = await getSession();
@@ -24,8 +27,6 @@ export async function GET() {
       id: r.id,
       category: r.category,
       content: r.content,
-      author_nickname: r.author_nickname,
-      author_emoji: r.author_emoji,
       vote_count: r.likes.length,
       voted_by_me: r.likes.includes(session.userId),
       is_mine: r.author_id === session.userId,
@@ -86,8 +87,6 @@ export async function POST(req: Request) {
       id: created.id,
       category: created.category,
       content: created.content,
-      author_nickname: created.author_nickname,
-      author_emoji: created.author_emoji,
       vote_count: created.likes.length,
       voted_by_me: true,
       is_mine: true,
