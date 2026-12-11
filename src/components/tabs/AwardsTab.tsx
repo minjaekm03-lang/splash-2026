@@ -14,6 +14,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { ALLOWED_MEMBERS, MANITO_VIEWERS, getPalette } from "@/lib/constants";
+import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { PodiumView } from "@/components/PodiumView";
 import type {
   AppSettings,
@@ -27,6 +28,13 @@ interface AwardsTabProps {
   currentUser: PublicUser;
 }
 
+/** 질문 카드가 넘어가는 방향 — 스와이프/버튼 방향과 같게 움직인다 */
+const QUESTION_CARD_SLIDE = {
+  enter: (dir: number) => ({ opacity: 0, x: dir > 0 ? 40 : -40 }),
+  center: { opacity: 1, x: 0 },
+  exit: (dir: number) => ({ opacity: 0, x: dir > 0 ? -40 : 40 }),
+};
+
 export function AwardsTab({ currentUser }: AwardsTabProps) {
   const [subTab, setSubTab] = useState<"vote" | "results">("vote");
   const [questions, setQuestions] = useState<QuestionRecord[]>([]);
@@ -37,6 +45,8 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     updated_at: "",
   });
   const [currentIndex, setCurrentIndex] = useState(0);
+  // 카드 전환 방향 (1: 다음 질문, -1: 이전 질문) — 스와이프·버튼 모두 같은 방향으로 움직인다
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
   const [selectedTarget, setSelectedTarget] = useState<string>("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -106,12 +116,42 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   }, [currentQuestion, myVotes]);
 
   const goToQuestion = useCallback(
-    (nextIdx: number) => {
+    (nextIdx: number, direction?: 1 | -1) => {
+      setSlideDirection(direction ?? (nextIdx < currentIndex ? -1 : 1));
       setCurrentIndex(nextIdx);
+      scrollTopForVote();
+    },
+    [currentIndex, scrollTopForVote]
+  );
+
+  const goToResult = useCallback(
+    (nextIdx: number) => {
+      setSelectedResultIdx(nextIdx);
       scrollTopForVote();
     },
     [scrollTopForVote]
   );
+
+  // 왼쪽으로 밀면 다음 질문, 오른쪽으로 밀면 이전 질문
+  const voteSwipe = useHorizontalSwipe({
+    enabled: subTab === "vote" && questions.length > 1,
+    onSwipeLeft: () => {
+      if (currentIndex < questions.length - 1) goToQuestion(currentIndex + 1, 1);
+    },
+    onSwipeRight: () => {
+      if (currentIndex > 0) goToQuestion(currentIndex - 1, -1);
+    },
+  });
+
+  const resultsSwipe = useHorizontalSwipe({
+    enabled: subTab === "results" && resultsRevealed && results.length > 1,
+    onSwipeLeft: () => {
+      if (selectedResultIdx < results.length - 1) goToResult(selectedResultIdx + 1);
+    },
+    onSwipeRight: () => {
+      if (selectedResultIdx > 0) goToResult(selectedResultIdx - 1);
+    },
+  });
 
   const answeredCount = questions.filter((q) => myVotes.has(q.id)).length;
 
@@ -298,13 +338,18 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
 
           {/* Question Hero Poster Card — 슬라이드가 화면 밖으로 삐져나가도
               문서 폭을 밀어내지 않도록 이 상자 안에서 잘라 낸다 (fixed 하단 바 흔들림 방지) */}
-          <div className="-mx-3 overflow-x-clip px-3 sm:-mx-4 sm:px-4">
-            <AnimatePresence mode="wait">
+          <div
+            className="-mx-3 overflow-x-clip px-3 touch-pan-y sm:-mx-4 sm:px-4"
+            {...voteSwipe}
+          >
+            <AnimatePresence mode="wait" custom={slideDirection}>
               <motion.div
                 key={currentQuestion.id}
-                initial={{ opacity: 0, x: 24 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -24 }}
+                custom={slideDirection}
+                variants={QUESTION_CARD_SLIDE}
+                initial="enter"
+                animate="center"
+                exit="exit"
                 transition={{ duration: 0.22 }}
                 className="space-y-4"
               >
@@ -498,10 +543,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                   <button
                     key={r.question.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedResultIdx(idx);
-                      scrollTopForVote();
-                    }}
+                    onClick={() => goToResult(idx)}
                     className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-extrabold transition-all border ${
                       idx === selectedResultIdx
                         ? "bg-white text-black border-white"
@@ -514,7 +556,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
               </div>
 
               {results[selectedResultIdx] && (
-                <div className="space-y-4">
+                <div className="space-y-4 touch-pan-y" {...resultsSwipe}>
                   <div
                     className={`rounded-[28px] bg-gradient-to-br ${
                       getPalette(results[selectedResultIdx].question.theme_index).gradient
@@ -535,10 +577,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     <button
                       type="button"
                       disabled={selectedResultIdx === 0}
-                      onClick={() => {
-                        setSelectedResultIdx((i) => Math.max(0, i - 1));
-                        scrollTopForVote();
-                      }}
+                      onClick={() => goToResult(Math.max(0, selectedResultIdx - 1))}
                       className="h-12 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-sm font-bold text-white flex items-center justify-center gap-1 disabled:opacity-30 transition-all shrink-0"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -548,12 +587,9 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     <button
                       type="button"
                       disabled={selectedResultIdx >= results.length - 1}
-                      onClick={() => {
-                        setSelectedResultIdx((i) =>
-                          Math.min(results.length - 1, i + 1)
-                        );
-                        scrollTopForVote();
-                      }}
+                      onClick={() =>
+                        goToResult(Math.min(results.length - 1, selectedResultIdx + 1))
+                      }
                       className="flex-1 h-12 rounded-full bg-[#1EC8FF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-35 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
                     >
                       {selectedResultIdx < results.length - 1 ? (

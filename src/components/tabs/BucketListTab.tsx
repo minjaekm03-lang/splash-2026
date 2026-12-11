@@ -2,12 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Plus, ThumbsUp, Trash2, Waves } from "lucide-react";
+import { Crown, Plus, ThumbsUp, Trash2, Waves } from "lucide-react";
 import type { PublicBucketItem, PublicUser } from "@/lib/types";
 
 interface BucketListTabProps {
   currentUser: PublicUser;
-  onBackMain: () => void;
 }
 
 const CATEGORIES = [
@@ -24,7 +23,7 @@ const QUICK_IDEAS = [
   { category: "🍻 회식·친목", text: "여름 가평 빠지 & 바베큐 MT" },
 ] as const;
 
-export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
+export function BucketListTab({ currentUser }: BucketListTabProps) {
   const [items, setItems] = useState<PublicBucketItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
@@ -111,16 +110,8 @@ export function BucketListTab({ currentUser, onBackMain }: BucketListTabProps) {
 
   return (
     <div className="space-y-4 pb-8">
-      {/* Back to Main */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBackMain}
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          메인으로
-        </button>
+      {/* Count */}
+      <div className="flex items-center justify-end">
         <span className="text-xs font-bold text-zinc-400">
           총 {items.length}개 제안됨
         </span>

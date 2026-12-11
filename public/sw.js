@@ -1,7 +1,7 @@
 /* 2026 SPLASH 서비스 워커 — 백그라운드 웹 푸시 알림 */
 /* eslint-disable no-restricted-globals */
 
-const ICON = "/icon-192.png?v=2";
+const ICON = "/icon-192.png?v=3";
 const DEFAULT_URL = "/home?tab=messages";
 
 self.addEventListener("install", () => {

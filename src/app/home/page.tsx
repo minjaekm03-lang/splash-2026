@@ -776,16 +776,10 @@ export default function HomePage() {
             </div>
 
             {activeTab === "bucket" && (
-              <BucketListTab
-                currentUser={user}
-                onBackMain={() => navigateTab("main")}
-              />
+              <BucketListTab currentUser={user} />
             )}
             {activeTab === "suggestions" && (
-              <SuggestionsTab
-                currentUser={user}
-                onBackMain={() => navigateTab("main")}
-              />
+              <SuggestionsTab currentUser={user} />
             )}
             {activeTab === "games" && (
               <PartyMiniGamesStage isAdmin={user.is_admin} />

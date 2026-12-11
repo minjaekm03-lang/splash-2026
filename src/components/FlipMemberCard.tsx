@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { RotateCw, Send, Sparkles, Target, Waves } from "lucide-react";
-import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
+import { getPalette } from "@/lib/constants";
 import type { MemberCardData } from "@/lib/types";
 
 interface FlipMemberCardProps {
@@ -22,7 +22,6 @@ export function FlipMemberCard({
   const [internalFlipped, setInternalFlipped] = useState(false);
   const isFlipped = forceFlipped !== undefined ? forceFlipped : internalFlipped;
   const palette = getPalette(member.card_theme);
-  const laneNum = String(ALLOWED_MEMBERS.indexOf(member.name) + 1).padStart(2, "0");
 
   const handleToggle = () => {
     if (forceFlipped !== undefined) return;
@@ -92,10 +91,7 @@ export function FlipMemberCard({
           </svg>
 
           {/* Top Bar */}
-          <div className="relative z-10 flex items-center justify-between">
-            <span className="font-display text-[11px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-md text-white/95 border border-white/15">
-              LANE {laneNum}
-            </span>
+          <div className="relative z-10 flex items-center justify-end">
             <div className="flex items-center gap-1.5">
               {isMe && (
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-black">
@@ -178,23 +174,23 @@ export function FlipMemberCard({
           {/* Header */}
           <div className="flex items-center justify-between pt-1 shrink-0">
             <div className="min-w-0">
-              <span
-                className="font-display text-[9px] sm:text-[10px] font-bold uppercase tracking-widest block truncate"
-                style={{ color: palette.accent }}
-              >
-                {member.mbti || member.age
-                  ? [
-                      member.mbti,
-                      member.age
-                        ? /^\d+$/.test(member.age.trim())
-                          ? `${member.age.trim()}살`
-                          : member.age
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : `LANE ${laneNum}`}
-              </span>
+              {(member.mbti || member.age) && (
+                <span
+                  className="font-display text-[9px] sm:text-[10px] font-bold uppercase tracking-widest block truncate"
+                  style={{ color: palette.accent }}
+                >
+                  {[
+                    member.mbti,
+                    member.age
+                      ? /^\d+$/.test(member.age.trim())
+                        ? `${member.age.trim()}살`
+                        : member.age
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
               <h4 className="text-base sm:text-lg font-black text-white leading-tight truncate">
                 {member.name}
               </h4>

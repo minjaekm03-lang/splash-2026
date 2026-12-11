@@ -2,12 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Lightbulb, ShieldCheck, Send, ThumbsUp, Trash2 } from "lucide-react";
+import { Lightbulb, ShieldCheck, Send, ThumbsUp, Trash2 } from "lucide-react";
 import type { PublicSuggestionItem, PublicUser } from "@/lib/types";
 
 interface SuggestionsTabProps {
   currentUser: PublicUser;
-  onBackMain: () => void;
 }
 
 const SUGGEST_CATEGORIES = [
@@ -17,10 +16,7 @@ const SUGGEST_CATEGORIES = [
   "💬 기타 건의",
 ] as const;
 
-export function SuggestionsTab({
-  currentUser,
-  onBackMain,
-}: SuggestionsTabProps) {
+export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
   const [items, setItems] = useState<PublicSuggestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<string>(SUGGEST_CATEGORIES[0]);
@@ -106,16 +102,8 @@ export function SuggestionsTab({
 
   return (
     <div className="space-y-4 pb-8">
-      {/* Back Row */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBackMain}
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          메인으로
-        </button>
+      {/* Count */}
+      <div className="flex items-center justify-end">
         <span className="text-xs font-bold text-zinc-400">
           총 {items.length}건 접수됨
         </span>
