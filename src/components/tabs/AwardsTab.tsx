@@ -144,7 +144,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   });
 
   const resultsSwipe = useHorizontalSwipe({
-    enabled: subTab === "results" && resultsRevealed && results.length > 1,
+    enabled: subTab === "results" && (resultsRevealed || previewAsAdmin) && results.length > 1,
     onSwipeLeft: () => {
       if (selectedResultIdx < results.length - 1) goToResult(selectedResultIdx + 1);
     },
