@@ -259,7 +259,37 @@ export default function HomePage() {
       navigateTab("messages");
     };
     navigator.serviceWorker.addEventListener("message", onServiceWorkerMessage);
+
+    // 새로 배포된 버전이 있으면 설치된 앱도 바로 받는다 (옛 번들에 갇히지 않게)
+    let checking = false;
+    const checkForUpdate = () => {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      navigator.serviceWorker
+        .getRegistration("/")
+        .then((registration) => {
+          if (!registration) return;
+          if (registration.waiting) {
+            registration.waiting.postMessage({ type: "splash-skip-waiting" });
+          }
+          // update() 응답이 오지 않아도 다음 확인이 막히지 않게 시간을 끊어 둔다
+          return Promise.race([
+            registration.update().catch(() => undefined),
+            new Promise<void>((resolve) => {
+              window.setTimeout(resolve, 8000);
+            }),
+          ]);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          checking = false;
+        });
+    };
+    checkForUpdate();
+    document.addEventListener("visibilitychange", checkForUpdate);
+
     return () => {
+      document.removeEventListener("visibilitychange", checkForUpdate);
       navigator.serviceWorker.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [navigateTab]);

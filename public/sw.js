@@ -12,6 +12,12 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+/* 페이지가 "지금 새 버전으로 바꿔 달라"고 알려 오면 대기 없이 활성화한다 */
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "splash-skip-waiting") self.skipWaiting();
+});
+
 function sameOriginClient(client) {
   try {
     return new URL(client.url).origin === self.location.origin;
