@@ -58,11 +58,6 @@ function getSupabase(): SupabaseClient {
   return cachedSupabase;
 }
 
-/** 다른 서버 모듈(예: 웹 푸시)이 같은 service_role 클라이언트를 재사용할 수 있게 열어 둔다 */
-export function getSupabaseAdmin(): SupabaseClient {
-  return getSupabase();
-}
-
 // ============================================================
 // Local JSON Store Fallback (for instant preview before DB setup)
 // ============================================================

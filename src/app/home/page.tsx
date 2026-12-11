@@ -59,15 +59,7 @@ export default function HomePage() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("main");
   const [chatTarget, setChatTarget] = useState<string | null>(null);
-  const [jumpThreadId, setJumpThreadId] = useState<string | null>(() => {
-    // 쪽지 알림을 눌러 들어온 경우: URL의 thread 값으로 대화방을 바로 연다
-    if (typeof window === "undefined") return null;
-    try {
-      return new URLSearchParams(window.location.search).get("thread");
-    } catch {
-      return null;
-    }
-  });
+  const [jumpThreadId, setJumpThreadId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Live incoming message notification state
@@ -233,66 +225,6 @@ export default function HomePage() {
     window.history.replaceState(splashState({ splashTab: activeTabRef.current }), "");
     return () => window.removeEventListener("popstate", onPopState);
   }, [applyTabFromHistory, splashState]);
-
-  // 쪽지 알림을 눌러 들어온 경우 해당 쪽지 화면으로 바로 이동한다.
-  // 앱이 꺼져 있었다면 URL 쿼리(?tab=messages&thread=...)로, 켜져 있었다면
-  // 서비스 워커의 메시지로 들어온다.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const params = new URLSearchParams(window.location.search);
-    const wantedTab = params.get("tab") as TabId | null;
-
-    if (wantedTab && wantedTab !== activeTabRef.current) {
-      navigateTab(wantedTab);
-    }
-    if (wantedTab || params.get("thread")) {
-      // 다시 열어도 같은 화면으로 튀지 않게 쿼리를 걷어낸다
-      window.history.replaceState(window.history.state, "", "/home");
-    }
-
-    if (!("serviceWorker" in navigator)) return;
-    const onServiceWorkerMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; threadId?: string } | null;
-      if (!data || data.type !== "splash-open-thread") return;
-      if (data.threadId) setJumpThreadId(data.threadId);
-      navigateTab("messages");
-    };
-    navigator.serviceWorker.addEventListener("message", onServiceWorkerMessage);
-
-    // 새로 배포된 버전이 있으면 설치된 앱도 바로 받는다 (옛 번들에 갇히지 않게)
-    let checking = false;
-    const checkForUpdate = () => {
-      if (checking || document.visibilityState !== "visible") return;
-      checking = true;
-      navigator.serviceWorker
-        .getRegistration("/")
-        .then((registration) => {
-          if (!registration) return;
-          if (registration.waiting) {
-            registration.waiting.postMessage({ type: "splash-skip-waiting" });
-          }
-          // update() 응답이 오지 않아도 다음 확인이 막히지 않게 시간을 끊어 둔다
-          return Promise.race([
-            registration.update().catch(() => undefined),
-            new Promise<void>((resolve) => {
-              window.setTimeout(resolve, 8000);
-            }),
-          ]);
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          checking = false;
-        });
-    };
-    checkForUpdate();
-    document.addEventListener("visibilitychange", checkForUpdate);
-
-    return () => {
-      document.removeEventListener("visibilitychange", checkForUpdate);
-      navigator.serviceWorker.removeEventListener("message", onServiceWorkerMessage);
-    };
-  }, [navigateTab]);
 
   // Profile Edit / PIN Change modal state
   const [modalView, setModalView] = useState<"profile" | "pin">("profile");

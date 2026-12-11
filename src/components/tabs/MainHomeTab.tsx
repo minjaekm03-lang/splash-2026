@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
-import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import type { Variants } from "framer-motion";
 import type {
   ManitoAssignmentRecord,
@@ -371,11 +370,6 @@ export function MainHomeTab({
       {/* Home Screen Install Guide (auto-hides once installed as standalone app) */}
       <motion.div variants={homeItem}>
         <InstallAppGuideButton />
-      </motion.div>
-
-      {/* 쪽지 알림(백그라운드 푸시) 켜기 — 이미 켜져 있으면 숨김 */}
-      <motion.div variants={homeItem}>
-        <PushNotificationToggle hideWhenOn />
       </motion.div>
 
       {/* ================= 2. MY MANITO PRIVACY CARD ================= */}

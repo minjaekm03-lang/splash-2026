@@ -10,7 +10,6 @@ import {
   X,
 } from "lucide-react";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
-import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import type { PublicMessage, PublicThreadSummary, PublicUser } from "@/lib/types";
 
 interface MessagesTabProps {
@@ -542,9 +541,6 @@ export function MessagesTab({
           새 쪽지
         </button>
       </div>
-
-      {/* 앱을 꺼둬도 오는 쪽지 알림 켜기 */}
-      <PushNotificationToggle />
 
       {/* Threads List */}
       {loading ? (
