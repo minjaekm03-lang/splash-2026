@@ -244,10 +244,10 @@ export const DEFAULT_QUESTIONS: readonly DefaultQuestionSeed[] = [
   },
   {
     order_index: 5,
-    text: "우리 모임원 중 한 명과 몸이 바뀌어야 한다면 바뀌고싶은 사람은?",
-    tag: "BODY SWAP",
+    text: "우리 모임원 중 한 명으로 살 수 있다면, 가장 살아보고 싶은 사람은?",
+    tag: "OTHER LIFE",
     question_type: "member",
-    placeholder: "왜 이 분과 몸을 바꿔보고 싶나요?",
+    placeholder: "왜 이 분으로 살아보고 싶나요?",
     theme_index: 3,
   },
   {
