@@ -68,7 +68,7 @@ export function BugReportModal({ onClose, onSubmitted }: BugReportModalProps) {
         exit={{ opacity: 0, y: 24, scale: 0.97 }}
         transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.9 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-[30px] bg-[#16161F] border border-[#FF6B4A]/35 p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.8)] pb-safe"
+        className="w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-[30px] bg-[#16161F] border border-[#FF6B4A]/35 p-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.8)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
