@@ -59,7 +59,6 @@ export const TEST_RETURN_MAX_AGE = 60 * 60 * 6;
 
 export const MANITO_VIEWERS: readonly string[] = ["김민재", "원지영"] as const;
 export const DEFAULT_MANITO_EXCLUDED: readonly string[] = [
-  "김승현",
   "신성찬",
   "송한솔",
 ] as const;
@@ -68,7 +67,6 @@ export const ALLOWED_MEMBERS: readonly string[] = [
   "구병건",
   "김민재",
   "김승주",
-  "김승현",
   "박성빈",
   "송한솔",
   "신성찬",
