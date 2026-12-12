@@ -88,11 +88,36 @@ export interface RankedCandidate {
   card_theme: number;
 }
 
+/**
+ * 관리자가 나중에 채워 넣는 캐스팅 카드 정보(캐릭터·연예인 이름, 작품, 구분, 포스터 이미지).
+ * 투표 자체는 익명이고, 카드 한 장(=투표 1건)의 매칭 정보만 담는다.
+ */
+export interface CastingMetaEntry {
+  matchedName?: string;
+  workTitle?: string;
+  kindLabel?: string;
+  imageUrl?: string;
+}
+
+/** 캐스팅 보드 카드 한 장 = 투표 1건 (모임원 실명 + 매칭 + 이유) */
+export interface CastingCard {
+  /** 투표에 고정으로 붙는 키 (모임원 이름 + 짧은 투표 id). 관리자 화면에서 매칭 정보를 연결할 때 쓴다. */
+  key: string;
+  targetName: string;
+  reason: string;
+  matchedName: string;
+  workTitle: string;
+  kindLabel: string;
+  imageUrl: string;
+}
+
 export interface QuestionResult {
   question: QuestionRecord;
   totalVotes: number;
   rankings: RankedCandidate[];
   freeResponses: string[];
+  /** CASTING CALL 질문에서만 채워진다 (투표 1건당 카드 1장). */
+  castingCards?: CastingCard[];
 }
 
 export interface PostRecord {

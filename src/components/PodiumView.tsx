@@ -2,9 +2,10 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Crown, MessageSquareQuote } from "lucide-react";
+import { Crown } from "lucide-react";
 import type { QuestionResult, RankedCandidate } from "@/lib/types";
-import { getPalette } from "@/lib/constants";
+import { getPalette, isCastingQuestion } from "@/lib/constants";
+import { CastingBoardView } from "@/components/CastingBoardView";
 
 interface PodiumViewProps {
   result: QuestionResult;
@@ -252,47 +253,138 @@ export function PodiumView({
   revealStage = 3,
   large = false,
 }: PodiumViewProps) {
+  // Question Type: CASTING CALL (Q7) — 단상 대신 투표 1건당 카드 1장짜리 캐스팅 보드
+  // revealStage와 무관하게 바로 전체 보드를 보여 준다 (3·2·1등 단계 없음).
+  if (isCastingQuestion(result.question)) {
+    return <CastingBoardView result={result} large={large} />;
+  }
+
   // Question Type: FREE MESSAGE WALL (e.g., Q12)
   if (result.question.question_type === "free") {
+    const messages = result.freeResponses;
     return (
-      <div className="space-y-4">
-        {result.freeResponses.length === 0 ? (
-          <div className="rounded-3xl bg-white/[0.04] border border-white/10 p-10 text-center text-zinc-400">
+      <div className="space-y-3.5 sm:space-y-4">
+        {/* ================= FINALE WALL MASTHEAD ================= */}
+        <div className="relative overflow-hidden rounded-[20px] sm:rounded-[24px] border border-white/10 bg-[#0D0D12] px-4 py-4 sm:px-6 sm:py-5">
+          <div className="relative flex items-end justify-between gap-3 sm:gap-5">
+            <div className="min-w-0">
+              <p className="font-display text-[9px] sm:text-[11px] font-black tracking-[0.24em] text-[#1EC8FF] leading-none">
+                2026 SPLASH · FINALE WALL
+              </p>
+              <h3 className="font-poster text-lg sm:text-2xl font-extrabold text-white mt-2 leading-tight break-keep">
+                우리가 남긴 마지막 한 마디
+              </h3>
+              <p className="text-[11px] sm:text-xs font-semibold text-zinc-400 mt-1 break-keep">
+                한 사람당 한 장씩, 그날의 마음을 그대로
+              </p>
+            </div>
+            <div className="shrink-0 text-right leading-none">
+              <span className="font-poster text-3xl sm:text-5xl font-extrabold text-white">
+                {messages.length}
+              </span>
+              <span className="ml-0.5 text-[10px] sm:text-xs font-bold text-zinc-400">
+                개
+              </span>
+            </div>
+          </div>
+          <div className="relative mt-3.5 h-[3px] w-full rounded-full bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600]" />
+        </div>
+
+        {messages.length === 0 ? (
+          <div className="rounded-[20px] sm:rounded-[24px] bg-white/[0.04] border border-white/10 px-6 py-12 text-center text-zinc-400 font-semibold">
             아직 남겨진 메시지가 없어요 🫧
           </div>
         ) : (
           <div
-            className={`grid gap-3.5 ${
-              large
-                ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-                : "grid-cols-1 sm:grid-cols-2"
-            }`}
+            className={`columns-1 ${
+              large ? "sm:columns-2 lg:columns-3" : "sm:columns-2"
+            } gap-3 sm:gap-4`}
           >
-            {result.freeResponses.map((msg, idx) => {
+            {messages.map((msg, idx) => {
               const p = getPalette(idx);
+              // Pull the three palette stops out of the Tailwind gradient class so
+              // the poster can run its own angle (bright top-left, deep bottom-right).
+              const stops =
+                p.gradient.match(/#[0-9A-Fa-f]{6}/g) ?? [p.accent, p.accent, "#09090B"];
               return (
-                <motion.div
+                <motion.article
                   key={idx}
-                  initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ delay: idx * 0.05 }}
-                  className="relative rounded-2xl bg-[#16161D] border border-white/10 p-5 overflow-hidden"
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05, duration: 0.35 }}
+                  className="relative mb-3 sm:mb-4 break-inside-avoid overflow-hidden rounded-[20px] sm:rounded-[24px] border border-white/15 px-5 py-5 sm:px-6 sm:py-6"
+                  style={{
+                    backgroundImage: `radial-gradient(120% 90% at 92% -8%, ${p.glow} 0%, transparent 58%), linear-gradient(148deg, ${stops[0]} 0%, ${stops[1]} 46%, ${stops[2]} 100%)`,
+                  }}
                 >
-                  <div
-                    className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${p.gradient}`}
-                  />
-                  <MessageSquareQuote
-                    className="w-4 h-4 mb-2.5"
-                    style={{ color: p.accent }}
-                  />
-                  <p
-                    className={`${
-                      large ? "text-base sm:text-lg" : "text-sm"
-                    } font-semibold text-white/95 leading-relaxed whitespace-pre-wrap`}
+                  {/* quiet wave lines */}
+                  <svg
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 w-full"
+                    viewBox="0 0 320 160"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
                   >
-                    &ldquo;{msg}&rdquo;
-                  </p>
-                </motion.div>
+                    <path
+                      d="M-10 96 C 60 76, 110 112, 170 96 S 260 70, 330 100"
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity="0.14"
+                      strokeWidth="1.6"
+                    />
+                    <path
+                      d="M-10 120 C 44 100, 86 138, 136 122 S 240 96, 330 126"
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity="0.1"
+                      strokeWidth="1.4"
+                    />
+                    <path
+                      d="M-10 144 C 56 126, 104 158, 162 142 S 262 118, 330 148"
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity="0.07"
+                      strokeWidth="1.2"
+                    />
+                  </svg>
+
+                  {/* dark scrim keeps white type readable on every palette */}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+
+                  <div className="relative">
+                    <span
+                      aria-hidden="true"
+                      className={`-mt-1 -mb-1.5 block select-none font-black leading-[0.7] text-white/85 ${
+                        large ? "text-[64px] sm:text-[76px]" : "text-[64px]"
+                      }`}
+                      style={{
+                        fontFamily:
+                          'Georgia, "Times New Roman", "Liberation Serif", serif',
+                      }}
+                    >
+                      &ldquo;
+                    </span>
+
+                    <p
+                      className={`mt-0.5 font-black text-white whitespace-pre-wrap break-keep ${
+                        large
+                          ? "text-base sm:text-lg leading-[1.6]"
+                          : "text-[15px] leading-[1.65]"
+                      }`}
+                      style={{ textShadow: "0 1px 14px rgba(0, 0, 0, 0.4)" }}
+                    >
+                      {msg}
+                    </p>
+
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/25 pt-2.5">
+                      <span className="font-display text-[9px] font-black tracking-[0.22em] text-white/75">
+                        2026 SPLASH
+                      </span>
+                      <span className="font-poster text-[11px] font-extrabold tracking-[0.12em] text-white/75">
+                        #{String(idx + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+                  </div>
+                </motion.article>
               );
             })}
           </div>

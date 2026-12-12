@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
-import type { AppSettings, QuestionRecord } from "@/lib/types";
+import type { AppSettings, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
   name: string;
@@ -88,10 +88,30 @@ export default function AdminPage() {
     { giver_name: string; receiver_name: string; revealed: boolean }[]
   >([]);
 
+  // Casting board (Q7) poster/matching metadata
+  const [castingCards, setCastingCards] = useState<CastingCard[]>([]);
+  const [castingDraft, setCastingDraft] = useState<Record<string, CastingMetaEntry>>({});
+  const [castingLoaded, setCastingLoaded] = useState(false);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
   };
+
+  const loadCastingCards = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/casting", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setCastingCards((data.cards || []) as CastingCard[]);
+        setCastingDraft({});
+      }
+    } catch {
+      // 캐스팅 카드가 없어도 관리자 화면의 다른 기능은 그대로 쓸 수 있다.
+    } finally {
+      setCastingLoaded(true);
+    }
+  }, []);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -114,14 +134,65 @@ export default function AdminPage() {
         setAttendingPool(currentParticipants);
         setSavedPool(currentParticipants);
       }
+      await loadCastingCards();
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, loadCastingCards]);
 
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  const castingValue = (card: CastingCard, field: keyof CastingMetaEntry) =>
+    castingDraft[card.key]?.[field] ?? card[field] ?? "";
+
+  const setCastingValue = (
+    card: CastingCard,
+    field: keyof CastingMetaEntry,
+    value: string
+  ) => {
+    setCastingDraft((prev) => ({
+      ...prev,
+      [card.key]: {
+        matchedName: prev[card.key]?.matchedName ?? card.matchedName ?? "",
+        workTitle: prev[card.key]?.workTitle ?? card.workTitle ?? "",
+        kindLabel: prev[card.key]?.kindLabel ?? card.kindLabel ?? "",
+        imageUrl: prev[card.key]?.imageUrl ?? card.imageUrl ?? "",
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleSaveCasting = async () => {
+    if (castingCards.length === 0) return;
+    setBusy(true);
+    try {
+      const entries: Record<string, CastingMetaEntry> = {};
+      for (const card of castingCards) {
+        entries[card.key] = {
+          matchedName: castingValue(card, "matchedName"),
+          workTitle: castingValue(card, "workTitle"),
+          kindLabel: castingValue(card, "kindLabel"),
+          imageUrl: castingValue(card, "imageUrl"),
+        };
+      }
+      const res = await fetch("/api/admin/casting", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "캐스팅 정보를 저장하지 못했습니다.");
+        return;
+      }
+      showToast("🎬 캐스팅 보드에 저장했어요! 발표화면 카드에 바로 반영됩니다.");
+      await loadCastingCards();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleToggleSetting = async (
     key:
@@ -1048,6 +1119,104 @@ export default function AdminPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* ================= 3-1. CASTING BOARD POSTER/MATCHING (Q7) ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-black text-white">🎬 캐스팅 보드 (7번 질문)</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400 break-keep">
+                투표에 적힌 연예인·캐릭터 이름과 작품, 포스터 이미지 주소를 넣으면 결과 탭과 발표화면 카드에 바로 들어가요. 비워 두면 모임원 실명과 적힌 이유만 보여요. 누가 투표했는지는 여기에도 표시되지 않아요.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full bg-white/[0.06] border border-white/10 px-2.5 py-1 text-[10px] font-black text-zinc-300">
+              {castingCards.length}장
+            </span>
+          </div>
+
+          {!castingLoaded ? (
+            <p className="text-xs text-zinc-500">불러오는 중…</p>
+          ) : castingCards.length === 0 ? (
+            <p className="rounded-2xl bg-white/[0.03] border border-white/10 px-4 py-4 text-xs font-semibold text-zinc-400">
+              아직 캐스팅(연예인·캐릭터 매칭) 투표가 없어요. 투표가 들어오면 여기에 카드가 생겨요.
+            </p>
+          ) : (
+            <>
+              <div className="space-y-2.5">
+                {castingCards.map((card, idx) => (
+                  <div
+                    key={card.key}
+                    className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-white">
+                        CAST #{String(idx + 1).padStart(2, "0")} · {card.targetName}
+                      </span>
+                      <span className="font-display text-[10px] font-bold text-zinc-500 truncate">
+                        {card.key}
+                      </span>
+                    </div>
+
+                    {card.reason && (
+                      <p className="text-[11px] leading-relaxed text-zinc-400 break-keep">
+                        “{card.reason}”
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={castingValue(card, "matchedName")}
+                        onChange={(e) =>
+                          setCastingValue(card, "matchedName", e.target.value)
+                        }
+                        placeholder="매칭 이름 (예: 카리나)"
+                        className="rounded-xl bg-black/40 border border-white/12 px-3 py-2 text-xs text-white placeholder:text-zinc-600"
+                      />
+                      <input
+                        type="text"
+                        value={castingValue(card, "workTitle")}
+                        onChange={(e) =>
+                          setCastingValue(card, "workTitle", e.target.value)
+                        }
+                        placeholder="작품·그룹 (예: aespa)"
+                        className="rounded-xl bg-black/40 border border-white/12 px-3 py-2 text-xs text-white placeholder:text-zinc-600"
+                      />
+                      <input
+                        type="text"
+                        value={castingValue(card, "kindLabel")}
+                        onChange={(e) =>
+                          setCastingValue(card, "kindLabel", e.target.value)
+                        }
+                        placeholder="구분 (예: 가수 · 연예인)"
+                        className="rounded-xl bg-black/40 border border-white/12 px-3 py-2 text-xs text-white placeholder:text-zinc-600"
+                      />
+                      <input
+                        type="url"
+                        inputMode="url"
+                        value={castingValue(card, "imageUrl")}
+                        onChange={(e) =>
+                          setCastingValue(card, "imageUrl", e.target.value)
+                        }
+                        placeholder="포스터 이미지 주소 (https://…)"
+                        className="rounded-xl bg-black/40 border border-white/12 px-3 py-2 text-xs text-white placeholder:text-zinc-600"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveCasting}
+                disabled={busy}
+                className="w-full h-11 rounded-full bg-[#A3E635] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
+              >
+                캐스팅 매칭 정보 저장
+              </button>
+            </>
+          )}
         </section>
 
         {/* ================= 4. BOARD MODERATION ================= */}

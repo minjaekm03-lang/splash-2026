@@ -29,6 +29,20 @@ export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
 
 export const ADMIN_NAME = "김민재";
 export const ADMIN_INITIAL_PIN = "2917";
+
+/** 캐스팅 보드(연예인·캐릭터 매칭) 질문 식별자 — 이 질문만 단상 대신 캐스팅 보드로 보여 준다. */
+export const CASTING_QUESTION_TAG = "CASTING CALL";
+export const CASTING_QUESTION_ORDER = 7;
+
+export function isCastingQuestion(question: {
+  tag?: string | null;
+  order_index?: number | null;
+}): boolean {
+  return (
+    question.tag === CASTING_QUESTION_TAG ||
+    question.order_index === CASTING_QUESTION_ORDER
+  );
+}
 export const MANITO_VIEWERS: readonly string[] = ["김민재", "원지영"] as const;
 export const DEFAULT_MANITO_EXCLUDED: readonly string[] = [
   "김승현",

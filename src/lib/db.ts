@@ -11,6 +11,7 @@ import {
   DEFAULT_MANITO_EXCLUDED,
   DEFAULT_QUESTIONS,
   getMemberThemeIndex,
+  isCastingQuestion,
 } from "./constants";
 import { hashPin, isPinResetRequired } from "./auth";
 import {
@@ -19,6 +20,8 @@ import {
 } from "./minigameDefaults";
 import type {
   AppSettings,
+  CastingCard,
+  CastingMetaEntry,
   CommentRecord,
   ManitoAssignmentRecord,
   MessageRecord,
@@ -309,6 +312,7 @@ const SUGGEST_PREFIX = "__SUGGEST__:";
 const MINIGAME_TITLE = "__MINIGAME_DATA__";
 const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
+const CASTING_META_TITLE = "__CASTING_META__";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -330,14 +334,61 @@ function isExtraFlagsRow(raw: { title?: string | null }): boolean {
   return raw.title === EXTRA_FLAGS_TITLE;
 }
 
+function isCastingMetaRow(raw: { title?: string | null }): boolean {
+  return raw.title === CASTING_META_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
     isSuggestRow(raw) ||
     isMiniGameRow(raw) ||
     isRollingRevealRow(raw) ||
-    isExtraFlagsRow(raw)
+    isExtraFlagsRow(raw) ||
+    isCastingMetaRow(raw)
   );
+}
+
+/** 캐스팅 카드 키 — 실명 + 투표 id 앞 8자. 투표가 추가·수정돼도 카드에 붙은 매칭 정보가 흔들리지 않는다. */
+export function castingCardKey(targetName: string, voteId: string): string {
+  const shortId = voteId.replace(/-/g, "").slice(0, 8);
+  return `${targetName}#${shortId}`;
+}
+
+const CASTING_META_MAX: Record<keyof CastingMetaEntry, number> = {
+  matchedName: 40,
+  workTitle: 40,
+  kindLabel: 20,
+  imageUrl: 600,
+};
+
+/** 빈 값은 버리고 길이만 잘라서 저장한다 (잘못된 값이 들어와도 화면이 깨지지 않게). */
+function cleanCastingMeta(entry: CastingMetaEntry): CastingMetaEntry {
+  const cleaned: CastingMetaEntry = {};
+  (Object.keys(CASTING_META_MAX) as Array<keyof CastingMetaEntry>).forEach((field) => {
+    const raw = entry?.[field];
+    if (typeof raw !== "string") return;
+    const value = raw.trim().slice(0, CASTING_META_MAX[field]);
+    if (value) cleaned[field] = value;
+  });
+  return cleaned;
+}
+
+function parseCastingMeta(raw: string | null | undefined): Record<string, CastingMetaEntry> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, CastingMetaEntry> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!value || typeof value !== "object") continue;
+      const cleaned = cleanCastingMeta(value as CastingMetaEntry);
+      if (Object.keys(cleaned).length > 0) out[key] = cleaned;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 function decodePostRecord(raw: PostRecord): PostRecord {
@@ -781,6 +832,90 @@ export const db = {
     return next;
   },
 
+  // ---------------- CASTING BOARD META (Q7: CASTING CALL) ----------------
+  /**
+   * 캐스팅 카드별 매칭 정보(매칭 이름·작품명·구분·포스터 이미지).
+   * DB 마이그레이션 없이 기존 posts 테이블의 숨김 행(JSON)에 저장한다.
+   * 저장된 값이 없으면 빈 객체 — 화면은 실명과 이유만으로도 안전하게 그려진다.
+   */
+  async getCastingMeta(): Promise<Record<string, CastingMetaEntry>> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", CASTING_META_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parseCastingMeta((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isCastingMetaRow(p));
+    return parseCastingMeta(row?.content);
+  },
+
+  /** 카드 키별로 넘겨받은 값만 갈아끼운다 (빈 값이면 해당 카드의 매칭 정보를 지운다). */
+  async updateCastingMeta(
+    adminUserId: string,
+    entries: Record<string, CastingMetaEntry>
+  ): Promise<Record<string, CastingMetaEntry>> {
+    const current = await this.getCastingMeta();
+    const next: Record<string, CastingMetaEntry> = { ...current };
+    for (const [key, entry] of Object.entries(entries || {})) {
+      if (!key || key.length > 120) continue;
+      const cleaned = cleanCastingMeta(entry || {});
+      if (Object.keys(cleaned).length > 0) {
+        next[key] = cleaned;
+      } else {
+        delete next[key];
+      }
+    }
+    const serialized = JSON.stringify(next);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", CASTING_META_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: adminUserId,
+          author_nickname: "관리자",
+          author_emoji: "🔒",
+          title: CASTING_META_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return next;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isCastingMetaRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: adminUserId,
+        author_nickname: "관리자",
+        author_emoji: "🔒",
+        title: CASTING_META_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
+    return next;
+  },
+
   async getSettings(): Promise<AppSettings> {
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
@@ -1019,64 +1154,114 @@ export const db = {
       this.getAllVotes(),
     ]);
 
-    return questions.map((question) => {
-      const qVotes = votes.filter((v) => v.question_id === question.id);
+    // 캐스팅 질문이 있을 때만 매칭 정보(이름·작품·이미지)를 한 번 읽어 온다.
+    let castingMeta: Record<string, CastingMetaEntry> | null = null;
+    const loadCastingMeta = async () => {
+      if (!castingMeta) castingMeta = await this.getCastingMeta();
+      return castingMeta;
+    };
 
-      if (question.question_type === "free") {
-        const freeResponses = qVotes
-          .map((v) => v.reason.trim())
-          .filter(Boolean);
+    return Promise.all(
+      questions.map(async (question): Promise<QuestionResult> => {
+        const qVotes = votes.filter((v) => v.question_id === question.id);
+
+        if (question.question_type === "free") {
+          const freeResponses = qVotes
+            .map((v) => v.reason.trim())
+            .filter(Boolean);
+          return {
+            question,
+            totalVotes: freeResponses.length,
+            rankings: [],
+            freeResponses,
+          };
+        }
+
+        const validVotes = qVotes.filter((v) => v.target_name && v.target_name.trim());
+        const map = new Map<string, { count: number; reasons: string[] }>();
+
+        for (const v of validVotes) {
+          const target = v.target_name!;
+          const entry = map.get(target) || { count: 0, reasons: [] };
+          entry.count += 1;
+          if (v.reason && v.reason.trim()) {
+            entry.reasons.push(v.reason.trim());
+          }
+          map.set(target, entry);
+        }
+
+        const sorted = Array.from(map.entries()).sort((a, b) => {
+          if (b[1].count !== a[1].count) return b[1].count - a[1].count;
+          return a[0].localeCompare(b[0], "ko");
+        });
+
+        const totalVotes = validVotes.length;
+        const rankings: RankedCandidate[] = [];
+        let currentRank = 1;
+        for (let i = 0; i < sorted.length; i++) {
+          const [name, info] = sorted[i];
+          if (i > 0 && info.count < sorted[i - 1][1].count) {
+            currentRank = i + 1;
+          }
+          rankings.push({
+            rank: currentRank,
+            name,
+            count: info.count,
+            percentage: totalVotes > 0 ? Math.round((info.count / totalVotes) * 100) : 0,
+            reasons: info.reasons,
+            card_theme: getMemberThemeIndex(name),
+          });
+        }
+
+        // CASTING CALL은 단상 대신 투표 1건당 카드 1장짜리 보드로 보여 준다.
+        // 보드는 실명만 쓰고, 투표자(익명) 정보는 어디에도 담지 않는다.
+        if (isCastingQuestion(question)) {
+          const meta = await loadCastingMeta();
+          const votesByTarget = new Map<string, VoteRecord[]>();
+          for (const v of validVotes) {
+            const target = v.target_name!;
+            const list = votesByTarget.get(target) || [];
+            list.push(v);
+            votesByTarget.set(target, list);
+          }
+
+          const castingCards: CastingCard[] = [];
+          for (const candidate of rankings) {
+            const targetVotes = (votesByTarget.get(candidate.name) || [])
+              .slice()
+              .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+            for (const vote of targetVotes) {
+              const key = castingCardKey(candidate.name, String(vote.id));
+              const entry = meta[key] || {};
+              castingCards.push({
+                key,
+                targetName: candidate.name,
+                reason: (vote.reason || "").trim(),
+                matchedName: entry.matchedName || "",
+                workTitle: entry.workTitle || "",
+                kindLabel: entry.kindLabel || "",
+                imageUrl: entry.imageUrl || "",
+              });
+            }
+          }
+
+          return {
+            question,
+            totalVotes,
+            rankings,
+            freeResponses: [],
+            castingCards,
+          };
+        }
+
         return {
           question,
-          totalVotes: freeResponses.length,
-          rankings: [],
-          freeResponses,
+          totalVotes,
+          rankings,
+          freeResponses: [],
         };
-      }
-
-      const validVotes = qVotes.filter((v) => v.target_name && v.target_name.trim());
-      const map = new Map<string, { count: number; reasons: string[] }>();
-
-      for (const v of validVotes) {
-        const target = v.target_name!;
-        const entry = map.get(target) || { count: 0, reasons: [] };
-        entry.count += 1;
-        if (v.reason && v.reason.trim()) {
-          entry.reasons.push(v.reason.trim());
-        }
-        map.set(target, entry);
-      }
-
-      const sorted = Array.from(map.entries()).sort((a, b) => {
-        if (b[1].count !== a[1].count) return b[1].count - a[1].count;
-        return a[0].localeCompare(b[0], "ko");
-      });
-
-      const totalVotes = validVotes.length;
-      const rankings: RankedCandidate[] = [];
-      let currentRank = 1;
-      for (let i = 0; i < sorted.length; i++) {
-        const [name, info] = sorted[i];
-        if (i > 0 && info.count < sorted[i - 1][1].count) {
-          currentRank = i + 1;
-        }
-        rankings.push({
-          rank: currentRank,
-          name,
-          count: info.count,
-          percentage: totalVotes > 0 ? Math.round((info.count / totalVotes) * 100) : 0,
-          reasons: info.reasons,
-          card_theme: getMemberThemeIndex(name),
-        });
-      }
-
-      return {
-        question,
-        totalVotes,
-        rankings,
-        freeResponses: [],
-      };
-    });
+      })
+    );
   },
 
   // ---------------- ANONYMOUS BOARD (POSTS & COMMENTS) ----------------

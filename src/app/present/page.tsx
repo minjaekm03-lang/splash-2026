@@ -21,8 +21,17 @@ import { PodiumView } from "@/components/PodiumView";
 import { scrollAppToTop } from "@/lib/appScroll";
 import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
 import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
-import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
+import { ALLOWED_MEMBERS, getPalette, isCastingQuestion } from "@/lib/constants";
 import type { ManitoAssignmentRecord, QuestionResult } from "@/lib/types";
+
+/** 단상 단계(3·2·1등) 없이 한 번에 전체 보드를 펼치는 질문 (자유 메시지 월 · 캐스팅 보드) */
+function isBoardResult(result?: QuestionResult | null): boolean {
+  if (!result) return false;
+  return (
+    result.question.question_type === "free" ||
+    isCastingQuestion(result.question)
+  );
+}
 
 export default function PresentPage() {
   const [checkingAccess, setCheckingAccess] = useState(true);
@@ -175,6 +184,9 @@ export default function PresentPage() {
 
   const currentResult = slideIndex >= 0 ? results[slideIndex] : null;
   const isFreeQuestion = currentResult?.question.question_type === "free";
+  const isCastingSlide = currentResult ? isCastingQuestion(currentResult.question) : false;
+  // 캐스팅 보드도 단상 없이 바로 전체 카드가 보인다 (revealStage 즉시 3)
+  const isBoardSlide = Boolean(isFreeQuestion) || isCastingSlide;
 
   const handleAdvance = useCallback(() => {
     if (!unlocked) return;
@@ -186,11 +198,15 @@ export default function PresentPage() {
     }
     if (!currentResult) return;
 
-    if (isFreeQuestion) {
+    if (isBoardSlide) {
       if (slideIndex < results.length - 1) {
+        const nextResult = results[slideIndex + 1];
         setSlideIndex((i) => i + 1);
         setRevealStage(0);
         scrollToTopClean();
+        if (isBoardResult(nextResult)) {
+          setTimeout(() => fireCelebration(), 300);
+        }
       } else {
         fireCelebration();
       }
@@ -205,10 +221,11 @@ export default function PresentPage() {
     }
 
     if (slideIndex < results.length - 1) {
+      const nextResult = results[slideIndex + 1];
       setSlideIndex((i) => i + 1);
       setRevealStage(0);
       scrollToTopClean();
-      if (results[slideIndex + 1]?.question.question_type === "free") {
+      if (isBoardResult(nextResult)) {
         setTimeout(() => fireCelebration(), 300);
       }
     }
@@ -216,7 +233,7 @@ export default function PresentPage() {
     unlocked,
     slideIndex,
     currentResult,
-    isFreeQuestion,
+    isBoardSlide,
     revealStage,
     results,
     fireCelebration,
@@ -422,7 +439,7 @@ export default function PresentPage() {
 
   const revealButtonLabel = () => {
     if (!currentResult) return "시상식 시작하기";
-    if (isFreeQuestion) {
+    if (isBoardSlide) {
       return slideIndex < results.length - 1
         ? "다음 질문으로"
         : "피날레 폭죽 터뜨리기 🎉";
@@ -622,7 +639,7 @@ export default function PresentPage() {
 
               <PodiumView
                 result={currentResult}
-                revealStage={isFreeQuestion ? 3 : revealStage}
+                revealStage={isBoardSlide ? 3 : revealStage}
                 large={true}
               />
             </motion.div>
@@ -665,9 +682,8 @@ export default function PresentPage() {
                 className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,200,255,0.4)] flex items-center gap-1.5"
               >
                 {revealButtonLabel()}
-                {revealStage >= 3 && slideIndex < results.length - 1 && (
-                  <ChevronRight className="w-4 h-4" />
-                )}
+                {(isBoardSlide || revealStage >= 3) &&
+                  slideIndex < results.length - 1 && <ChevronRight className="w-4 h-4" />}
               </button>
             </div>
           </div>
