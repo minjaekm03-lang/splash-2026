@@ -29,6 +29,7 @@ import type {
   ManitoAssignmentRecord,
   MemberCardData,
   PublicBucketItem,
+  PublicRollingPaper,
   PublicUser,
 } from "@/lib/types";
 
@@ -124,7 +125,12 @@ export function MainHomeTab({
   const [totalQuestions, setTotalQuestions] = useState(12);
   const [awardsLocked, setAwardsLocked] = useState(false);
   const [minigamesLocked, setMinigamesLocked] = useState(false);
-  const [myRollingCount, setMyRollingCount] = useState<number | null>(null);
+  // 내가 롤링페이퍼를 쓴 대상 인원 수 (중복 제거)
+  const [writtenMembersCount, setWrittenMembersCount] = useState<number | null>(null);
+  const rollingTargetTotal = useMemo(
+    () => ALLOWED_MEMBERS.filter((m) => m !== currentUser.name).length,
+    [currentUser.name]
+  );
   const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
@@ -196,8 +202,17 @@ export function MainHomeTab({
         setMinigamesLocked(Boolean(miniData.locked));
       }
 
-      if (rollData?.counts) {
-        setMyRollingCount(rollData.counts[currentUser.name] || 0);
+      if (rollData) {
+        const papers: PublicRollingPaper[] = Array.isArray(rollData.papers)
+          ? rollData.papers
+          : [];
+        setWrittenMembersCount(
+          new Set(
+            papers
+              .filter((p) => p.is_mine && p.target_name !== currentUser.name)
+              .map((p) => p.target_name)
+          ).size
+        );
       }
 
       if (bucketData?.items) {
@@ -688,9 +703,18 @@ export function MainHomeTab({
             <div className="text-sm sm:text-base font-black text-white">
               익명 롤링페이퍼
             </div>
-            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
-              {myRollingCount !== null
-                ? `내 롤링페이퍼 ${myRollingCount}개`
+            <div
+              className={`text-[11px] font-bold mt-0.5 ${
+                writtenMembersCount !== null &&
+                writtenMembersCount >= rollingTargetTotal
+                  ? "text-[#C4B5FD]"
+                  : "text-zinc-400"
+              }`}
+            >
+              {writtenMembersCount !== null
+                ? `${writtenMembersCount} / ${rollingTargetTotal}명 작성 완료${
+                    writtenMembersCount >= rollingTargetTotal ? " ✓" : ""
+                  }`
                 : "하고 싶었던 말 남기기"}
             </div>
           </div>

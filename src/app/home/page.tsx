@@ -1064,7 +1064,7 @@ export default function HomePage() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.98 }}
                     transition={{ duration: 0.16, ease: "easeOut" }}
-                    className="absolute right-0 top-[calc(100%+10px)] w-[302px] max-w-[calc(100vw-24px)] rounded-[24px] bg-[#16161F]/[0.99] backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden"
+                    className="absolute right-0 top-[calc(100%+10px)] w-[302px] max-w-[calc(100vw-24px)] rounded-[24px] bg-[#14141B] backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
                   >
                     <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-white/[0.08]">
                       <p className="text-[13px] font-black text-white">새 소식</p>
