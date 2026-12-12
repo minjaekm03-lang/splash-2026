@@ -9,6 +9,7 @@ import {
   getPalette,
 } from "@/lib/constants";
 import { downloadRollingPaperImage } from "@/lib/rollingPaperExport";
+import { scrollAppToTop } from "@/lib/appScroll";
 import type { PublicRollingPaper, PublicUser } from "@/lib/types";
 
 interface RollingPaperTabProps {
@@ -167,9 +168,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
     setSelectedMember(name);
     setComposeOpen(false);
     setError("");
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }
+    scrollAppToTop();
     loadMemberWall(name);
   };
 
@@ -231,9 +230,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
             type="button"
             onClick={() => {
               setSelectedMember(null);
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-              }
+              scrollAppToTop();
               loadCounts();
             }}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"

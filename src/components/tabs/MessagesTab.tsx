@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
+import { scrollAppToTop } from "@/lib/appScroll";
 import type { PublicMessage, PublicThreadSummary, PublicUser } from "@/lib/types";
 
 interface MessagesTabProps {
@@ -164,9 +165,7 @@ export function MessagesTab({
 
   const startChatWithMember = useCallback(
     async (recipientName: string) => {
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-      }
+      scrollAppToTop();
 
       // Check latest threads to see if we already started a real conversation with this member
       const res = await fetch("/api/threads", { cache: "no-store" });
@@ -284,9 +283,7 @@ export function MessagesTab({
     setActiveHeader(null);
     setMessages([]);
     loadThreads();
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }
+    scrollAppToTop();
   }, [loadThreads]);
 
   // 폰 뒤로 가기로 상세 화면을 벗어날 때 홈이 바로 부를 수 있게 닫기 함수를 맡겨 둔다
@@ -581,9 +578,7 @@ export function MessagesTab({
                   setReadMap(getReadMap(currentUser.id));
                   onReadStateChange?.();
                   setActiveThreadId(t.id);
-                  if (typeof window !== "undefined") {
-                    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-                  }
+                  scrollAppToTop();
                 }}
                 className={`w-full text-left rounded-[24px] p-4 transition-all flex items-center gap-3.5 border ${
                   isUnread

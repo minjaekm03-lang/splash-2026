@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, MANITO_VIEWERS, getPalette } from "@/lib/constants";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
+import { scrollAppToTop } from "@/lib/appScroll";
 import { PodiumView } from "@/components/PodiumView";
 import type {
   AppSettings,
@@ -62,11 +63,10 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
 
   const scrollTopForVote = useCallback(() => {
-    if (typeof window === "undefined") return;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollAppToTop("smooth");
   }, []);
 
   const loadVotingData = useCallback(async () => {

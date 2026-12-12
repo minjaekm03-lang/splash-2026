@@ -18,6 +18,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { PodiumView } from "@/components/PodiumView";
+import { scrollAppToTop } from "@/lib/appScroll";
 import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
 import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
 import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
@@ -62,9 +63,9 @@ export default function PresentPage() {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    scrollAppToTop();
     requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      scrollAppToTop();
     });
   }, []);
 

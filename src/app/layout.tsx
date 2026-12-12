@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Space_Grotesk } from "next/font/google";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
+import { ScrollResetOnNavigate } from "@/components/ScrollResetOnNavigate";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -90,8 +91,13 @@ export default function RootLayout({
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
       </head>
-      <body className="min-h-[100dvh] bg-[#0B0B0E] text-white antialiased selection:bg-[#1EC8FF] selection:text-black overflow-x-clip">
-        {children}
+      <body className="bg-[#0B0B0E] text-white antialiased selection:bg-[#1EC8FF] selection:text-black">
+        {/* 실제 스크롤 컨테이너. 루트(html/body)를 고정해야 Android Chrome에서
+            시스템 오버레이 스크롤바가 그려지지 않는다. */}
+        <div id="app-scroll">
+          <ScrollResetOnNavigate />
+          {children}
+        </div>
       </body>
     </html>
   );

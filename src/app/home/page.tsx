@@ -35,6 +35,7 @@ import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS } from "@/lib/constants";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
+import { scrollAppToTop } from "@/lib/appScroll";
 import type { PublicThreadSummary, PublicUser } from "@/lib/types";
 
 /** 더보기 안 3개 탭 — 위 3-Menu Switcher와 같은 순서 */
@@ -126,9 +127,7 @@ export default function HomePage() {
     activeTabRef.current = tab;
     setActiveTab(tab);
     setProfileModalOpen(false);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }
+    scrollAppToTop();
   }, []);
 
   const navigateTab = useCallback((tab: TabId) => {
@@ -136,9 +135,8 @@ export default function HomePage() {
     const from = activeTabRef.current;
     activeTabRef.current = tab;
     setActiveTab(tab);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    }
+    // 스크롤은 루트가 아니라 #app-scroll이 담당하므로 래퍼를 직접 올린다
+    scrollAppToTop();
 
     if (tab === "main") {
       // 홈으로 돌아갈 때는 위에 쌓아 둔 칸(채팅방·탭)을 모두 걷어낸다

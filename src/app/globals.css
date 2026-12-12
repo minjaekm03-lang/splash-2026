@@ -25,10 +25,42 @@ body {
   color: #ffffff;
   font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
   word-break: keep-all;
-  /* 당겨서 새로고침은 막고, 위아래 끝 탄성(오버스크롤)은 허용 (Android Chrome / PWA) */
+  /*
+    Android Chrome / WebAPK는 루트 뷰포트(html)가 직접 스크롤되면
+    scrollbar-width: none과 ::-webkit-scrollbar { display: none }을 무시하고
+    OS 오버레이 스크롤바를 그린다. 그래서 루트는 화면 높이에 고정하고,
+    실제 스크롤은 안쪽 #app-scroll 이 맡는다 (그쪽이면 스크롤바가 완전히 숨는다).
+  */
+  height: 100%;
+  overflow: hidden;
+  /* 당겨서 새로고침·가로 뒤로 가기 스와이프 방지 (세로 끝 탄성은 #app-scroll 몫) */
+  overscroll-behavior: none;
+}
+
+/*
+  앱 스크롤 컨테이너 — 루트 대신 여기서 스크롤한다.
+  sticky 헤더·오버스크롤 탄성·당겨서 새로고침 차단이 모두 이 요소 기준으로 동작한다.
+*/
+#app-scroll {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  /* 가로로 넘치는 요소(탭 전환 슬라이드 등)가 fixed 하단 독을 밀지 않게 잘라 낸다 */
+  overflow-x: clip;
+  /* 관성 스크롤 (구형 iOS/Android) */
+  -webkit-overflow-scrolling: touch;
+  /* 위아래 끝 탄성(오버스크롤)은 허용하고 당겨서 새로고침만 막는다 */
   overscroll-behavior-y: contain;
-  /* 가로 뒤로 가기 스와이프 오작동 방지 */
   overscroll-behavior-x: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#app-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+  background: transparent;
 }
 
 /* 모바일 터치 시 파란 사각 하이라이트 번쩍임 제거 */
@@ -66,16 +98,10 @@ select,
 /* Always fill the visible viewport (100vh leaves a gap under Android/iOS browser bars) */
 html {
   min-height: 100%;
-  /*
-    가로로 넘치는 요소(탭 전환 슬라이드 등)가 있으면 모바일 브라우저가 페이지를
-    화면 폭에 맞춰 축소하면서 레이아웃 뷰포트가 넓어지고, 그만큼 fixed 요소가
-    아래로 밀려 내려간다. clip은 스크롤 컨테이너를 만들지 않아 sticky 헤더는 그대로.
-  */
-  overflow-x: clip;
 }
 
 body {
-  min-height: 100dvh;
+  min-height: 100%;
 }
 
 /* System bar / gesture area aware spacing — adapts to every phone without per-device values */
@@ -100,7 +126,7 @@ body {
 }
 
 .app-shell {
-  min-height: 100dvh;
+  min-height: 100%;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);
 }
 
