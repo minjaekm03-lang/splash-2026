@@ -493,7 +493,7 @@ export function MainHomeTab({
                 ) : (
                   <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
                     {manitoRevealedOnce
-                      ? "주변 사람 주의! 눌러서 다시 확인"
+                      ? "눌러서 내 마니또를 다시 확인하세요"
                       : "버튼을 눌러 내 마니또를 확인하세요!"}
                   </p>
                 )}
