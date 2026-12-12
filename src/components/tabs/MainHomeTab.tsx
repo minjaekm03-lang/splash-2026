@@ -131,8 +131,10 @@ export function MainHomeTab({
     () => ALLOWED_MEMBERS.filter((m) => m !== currentUser.name).length,
     [currentUser.name]
   );
-  const rollingDone =
-    writtenMembersCount !== null && writtenMembersCount >= rollingTargetTotal;
+  const rollingCompleted =
+    writtenMembersCount !== null &&
+    rollingTargetTotal > 0 &&
+    writtenMembersCount >= rollingTargetTotal;
   const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
@@ -284,6 +286,30 @@ export function MainHomeTab({
     setManitoVisible(true);
   };
 
+  // ── 퀵카드 정렬: 다 끝낸 카드(어워즈·롤링페이퍼)는 맨 아래로 내린다 ──
+  const awardsIncomplete =
+    !awardsLocked &&
+    myVotesCount !== null &&
+    totalQuestions > 0 &&
+    myVotesCount < totalQuestions;
+  const awardsCompleted =
+    !awardsLocked &&
+    myVotesCount !== null &&
+    totalQuestions > 0 &&
+    myVotesCount >= totalQuestions;
+  const awardsRemaining =
+    myVotesCount !== null ? Math.max(0, totalQuestions - myVotesCount) : 0;
+  const rollingIncomplete =
+    writtenMembersCount !== null &&
+    rollingTargetTotal > 0 &&
+    writtenMembersCount < rollingTargetTotal;
+  const rollingRemaining =
+    rollingTargetTotal - (writtenMembersCount ?? 0);
+  const topNarrowCount =
+    2 + (awardsCompleted ? 0 : 1) + (rollingCompleted ? 0 : 1);
+  // 상단 2열 그리드가 홀수로 남으면 익명 쪽지 카드를 넓게 펼쳐 빈칸을 만들지 않는다
+  const topDmWide = topNarrowCount % 2 === 1;
+
   // 김민재 님 전용: 숨김 테스트 계정으로 세션을 바꿔 "일반 모임원 화면"을 확인한다.
   // (모임원에게는 버튼 자체가 보이지 않고, API도 관리자만 허용한다)
   const handleEnterTestMode = async () => {
@@ -307,6 +333,131 @@ export function MainHomeTab({
       setTestSwitching(false);
     }
   };
+
+  // 2026 어워즈 카드 — 미완료면 상단, 완료면 맨 아래로 이동
+  const awardsCard = (
+    <motion.button
+      type="button"
+      onClick={() => onNavigateTab("awards")}
+      variants={homeItem}
+      whileTap={cardTap}
+      className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border bg-gradient-to-br ${
+        awardsIncomplete
+          ? "from-[#FF2E93]/16 via-[#FFD600]/8 to-[#14141C] border-[#FF2E93]/45 hover:border-[#FF2E93]/70 shadow-[0_8px_26px_rgba(255,46,147,0.14)]"
+          : "from-[#FFD600]/8 via-[#FFD600]/4 to-[#14141C] border-[#FFD600]/20 hover:border-[#FFD600]/40 hover:brightness-110"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="relative w-9 h-9 rounded-xl bg-[#FFD600]/18 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
+          <Trophy className="w-4 h-4" />
+          {awardsIncomplete && (
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF2E93] ring-2 ring-[#1C1422] animate-pulse" />
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          {awardsLocked && (
+            <span className="px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400 text-[10px] font-black">
+              🔒 오픈 예정
+            </span>
+          )}
+          {awardsIncomplete && (
+            <span className="px-2 py-0.5 rounded-full bg-[#FF2E93] text-white text-[10px] font-black tracking-tight shadow-[0_0_10px_rgba(255,46,147,0.6)]">
+              투표 미완료
+            </span>
+          )}
+          {awardsCompleted && (
+            <span className="px-2 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] text-[10px] font-black">
+              완료 ✓
+            </span>
+          )}
+          <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          2026 어워즈
+        </div>
+        <div
+          className={`text-[11px] font-bold mt-0.5 ${
+            awardsLocked
+              ? "text-zinc-500"
+              : awardsIncomplete
+              ? "text-[#FF8EC4]"
+              : awardsCompleted
+              ? "text-[#1EC8FF]"
+              : "text-zinc-400"
+          }`}
+        >
+          {awardsLocked
+            ? "투표 오픈 준비 중"
+            : myVotesCount !== null
+            ? awardsCompleted
+              ? "투표 완료! 🎉"
+              : `${myVotesCount}/${totalQuestions} 완료 · ${awardsRemaining}개 남음`
+            : "12개 부문 투표하기"}
+        </div>
+      </div>
+    </motion.button>
+  );
+
+  // 익명 롤링페이퍼 카드 — 미완료면 상단, 완료면 맨 아래로 이동
+  const rollingCard = (
+    <motion.button
+      type="button"
+      onClick={() => onNavigateTab("rolling")}
+      variants={homeItem}
+      whileTap={cardTap}
+      className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border bg-gradient-to-br ${
+        rollingIncomplete
+          ? "from-[#FF2E93]/16 via-[#8B5CF6]/10 to-[#14141C] border-[#FF2E93]/45 hover:border-[#FF2E93]/70 shadow-[0_8px_26px_rgba(255,46,147,0.14)]"
+          : "from-[#8B5CF6]/8 via-[#A78BFA]/4 to-[#14141C] border-[#8B5CF6]/22 hover:border-[#A78BFA]/40 hover:brightness-110"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="relative w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD] shrink-0">
+          <StickyNote className="w-4 h-4" />
+          {rollingIncomplete && (
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF2E93] ring-2 ring-[#1C1422] animate-pulse" />
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          {rollingIncomplete && (
+            <span className="px-2 py-0.5 rounded-full bg-[#FF2E93] text-white text-[10px] font-black tracking-tight shadow-[0_0_10px_rgba(255,46,147,0.6)]">
+              작성 미완료
+            </span>
+          )}
+          {rollingCompleted && (
+            <span className="px-2 py-0.5 rounded-full bg-[#A78BFA]/20 text-[#C4B5FD] text-[10px] font-black">
+              완료 ✓
+            </span>
+          )}
+          <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          익명 롤링페이퍼
+        </div>
+        <div
+          className={`text-[11px] font-bold mt-0.5 ${
+            rollingIncomplete
+              ? "text-[#FF8EC4]"
+              : rollingCompleted
+              ? "text-[#C4B5FD]"
+              : "text-zinc-400"
+          }`}
+        >
+          {writtenMembersCount !== null
+            ? rollingCompleted
+              ? "작성 완료! 🎉"
+              : `${writtenMembersCount}/${rollingTargetTotal} 완료 · ${rollingRemaining}명 남음`
+            : "하고 싶었던 말 남기기"}
+        </div>
+      </div>
+    </motion.button>
+  );
 
   return (
     <motion.div
@@ -607,125 +758,11 @@ export function MainHomeTab({
           </div>
         </motion.button>
 
-        {/* Awards Shortcut */}
-        {(() => {
-          const awardsIncomplete =
-            !awardsLocked &&
-            myVotesCount !== null &&
-            myVotesCount < totalQuestions;
-          const awardsDone =
-            !awardsLocked &&
-            myVotesCount !== null &&
-            myVotesCount >= totalQuestions;
-          const remaining =
-            myVotesCount !== null ? Math.max(0, totalQuestions - myVotesCount) : 0;
+        {/* Awards Shortcut — 미완료면 상단에 노출 */}
+        {!awardsCompleted && awardsCard}
 
-          return (
-            <motion.button
-              type="button"
-              onClick={() => onNavigateTab("awards")}
-              variants={homeItem}
-              whileTap={cardTap}
-              className={`text-left rounded-[24px] p-4 transition-all group flex flex-col justify-between min-h-[126px] border bg-gradient-to-br ${
-                awardsIncomplete
-                  ? "from-[#FF2E93]/16 via-[#FFD600]/8 to-[#14141C] border-[#FF2E93]/45 hover:border-[#FF2E93]/70 shadow-[0_8px_26px_rgba(255,46,147,0.14)]"
-                  : "from-[#FFD600]/8 via-[#FFD600]/4 to-[#14141C] border-[#FFD600]/20 hover:border-[#FFD600]/40 hover:brightness-110"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="relative w-9 h-9 rounded-xl bg-[#FFD600]/18 border border-[#FFD600]/40 flex items-center justify-center text-[#FFD600] shrink-0">
-                  <Trophy className="w-4 h-4" />
-                  {awardsIncomplete && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF2E93] ring-2 ring-[#1C1422] animate-pulse" />
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {awardsLocked && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400 text-[10px] font-black">
-                      🔒 오픈 예정
-                    </span>
-                  )}
-                  {awardsIncomplete && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#FF2E93] text-white text-[10px] font-black tracking-tight shadow-[0_0_10px_rgba(255,46,147,0.6)]">
-                      투표 미완료
-                    </span>
-                  )}
-                  {awardsDone && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] text-[10px] font-black">
-                      완료 ✓
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-                </div>
-              </div>
-              <div className="mt-3">
-                <div className="text-sm sm:text-base font-black text-white">
-                  2026 어워즈
-                </div>
-                <div
-                  className={`text-[11px] font-bold mt-0.5 ${
-                    awardsLocked
-                      ? "text-zinc-500"
-                      : awardsIncomplete
-                      ? "text-[#FF8EC4]"
-                      : awardsDone
-                      ? "text-[#1EC8FF]"
-                      : "text-zinc-400"
-                  }`}
-                >
-                  {awardsLocked
-                    ? "투표 오픈 준비 중"
-                    : myVotesCount !== null
-                    ? awardsDone
-                      ? "투표 완료! 🎉"
-                      : `${myVotesCount}/${totalQuestions} 완료 · ${remaining}개 남음`
-                    : "12개 부문 투표하기"}
-                </div>
-              </div>
-            </motion.button>
-          );
-        })()}
-
-        {/* Rolling Paper Shortcut */}
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("rolling")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#8B5CF6]/8 via-[#A78BFA]/4 to-[#14141C] hover:brightness-110 border border-[#8B5CF6]/22 hover:border-[#A78BFA]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD] shrink-0">
-              <StickyNote className="w-4 h-4" />
-            </div>
-
-            <div className="flex items-center gap-1">
-              {rollingDone && (
-                <span className="px-2 py-0.5 rounded-full bg-[#A78BFA]/20 text-[#C4B5FD] text-[10px] font-black">
-                  완료 ✓
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              익명 롤링페이퍼
-            </div>
-            <div
-              className={`text-[11px] font-bold mt-0.5 ${
-                rollingDone ? "text-[#C4B5FD]" : "text-zinc-400"
-              }`}
-            >
-              {writtenMembersCount !== null
-                ? rollingDone
-                  ? "작성 완료! 🎉"
-                  : `${writtenMembersCount} / ${rollingTargetTotal}명 작성 완료`
-                : "하고 싶었던 말 남기기"}
-            </div>
-          </div>
-        </motion.button>
+        {/* Rolling Paper Shortcut — 미완료면 상단에 노출 */}
+        {!rollingCompleted && rollingCard}
 
         {/* Anonymous DM Shortcut */}
         <motion.button
@@ -733,7 +770,9 @@ export function MainHomeTab({
           onClick={() => onNavigateTab("messages")}
           variants={homeItem}
           whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          className={`text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px] ${
+            topDmWide ? "col-span-2" : ""
+          }`}
         >
           <div className="flex items-center justify-between">
             <div className="relative w-9 h-9 rounded-xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
@@ -785,6 +824,36 @@ export function MainHomeTab({
       <div className="grid grid-cols-2 gap-3">
         <motion.button
           type="button"
+          onClick={() => onNavigateTab("suggestions")}
+          variants={homeItem}
+          whileTap={cardTap}
+          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
+              <Lightbulb className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-1">
+              {suggestionCount > 0 && (
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
+                  {suggestionCount}건
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="text-sm sm:text-base font-black text-white">
+              익명 건의함
+            </div>
+            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
+              모임 운영 · 개선 의견 제안
+            </div>
+          </div>
+        </motion.button>
+
+        <motion.button
+          type="button"
           onClick={() => onNavigateTab("bucket")}
           variants={homeItem}
           whileTap={cardTap}
@@ -811,36 +880,6 @@ export function MainHomeTab({
               {topBucket
                 ? `👑 ${topBucket.content}`
                 : "내년 모임 아이디어 투표"}
-            </div>
-          </div>
-        </motion.button>
-
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("suggestions")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
-              <Lightbulb className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-1">
-              {suggestionCount > 0 && (
-                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
-                  {suggestionCount}건
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              익명 건의함
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
-              모임 운영 · 개선 의견 제안
             </div>
           </div>
         </motion.button>
@@ -878,6 +917,18 @@ export function MainHomeTab({
         </div>
         <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
       </motion.button>
+
+      {/* 다 끝낸 카드 (어워즈·롤링페이퍼) — 맨 아래로 이동 */}
+      {(awardsCompleted || rollingCompleted) && (
+        <div
+          className={`grid gap-3 ${
+            awardsCompleted && rollingCompleted ? "grid-cols-2" : "grid-cols-1"
+          }`}
+        >
+          {awardsCompleted && awardsCard}
+          {rollingCompleted && rollingCard}
+        </div>
+      )}
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
       <AnimatePresence>
