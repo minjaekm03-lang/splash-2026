@@ -25,6 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
+import { scrollAppToTop } from "@/lib/appScroll";
 import type { AppSettings, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
@@ -62,6 +63,25 @@ interface AdminOverview {
   posts: AdminPostItem[];
 }
 
+/** 관리자 화면 상단 탭 — 긴 스크롤 대신 네 묶음으로 나눠 바로 오간다. */
+type AdminTab = "control" | "members" | "awards" | "community";
+
+const ADMIN_TABS: readonly { key: AdminTab; label: string }[] = [
+  { key: "control", label: "운영" },
+  { key: "members", label: "참여·투표" },
+  { key: "awards", label: "어워즈" },
+  { key: "community", label: "마니또·글" },
+] as const;
+
+function isAdminTab(value: string | null): value is AdminTab {
+  return (
+    value === "control" ||
+    value === "members" ||
+    value === "awards" ||
+    value === "community"
+  );
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -69,6 +89,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
+  const [adminTab, setAdminTab] = useState<AdminTab>("control");
 
   // Add question form
   const [newQuestionText, setNewQuestionText] = useState("");
@@ -143,6 +164,20 @@ export default function AdminPage() {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  // ?tab=members 처럼 주소로 바로 그 탭을 열 수 있게 한다 (기본값: 운영).
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("tab");
+    if (isAdminTab(fromUrl)) setAdminTab(fromUrl);
+  }, []);
+
+  const selectTab = (tab: AdminTab) => {
+    setAdminTab(tab);
+    scrollAppToTop();
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url.toString());
+  };
 
   const castingValue = (card: CastingCard, field: keyof CastingMetaEntry) =>
     castingDraft[card.key]?.[field] ?? card[field] ?? "";
@@ -514,6 +549,22 @@ export default function AdminPage() {
 
   const { settings, stats, memberStatuses, questions, posts, storageMode } = data;
 
+  // 투표 완료 = 질문이 있고 모든 질문에 답한 사람 / 미완료 = 나머지(미가입 포함)
+  const isFullyVoted = (m: AdminMemberStatus) =>
+    m.total_questions > 0 && m.votes_completed >= m.total_questions;
+  const completedMembers = memberStatuses.filter(isFullyVoted);
+  const incompleteMembers = memberStatuses
+    .filter((m) => !isFullyVoted(m))
+    // 가입해서 투표 중인 사람을 먼저, 그 안에서는 마감이 가까운(많이 한) 순서로
+    .sort(
+      (a, b) =>
+        Number(b.registered) - Number(a.registered) ||
+        b.votes_completed - a.votes_completed
+    );
+  const voteProgressPct = Math.round(
+    (completedMembers.length / Math.max(1, ALLOWED_MEMBERS.length)) * 100
+  );
+
   return (
     <div className="min-h-[100dvh] bg-[#0B0B0E] noise-overlay text-white pb-16">
       {/* Top Bar */}
@@ -545,18 +596,59 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+      {/* ==== 탭 바: 긴 스크롤 대신 네 묶음으로 나눈다 ==== */}
+      <nav className="sticky top-16 z-20 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.07]">
+        <div className="max-w-4xl mx-auto px-4 py-2">
+          <div className="grid grid-cols-4 gap-1 rounded-full bg-black/45 border border-white/10 p-1">
+            {ADMIN_TABS.map((tab) => {
+              const active = adminTab === tab.key;
+              const badge =
+                tab.key === "members" && incompleteMembers.length > 0
+                  ? incompleteMembers.length
+                  : null;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => selectTab(tab.key)}
+                  aria-current={active ? "page" : undefined}
+                  className={`min-w-0 rounded-full py-2 px-1 text-[12px] font-black whitespace-nowrap inline-flex items-center justify-center gap-1 transition-all active:scale-95 ${
+                    active
+                      ? "bg-[#1EC8FF] text-black shadow-[0_4px_14px_rgba(30,200,255,0.35)]"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <span className="truncate">{tab.label}</span>
+                  {badge !== null && (
+                    <span
+                      className={`shrink-0 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-black inline-flex items-center justify-center ${
+                        active ? "bg-black/25 text-black" : "bg-[#FFD600] text-black"
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </nav>
+
+      <main className="max-w-4xl mx-auto px-4 pt-4 space-y-6">
         {/* Toast Banner */}
         {toast && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="sticky top-20 z-20 rounded-2xl bg-[#1EC8FF] text-black px-4 py-3 text-sm font-black shadow-2xl text-center"
+            className="sticky top-[7.5rem] z-20 rounded-2xl bg-[#1EC8FF] text-black px-4 py-3 text-sm font-black shadow-2xl text-center"
           >
             {toast}
           </motion.div>
         )}
 
+        {adminTab === "control" && (
+          <>
         {/* ================= 1. PARTY CONTROL CENTER ================= */}
         <section className="rounded-[30px] bg-gradient-to-br from-[#1C1C26] to-[#121218] border border-white/12 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -842,6 +934,101 @@ export default function AdminPage() {
           </div>
         </section>
 
+          </>
+        )}
+
+        {adminTab === "members" && (
+          <>
+        {/* ================= 1.5 투표 완료 · 미완료 요약 ================= */}
+        <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-black text-white">🗳️ 어워즈 투표 현황</h2>
+            <span className="text-[11px] font-bold text-zinc-500">
+              마감 전까지 누가 남았는지 한눈에
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {/* ✅ 투표 완료 */}
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-black text-emerald-400">✅ 투표 완료</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">
+                  {completedMembers.length}명
+                </span>
+              </div>
+
+              <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-400 transition-all"
+                  style={{ width: `${voteProgressPct}%` }}
+                />
+              </div>
+              <p className="font-display text-[10px] font-bold text-zinc-500">
+                {completedMembers.length}/{ALLOWED_MEMBERS.length}명 · {voteProgressPct}%
+              </p>
+
+              <div className="flex flex-wrap gap-1.5">
+                {completedMembers.length === 0 ? (
+                  <span className="text-xs font-bold text-zinc-500">아직 없어요</span>
+                ) : (
+                  completedMembers.map((m) => (
+                    <span
+                      key={m.name}
+                      className="px-2.5 py-1 rounded-full bg-emerald-400/12 border border-emerald-400/35 text-emerald-300 text-[11px] font-extrabold"
+                    >
+                      {m.name}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* ⏳ 투표 미완료 */}
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-black text-amber-300">⏳ 투표 미완료</span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-300/15 border border-amber-300/40 text-amber-200 text-[11px] font-black">
+                  {incompleteMembers.length}명
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {incompleteMembers.length === 0 ? (
+                  <span className="text-sm font-black text-emerald-300">🎉 전원 완료!</span>
+                ) : (
+                  incompleteMembers.map((m) => (
+                    <span
+                      key={m.name}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${
+                        m.registered
+                          ? "bg-amber-300/10 border-amber-300/30 text-amber-200"
+                          : "bg-white/[0.05] border-white/15 text-zinc-400"
+                      }`}
+                    >
+                      <span>{m.name}</span>
+                      <span
+                        className={`font-display text-[10px] ${
+                          m.registered ? "text-amber-300/80" : "text-zinc-500"
+                        }`}
+                      >
+                        {m.registered
+                          ? `${m.votes_completed}/${m.total_questions}`
+                          : "미가입"}
+                      </span>
+                    </span>
+                  ))
+                )}
+              </div>
+
+              <p className="text-[10px] font-bold text-zinc-500">
+                미가입 {incompleteMembers.filter((m) => !m.registered).length}명 · 진행 중{" "}
+                {incompleteMembers.filter((m) => m.registered).length}명
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* ================= 2. 15 MEMBERS & PIN RESET ================= */}
         <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1043,6 +1230,11 @@ export default function AdminPage() {
           </div>
         </section>
 
+          </>
+        )}
+
+        {adminTab === "awards" && (
+          <>
         {/* ================= 3. QUESTIONS MANAGEMENT ================= */}
         <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
           <h2 className="text-lg font-black text-white">
@@ -1219,38 +1411,11 @@ export default function AdminPage() {
           )}
         </section>
 
-        {/* ================= 4. BOARD MODERATION ================= */}
-        {posts.length > 0 && (
-          <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-3">
-            <h2 className="text-lg font-black text-white">
-              익명 게시판 관리 ({posts.length})
-            </h2>
-            <div className="space-y-2">
-              {posts.map((p) => (
-                <div
-                  key={p.id}
-                  className="rounded-2xl bg-white/[0.03] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-zinc-400">
-                      {p.author_emoji} {p.author_nickname} · 좋아요 {p.like_count}
-                    </div>
-                    <div className="text-sm font-bold text-white truncate">
-                      {p.title}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePost(p.id)}
-                    className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
+          </>
         )}
+
+        {adminTab === "community" && (
+          <>
         {/* ================= 4.5 MANITO & PARTY ATTENDEES MANAGEMENT ================= */}
         <section className="rounded-[30px] bg-[#14141A] border border-[#FFD600]/25 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1440,6 +1605,43 @@ export default function AdminPage() {
           )}
         </section>
 
+        {/* ================= 4. BOARD MODERATION ================= */}
+        {posts.length > 0 && (
+          <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-3">
+            <h2 className="text-lg font-black text-white">
+              익명 게시판 관리 ({posts.length})
+            </h2>
+            <div className="space-y-2">
+              {posts.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-2xl bg-white/[0.03] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-zinc-400">
+                      {p.author_emoji} {p.author_nickname} · 좋아요 {p.like_count}
+                    </div>
+                    <div className="text-sm font-bold text-white truncate">
+                      {p.title}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePost(p.id)}
+                    className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+          </>
+        )}
+
+        {adminTab === "control" && (
+          <>
         {/* ================= 5. TEST DATA RESET ZONE ================= */}
         <section className="rounded-[30px] bg-[#1A1217] border border-[#FF2E93]/35 p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
@@ -1482,6 +1684,8 @@ export default function AdminPage() {
             </button>
           </div>
         </section>
+          </>
+        )}
       </main>
     </div>
   );
