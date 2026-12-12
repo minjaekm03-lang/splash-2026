@@ -317,11 +317,11 @@ const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 
-function isBucketRow(raw: { title?: string | null }): boolean {
+export function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
 }
 
-function isSuggestRow(raw: { title?: string | null }): boolean {
+export function isSuggestRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(SUGGEST_PREFIX);
 }
 
@@ -1622,6 +1622,32 @@ export const db = {
     };
   },
 
+  /** 본인이 제안한 버킷리스트 항목의 내용·카테고리만 바꾼다(좋아요/작성자는 그대로). */
+  async updateBucketItem(id: string, payload: { category: string; content: string }) {
+    const encodedTitle = `${BUCKET_PREFIX}${payload.category}`;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .update({ title: encodedTitle, content: payload.content })
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (error) throw error;
+      const r = data as PostRecord;
+      return {
+        category: r.title.slice(BUCKET_PREFIX.length),
+        content: r.content,
+      };
+    }
+    const store = readLocalStore();
+    const row = store.posts.find((p) => p.id === id);
+    if (!row) return null;
+    row.title = encodedTitle;
+    row.content = payload.content;
+    writeLocalStore(store);
+    return { category: payload.category, content: payload.content };
+  },
+
   // ---------------- ANONYMOUS CLUB SUGGESTIONS ----------------
   async getSuggestions(): Promise<
     Array<{
@@ -1717,6 +1743,32 @@ export const db = {
       likes: row.likes,
       created_at: row.created_at,
     };
+  },
+
+  /** 본인이 올린 건의의 내용·카테고리만 바꾼다(공감/작성자는 그대로). */
+  async updateSuggestion(id: string, payload: { category: string; content: string }) {
+    const encodedTitle = `${SUGGEST_PREFIX}${payload.category}`;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("posts")
+        .update({ title: encodedTitle, content: payload.content })
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (error) throw error;
+      const r = data as PostRecord;
+      return {
+        category: r.title.slice(SUGGEST_PREFIX.length),
+        content: r.content,
+      };
+    }
+    const store = readLocalStore();
+    const row = store.posts.find((p) => p.id === id);
+    if (!row) return null;
+    row.title = encodedTitle;
+    row.content = payload.content;
+    writeLocalStore(store);
+    return { category: payload.category, content: payload.content };
   },
 
   // ---------------- CUSTOM MINI-GAMES CONFIG ----------------
@@ -1916,6 +1968,24 @@ export const db = {
     }
     return readLocalStore()
       .comments.filter((c) => c.post_id === postId)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  },
+
+  /** 여러 글의 댓글을 한 번에 읽어 온다(버킷리스트·건의함 목록에 댓글을 붙여 내보낼 때). */
+  async getCommentsForPosts(postIds: string[]): Promise<CommentRecord[]> {
+    if (postIds.length === 0) return [];
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("comments")
+        .select("*")
+        .in("post_id", postIds)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data || []) as CommentRecord[];
+    }
+    const ids = new Set(postIds);
+    return readLocalStore()
+      .comments.filter((c) => ids.has(c.post_id))
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   },
 

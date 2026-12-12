@@ -1,12 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Lightbulb, ShieldCheck, Send, ThumbsUp, Trash2 } from "lucide-react";
-import type { PublicSuggestionItem, PublicUser } from "@/lib/types";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Check,
+  Lightbulb,
+  MessageCircle,
+  Pencil,
+  Send,
+  ShieldCheck,
+  ThumbsUp,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { PublicAnonymousComment, PublicSuggestionItem } from "@/lib/types";
+import { AnonymousCommentSection } from "@/components/AnonymousCommentSection";
 
 interface SuggestionsTabProps {
-  currentUser: PublicUser;
+  /** 로그인한 사용자 (현재는 화면에서 직접 쓰지 않지만, 탭 공통 규약으로 받아 둔다) */
+  currentUser?: unknown;
 }
 
 const SUGGEST_CATEGORIES = [
@@ -16,13 +28,21 @@ const SUGGEST_CATEGORIES = [
   "💬 기타 건의",
 ] as const;
 
-export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
+export function SuggestionsTab(_props: SuggestionsTabProps) {
   const [items, setItems] = useState<PublicSuggestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<string>(SUGGEST_CATEGORIES[0]);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  // 댓글 펼침 상태 / 수정 중인 건의
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCategory, setEditCategory] = useState<string>(SUGGEST_CATEGORIES[0]);
+  const [editContent, setEditContent] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   const loadItems = useCallback(async () => {
     try {
@@ -39,6 +59,13 @@ export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  // 수정 폼은 카드가 길어져서 화면 아래로 밀릴 수 있어, 열 때 카드가 보이도록 스크롤한다.
+  useEffect(() => {
+    if (!editingId) return;
+    const el = document.querySelector('[data-editing-card="true"]');
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [editingId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,7 +116,7 @@ export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("이 건의사항을 삭제할까요?")) return;
+    if (!confirm("이 건의사항을 삭제할까요? 남긴 댓글도 함께 사라져요.")) return;
     const res = await fetch("/api/suggestions", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -98,6 +125,62 @@ export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
     if (res.ok) {
       setItems((prev) => prev.filter((it) => it.id !== id));
     }
+  };
+
+  const startEdit = (item: PublicSuggestionItem) => {
+    setEditingId(item.id);
+    setEditCategory(item.category);
+    setEditContent(item.content);
+    setEditError("");
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditError("");
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    if (savingEdit) return;
+    const text = editContent.trim();
+    if (text.length < 2) {
+      setEditError("2자 이상 입력해 주세요!");
+      return;
+    }
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const res = await fetch("/api/suggestions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, category: editCategory, content: text }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditError(data.error || "수정에 실패했습니다.");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === id ? { ...it, category: editCategory, content: text } : it
+        )
+      );
+      setEditingId(null);
+    } catch {
+      setEditError("수정에 실패했습니다.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleCommentsChange = (
+    id: string,
+    comments: PublicAnonymousComment[]
+  ) => {
+    setItems((prev) =>
+      prev.map((it) =>
+        it.id === id ? { ...it, comments, comment_count: comments.length } : it
+      )
+    );
   };
 
   return (
@@ -185,67 +268,196 @@ export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {items.map((item) => (
-            <motion.div
-              key={item.id}
-              layout
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-[24px] bg-[#14141C] border border-white/10 p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFD600]/15 border border-[#FFD600]/35 text-[#FFD600]">
-                    {item.category}
-                  </span>
-                  <span className="text-[11px] font-bold text-zinc-400">
-                    From. 익명
-                  </span>
-                  {item.is_mine && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-black">
-                      내 건의
+          {items.map((item) => {
+            const isEditing = editingId === item.id;
+            const commentsOpen = Boolean(openComments[item.id]);
+
+            if (isEditing) {
+              return (
+                <motion.div
+                  key={item.id}
+                  layout
+                  data-editing-card="true"
+                  className="rounded-[24px] bg-[#14141C] border border-[#FFD600]/45 p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#FFD600]">
+                      <Pencil className="w-3.5 h-3.5" />
+                      건의 수정
                     </span>
+                    <span className="text-[10px] font-bold text-zinc-500">
+                      {editContent.length}/300
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {SUGGEST_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setEditCategory(cat)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all ${
+                          editCategory === cat
+                            ? "bg-[#FFD600] text-black border-[#FFD600]"
+                            : "bg-black/40 text-zinc-300 border-white/12"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    maxLength={300}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full rounded-2xl bg-black/45 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FFD600] resize-none"
+                  />
+
+                  {editError && (
+                    <p className="text-[11px] font-bold text-[#FF7AB8]">
+                      ⚠️ {editError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-black bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-zinc-200 flex items-center gap-1 active:scale-95 transition-all"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEdit(item.id)}
+                      disabled={savingEdit || editContent.trim().length < 2}
+                      className="px-3.5 py-1.5 rounded-full text-[11px] font-black bg-[#FFD600] text-black flex items-center gap-1 active:scale-95 disabled:opacity-40 transition-all shadow-[0_4px_14px_rgba(255,214,0,0.3)]"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {savingEdit ? "저장 중..." : "저장"}
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            }
+
+            return (
+              <motion.div
+                key={item.id}
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-[24px] bg-[#14141C] border border-white/10 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFD600]/15 border border-[#FFD600]/35 text-[#FFD600]">
+                      {item.category}
+                    </span>
+                    <span className="text-[11px] font-bold text-zinc-400">
+                      From. 익명
+                    </span>
+                    {item.is_mine && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/20 text-[#1EC8FF] font-black">
+                        내 건의
+                      </span>
+                    )}
+                  </div>
+
+                  {item.is_mine && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        aria-label="수정"
+                        className="w-7 h-7 rounded-full bg-white/[0.04] hover:bg-[#FFD600]/20 text-zinc-400 hover:text-[#FFD600] flex items-center justify-center transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        aria-label="삭제"
+                        className="w-7 h-7 rounded-full bg-white/[0.04] hover:bg-[#FF2E93]/20 text-zinc-500 hover:text-[#FF7AB8] flex items-center justify-center transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
 
-                {(item.is_mine || currentUser.is_admin) && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    aria-label="삭제"
-                    className="w-7 h-7 rounded-full bg-white/[0.04] hover:bg-[#FF2E93]/20 text-zinc-500 hover:text-[#FF7AB8] flex items-center justify-center transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+                <p className="text-sm sm:text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap break-words font-medium">
+                  {item.content}
+                </p>
 
-              <p className="text-sm sm:text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap break-words font-medium">
-                {item.content}
-              </p>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+                  <span className="text-[10px] text-zinc-500 shrink-0">
+                    {new Date(item.created_at).toLocaleDateString("ko-KR", {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
 
-              <div className="flex items-center justify-between pt-1 border-t border-white/[0.06]">
-                <span className="text-[10px] text-zinc-500">
-                  {new Date(item.created_at).toLocaleDateString("ko-KR", {
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleToggleVote(item.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 border active:scale-95 transition-all ${
-                    item.voted_by_me
-                      ? "bg-[#FFD600] border-[#FFD600] text-black shadow-[0_4px_14px_rgba(255,214,0,0.3)]"
-                      : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-zinc-200"
-                  }`}
-                >
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                  공감 {item.vote_count}
-                </button>
-              </div>
-            </motion.div>
-          ))}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenComments((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      aria-expanded={commentsOpen}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-extrabold border transition-all active:scale-95 ${
+                        commentsOpen
+                          ? "bg-[#FFD600]/18 border-[#FFD600]/45 text-[#FFE45C]"
+                          : "bg-white/[0.06] border-white/12 text-zinc-300 hover:bg-white/[0.12]"
+                      }`}
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      댓글 {item.comment_count}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleVote(item.id)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-black flex items-center gap-1.5 border active:scale-95 transition-all ${
+                        item.voted_by_me
+                          ? "bg-[#FFD600] border-[#FFD600] text-black shadow-[0_4px_14px_rgba(255,214,0,0.3)]"
+                          : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-zinc-200"
+                      }`}
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      공감 {item.vote_count}
+                    </button>
+                  </div>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {commentsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden"
+                    >
+                      <AnonymousCommentSection
+                        endpoint="/api/suggestions/comments"
+                        postId={item.id}
+                        comments={item.comments}
+                        accent="yellow"
+                        onCommentsChange={(next) =>
+                          handleCommentsChange(item.id, next)
+                        }
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            );
+          })}
         </div>
       )}
     </div>

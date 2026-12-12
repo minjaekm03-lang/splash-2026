@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { groupPublicAnonymousComments } from "@/lib/anonymousComments";
 import type { PublicSuggestionItem } from "@/lib/types";
 import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
@@ -21,15 +22,23 @@ export async function GET() {
     }
 
     const rows = await db.getSuggestions();
-    const items: PublicSuggestionItem[] = rows.map((r) => ({
-      id: r.id,
-      category: r.category,
-      content: r.content,
-      vote_count: r.likes.length,
-      voted_by_me: r.likes.includes(session.userId),
-      is_mine: r.author_id === session.userId,
-      created_at: r.created_at,
-    }));
+    const comments = await db.getCommentsForPosts(rows.map((r) => r.id));
+    const commentsByPost = groupPublicAnonymousComments(comments, session.userId);
+
+    const items: PublicSuggestionItem[] = rows.map((r) => {
+      const itemComments = commentsByPost.get(r.id) || [];
+      return {
+        id: r.id,
+        category: r.category,
+        content: r.content,
+        vote_count: r.likes.length,
+        voted_by_me: r.likes.includes(session.userId),
+        is_mine: r.author_id === session.userId,
+        created_at: r.created_at,
+        comment_count: itemComments.length,
+        comments: itemComments,
+      };
+    });
 
     return NextResponse.json({ items });
   } catch (err) {
@@ -86,6 +95,8 @@ export async function POST(req: Request) {
       voted_by_me: true,
       is_mine: true,
       created_at: created.created_at,
+      comment_count: 0,
+      comments: [],
     };
 
     return NextResponse.json({ item }, { status: 201 });
@@ -93,6 +104,71 @@ export async function POST(req: Request) {
     console.error("POST /api/suggestions error:", err);
     return NextResponse.json(
       { error: "건의 등록에 실패했습니다." },
+      { status: 500 }
+    );
+  }
+}
+
+/** 본인이 올린 건의의 내용·카테고리 수정 (공감 토글 PATCH와 분리해 PUT으로 처리) */
+export async function PUT(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
+    }
+
+    const body = await req.json();
+    const id = typeof body.id === "string" ? body.id : "";
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+    const rawCat = typeof body.category === "string" ? body.category.trim() : "";
+    const category = ALLOWED_CATEGORIES.includes(rawCat)
+      ? rawCat
+      : ALLOWED_CATEGORIES[0];
+
+    if (!id) {
+      return NextResponse.json({ error: "항목 ID가 필요합니다." }, { status: 400 });
+    }
+    if (!content || content.length < 2) {
+      return NextResponse.json(
+        { error: "건의 내용을 2자 이상 입력해 주세요!" },
+        { status: 400 }
+      );
+    }
+    if (content.length > 300) {
+      return NextResponse.json(
+        { error: "300자 이내로 작성해 주세요!" },
+        { status: 400 }
+      );
+    }
+
+    const existing = await db.getPostById(id);
+    if (!existing || !existing.title.startsWith("__SUGGEST__:")) {
+      return NextResponse.json({ error: "항목을 찾을 수 없습니다." }, { status: 404 });
+    }
+    if (existing.author_id !== session.userId) {
+      return NextResponse.json(
+        { error: "본인이 올린 건의만 수정할 수 있어요." },
+        { status: 403 }
+      );
+    }
+
+    const updated = await db.updateSuggestion(id, { category, content });
+    if (!updated) {
+      return NextResponse.json({ error: "수정에 실패했습니다." }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      item: { id, category: updated.category, content: updated.content },
+    });
+  } catch (err) {
+    console.error("PUT /api/suggestions error:", err);
+    return NextResponse.json(
+      { error: "수정 중 오류가 발생했습니다." },
       { status: 500 }
     );
   }
@@ -152,13 +228,14 @@ export async function DELETE(req: Request) {
     }
 
     const existing = await db.getPostById(id);
-    if (!existing) {
+    if (!existing || !existing.title.startsWith("__SUGGEST__:")) {
       return NextResponse.json({ error: "항목을 찾을 수 없습니다." }, { status: 404 });
     }
 
-    if (existing.author_id !== session.userId && !session.isAdmin) {
+    // 익명 공간이므로 관리자라도 남이 올린 건의는 지울 수 없다.
+    if (existing.author_id !== session.userId) {
       return NextResponse.json(
-        { error: "본인이 작성한 건의만 삭제할 수 있어요." },
+        { error: "본인이 올린 건의만 삭제할 수 있어요." },
         { status: 403 }
       );
     }

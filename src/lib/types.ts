@@ -239,6 +239,17 @@ export interface PublicRollingPaper {
   locked?: boolean;
 }
 
+/**
+ * 버킷리스트·익명 건의함 댓글 — 두 공간 모두 완전 익명이므로
+ * 작성자 id·닉네임·이모지를 절대 담지 않는다. 본인 댓글 삭제용 is_mine만 내려준다.
+ */
+export interface PublicAnonymousComment {
+  id: string;
+  content: string;
+  created_at: string;
+  is_mine: boolean;
+}
+
 export interface PublicBucketItem {
   id: string;
   category: string;
@@ -247,6 +258,8 @@ export interface PublicBucketItem {
   voted_by_me: boolean;
   is_mine: boolean;
   created_at: string;
+  comment_count: number;
+  comments: PublicAnonymousComment[];
 }
 
 export interface PublicSuggestionItem {
@@ -257,6 +270,8 @@ export interface PublicSuggestionItem {
   voted_by_me: boolean;
   is_mine: boolean;
   created_at: string;
+  comment_count: number;
+  comments: PublicAnonymousComment[];
 }
 
 export interface ManitoAssignmentRecord {

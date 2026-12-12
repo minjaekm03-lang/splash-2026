@@ -1,12 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Crown, Plus, ThumbsUp, Trash2, Waves } from "lucide-react";
-import type { PublicBucketItem, PublicUser } from "@/lib/types";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Check,
+  Crown,
+  MessageCircle,
+  Pencil,
+  Plus,
+  ThumbsUp,
+  Trash2,
+  Waves,
+  X,
+} from "lucide-react";
+import type { PublicAnonymousComment, PublicBucketItem } from "@/lib/types";
+import { AnonymousCommentSection } from "@/components/AnonymousCommentSection";
 
 interface BucketListTabProps {
-  currentUser: PublicUser;
+  /** 로그인한 사용자 (현재는 화면에서 직접 쓰지 않지만, 탭 공통 규약으로 받아 둔다) */
+  currentUser?: unknown;
 }
 
 const CATEGORIES = [
@@ -23,13 +35,21 @@ const QUICK_IDEAS = [
   { category: "🍻 회식·친목", text: "여름 가평 빠지 & 바베큐 MT" },
 ] as const;
 
-export function BucketListTab({ currentUser }: BucketListTabProps) {
+export function BucketListTab(_props: BucketListTabProps) {
   const [items, setItems] = useState<PublicBucketItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  // 댓글 펼침 상태 / 수정 중인 항목
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCategory, setEditCategory] = useState<string>(CATEGORIES[0]);
+  const [editContent, setEditContent] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
 
   const loadItems = useCallback(async () => {
     try {
@@ -48,6 +68,13 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  // 수정 폼은 카드가 길어져서 화면 아래로 밀릴 수 있어, 열 때 카드가 보이도록 스크롤한다.
+  useEffect(() => {
+    if (!editingId) return;
+    const el = document.querySelector('[data-editing-card="true"]');
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [editingId]);
 
   // 표준 경쟁 순위(1, 2, 2, 4): 직전 항목과 득표수가 같으면 같은 순위를 유지
   const ranks = useMemo(() => {
@@ -111,7 +138,7 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
   };
 
   const handleDelete = async (itemId: string) => {
-    if (!confirm("이 버킷리스트 항목을 삭제할까요?")) return;
+    if (!confirm("이 버킷리스트 항목을 삭제할까요? 등록한 댓글도 함께 사라져요.")) return;
     const res = await fetch("/api/bucket-list", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -120,6 +147,64 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
     if (res.ok) {
       setItems((prev) => prev.filter((it) => it.id !== itemId));
     }
+  };
+
+  const startEdit = (item: PublicBucketItem) => {
+    setEditingId(item.id);
+    setEditCategory(item.category);
+    setEditContent(item.content);
+    setEditError("");
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditError("");
+  };
+
+  const handleSaveEdit = async (itemId: string) => {
+    if (savingEdit) return;
+    const text = editContent.trim();
+    if (text.length < 2) {
+      setEditError("2자 이상 입력해 주세요!");
+      return;
+    }
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const res = await fetch("/api/bucket-list", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemId, category: editCategory, content: text }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEditError(data.error || "수정에 실패했습니다.");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === itemId ? { ...it, category: editCategory, content: text } : it
+        )
+      );
+      setEditingId(null);
+    } catch {
+      setEditError("수정에 실패했습니다.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleCommentsChange = (
+    itemId: string,
+    comments: PublicAnonymousComment[]
+  ) => {
+    setItems((prev) =>
+      prev.map((it) =>
+        it.id === itemId
+          ? { ...it, comments, comment_count: comments.length }
+          : it
+      )
+    );
   };
 
   return (
@@ -225,68 +310,199 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
           {items.map((item, idx) => {
             const rank = ranks[idx];
             const isTop1 = rank === 1 && item.vote_count > 0;
+            const isEditing = editingId === item.id;
+            const commentsOpen = Boolean(openComments[item.id]);
+
+            if (isEditing) {
+              return (
+                <motion.div
+                  key={item.id}
+                  layout
+                  data-editing-card="true"
+                  className="rounded-[24px] p-4 border border-[#1EC8FF]/45 bg-[#14141C] space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#00E5FF]">
+                      <Pencil className="w-3.5 h-3.5" />
+                      버킷리스트 수정
+                    </span>
+                    <span className="text-[10px] font-bold text-zinc-500">
+                      {editContent.length}/140
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setEditCategory(cat)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all ${
+                          editCategory === cat
+                            ? "bg-[#1EC8FF] text-black border-[#1EC8FF]"
+                            : "bg-black/40 text-zinc-300 border-white/12"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full rounded-2xl bg-black/45 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#00E5FF]"
+                  />
+
+                  {editError && (
+                    <p className="text-[11px] font-bold text-[#FF7AB8]">
+                      ⚠️ {editError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-black bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-zinc-200 flex items-center gap-1 active:scale-95 transition-all"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEdit(item.id)}
+                      disabled={savingEdit || editContent.trim().length < 2}
+                      className="px-3.5 py-1.5 rounded-full text-[11px] font-black bg-[#00E5FF] text-black flex items-center gap-1 active:scale-95 disabled:opacity-40 transition-all shadow-[0_4px_14px_rgba(0,229,255,0.3)]"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {savingEdit ? "저장 중..." : "저장"}
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            }
+
             return (
               <motion.div
                 key={item.id}
                 layout
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`rounded-[24px] p-4 border flex items-center justify-between gap-3 transition-all ${
+                className={`rounded-[24px] p-4 border space-y-2.5 transition-all ${
                   isTop1
                     ? "bg-gradient-to-r from-[#FFD600]/16 via-[#1EC8FF]/10 to-[#14141C] border-[#FFD600]/45 shadow-[0_10px_28px_rgba(255,214,0,0.14)]"
                     : "bg-[#14141C] border-white/10"
                 }`}
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-2xl flex items-center justify-center font-display text-xs font-black shrink-0 ${
-                      isTop1
-                        ? "bg-[#FFD600] text-black"
-                        : rank === 2
-                        ? "bg-zinc-200 text-black"
-                        : rank === 3
-                        ? "bg-amber-600 text-white"
-                        : "bg-white/[0.07] text-zinc-400"
-                    }`}
-                  >
-                    {isTop1 ? <Crown className="w-4 h-4" /> : `${rank}위`}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-2xl flex items-center justify-center font-display text-xs font-black shrink-0 ${
+                        isTop1
+                          ? "bg-[#FFD600] text-black"
+                          : rank === 2
+                          ? "bg-zinc-200 text-black"
+                          : rank === 3
+                          ? "bg-amber-600 text-white"
+                          : "bg-white/[0.07] text-zinc-400"
+                      }`}
+                    >
+                      {isTop1 ? <Crown className="w-4 h-4" /> : `${rank}위`}
+                    </div>
+
+                    <div className="min-w-0 space-y-1">
+                      <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-200">
+                        {item.category}
+                      </span>
+                      <p className="text-sm sm:text-base font-black text-white leading-snug break-words">
+                        {item.content}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="min-w-0 space-y-1">
-                    <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-200">
-                      {item.category}
-                    </span>
-                    <p className="text-sm sm:text-base font-black text-white leading-snug break-words">
-                      {item.content}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleVote(item.id)}
-                    className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 border active:scale-95 transition-all ${
-                      item.voted_by_me
-                        ? "bg-[#1EC8FF] border-[#1EC8FF] text-black shadow-[0_4px_16px_rgba(30,200,255,0.35)]"
-                        : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-zinc-200"
-                    }`}
-                  >
-                    <ThumbsUp className="w-3.5 h-3.5" />
-                    {item.vote_count}
-                  </button>
-
-                  {(item.is_mine || currentUser.is_admin) && (
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleDelete(item.id)}
-                      aria-label="삭제"
-                      className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-[#FF2E93]/20 text-zinc-500 hover:text-[#FF7AB8] flex items-center justify-center transition-colors"
+                      onClick={() => handleToggleVote(item.id)}
+                      aria-label={item.voted_by_me ? "투표 취소" : "투표하기"}
+                      className={`px-3 py-2 rounded-full text-xs font-black flex items-center gap-1.5 border active:scale-95 transition-all ${
+                        item.voted_by_me
+                          ? "bg-[#1EC8FF] border-[#1EC8FF] text-black shadow-[0_4px_16px_rgba(30,200,255,0.35)]"
+                          : "bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-zinc-200"
+                      }`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      {item.vote_count}
                     </button>
+                  </div>
+                </div>
+
+                {/* 댓글 토글 + 본인 항목 수정/삭제 */}
+                <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenComments((prev) => ({
+                        ...prev,
+                        [item.id]: !prev[item.id],
+                      }))
+                    }
+                    aria-expanded={commentsOpen}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all active:scale-95 ${
+                      commentsOpen
+                        ? "bg-[#1EC8FF]/18 border-[#1EC8FF]/45 text-[#7FE9FF]"
+                        : "bg-white/[0.05] border-white/10 text-zinc-300 hover:bg-white/[0.1]"
+                    }`}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    댓글 {item.comment_count}
+                  </button>
+
+                  {item.is_mine && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        aria-label="수정"
+                        className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-[#1EC8FF]/20 text-zinc-400 hover:text-[#7FE9FF] flex items-center justify-center transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        aria-label="삭제"
+                        className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-[#FF2E93]/20 text-zinc-500 hover:text-[#FF7AB8] flex items-center justify-center transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                <AnimatePresence initial={false}>
+                  {commentsOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden"
+                    >
+                      <AnonymousCommentSection
+                        endpoint="/api/bucket-list/comments"
+                        postId={item.id}
+                        comments={item.comments}
+                        accent="cyan"
+                        onCommentsChange={(next) =>
+                          handleCommentsChange(item.id, next)
+                        }
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             );
           })}
