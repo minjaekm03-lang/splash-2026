@@ -120,16 +120,33 @@ function CastingCardItem({
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          {matchedName ? (
-            <>
-              <span className="text-[13.5px] font-semibold leading-tight tracking-[-0.01em] text-[#AEB0BF] break-keep">
-                {card.targetName}
+        {/* 누구를 골랐는지(모임원)와 닮은 사람(매칭)을 두 줄로 나눠, 모임원 이름도 대등하게 강조한다. */}
+        <div className="mt-2 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {matchedName && (
+              <span
+                className="inline-flex shrink-0 items-center rounded-[5px] px-1.5 pb-[1px] pt-[2px] text-[8.5px] font-black leading-none tracking-[0.1em]"
+                style={{
+                  backgroundColor: `rgba(${accentVar}, 0.16)`,
+                  borderWidth: 1,
+                  borderColor: `rgba(${accentVar}, 0.36)`,
+                  color: palette.accent,
+                }}
+              >
+                모임원
               </span>
+            )}
+            <span className="text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-[#FBFBFE] break-keep">
+              {card.targetName}
+            </span>
+          </div>
+
+          {matchedName && (
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <svg
                 viewBox="0 0 16 10"
                 aria-hidden="true"
-                className="mb-[1px] h-[9px] w-[13px] shrink-0 self-center"
+                className="h-[9px] w-[13px] shrink-0"
                 style={{ color: palette.accent }}
               >
                 <path
@@ -141,23 +158,26 @@ function CastingCardItem({
                   strokeLinejoin="round"
                 />
               </svg>
-              <span className="text-[16.5px] font-extrabold leading-tight tracking-[-0.025em] text-[#FBFBFE] break-keep">
+              <span
+                className="text-[15.5px] font-extrabold leading-tight tracking-[-0.025em] break-keep"
+                style={{ color: palette.accent }}
+              >
                 {matchedName}
               </span>
-            </>
-          ) : (
-            // 매칭 정보가 아직 없으면 실명을 주인공으로 (없는 이름을 지어내지 않는다)
-            <span className="text-[16.5px] font-extrabold leading-tight tracking-[-0.025em] text-[#FBFBFE] break-keep">
-              {card.targetName}
-            </span>
+              {workTitle && (
+                <span className="text-[10.5px] font-semibold leading-none tracking-[0.005em] text-[#8A8C9C] break-keep">
+                  {workTitle}
+                </span>
+              )}
+            </div>
+          )}
+
+          {!matchedName && workTitle && (
+            <div className="truncate text-[10.5px] font-medium tracking-[0.005em] text-[#7F8194]">
+              {workTitle}
+            </div>
           )}
         </div>
-
-        {workTitle && (
-          <div className="mt-0.5 truncate text-[10.5px] font-medium tracking-[0.005em] text-[#7F8194]">
-            {workTitle}
-          </div>
-        )}
 
         {reason && (
           <p className="mt-2 border-t border-white/[0.055] pt-2 text-[12px] font-medium leading-[1.55] tracking-[-0.012em] text-[#A8AAB9] break-keep">

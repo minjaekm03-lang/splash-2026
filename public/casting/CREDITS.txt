@@ -24,8 +24,16 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    파일: https://commons.wikimedia.org/wiki/File:Kim_Jin-woo_in_Dec_2018.jpg
    변형: 3:4 비율로 잘라 600x800으로 확대
 
-4) wade-ripple.jpg — 웨이드 리플 (픽사 '엘리멘탈' 물 캐릭터) 자리표시 일러스트
-   실제 영화 스틸은 무료 라이선스로 공개된 것이 없어, 같은 느낌의 물 캐릭터를
-   이 작업용 이미지 생성기로 새로 그려 넣었다 (영화 스틸의 복제가 아님).
-   생성: 2026-12-12, 프롬프트 기반 오리지널 일러스트 (1086x1448 -> 600x800)
-   라이선스: 이 앱 안에서만 쓰는 자체 제작 이미지
+4) wade-ripple.jpg — (사용 안 함) 웨이드 리플 자리표시 일러스트
+  2026-12-12에 실제 영화 캐릭터 포스터(wade.jpg)로 교체했다. 파일만 남겨 둔다.
+
+5) wade.jpg — 웨이드 리플 (픽사 '엘리멘탈' 물 캐릭터)
+   원본: Disney·Pixar 'Elemental' 캐릭터 포스터 ("Make a Splash.")
+   배포: Walt Disney Studios UK 프레스 사이트 릴리스 에셋
+         https://press.disney.co.uk/gallery/elemental-release-assets
+   저작권: © 2023 Disney/Pixar. All Rights Reserved.
+   용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+   변형: 포스터 상단 얼굴 부분을 3:4로 잘라 600x800으로 축소
+
+6) kim-jin-woo.jpg 안내 — '아침드라마 남주' 카드의 기본 이미지로 유지 중.
+   대안 후보 3장은 work-splash-2026-qa/casting/candidates/ 참고(같은 폴더 CREDITS.txt).

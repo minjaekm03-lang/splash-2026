@@ -264,32 +264,6 @@ export function PodiumView({
     const messages = result.freeResponses;
     return (
       <div className="space-y-3.5 sm:space-y-4">
-        {/* ================= FINALE WALL MASTHEAD ================= */}
-        <div className="relative overflow-hidden rounded-[20px] sm:rounded-[24px] border border-white/10 bg-[#0D0D12] px-4 py-4 sm:px-6 sm:py-5">
-          <div className="relative flex items-end justify-between gap-3 sm:gap-5">
-            <div className="min-w-0">
-              <p className="font-display text-[9px] sm:text-[11px] font-black tracking-[0.24em] text-[#1EC8FF] leading-none">
-                2026 SPLASH · FINALE WALL
-              </p>
-              <h3 className="font-poster text-lg sm:text-2xl font-extrabold text-white mt-2 leading-tight break-keep">
-                우리가 남긴 마지막 한 마디
-              </h3>
-              <p className="text-[11px] sm:text-xs font-semibold text-zinc-400 mt-1 break-keep">
-                한 사람당 한 장씩, 그날의 마음을 그대로
-              </p>
-            </div>
-            <div className="shrink-0 text-right leading-none">
-              <span className="font-poster text-3xl sm:text-5xl font-extrabold text-white">
-                {messages.length}
-              </span>
-              <span className="ml-0.5 text-[10px] sm:text-xs font-bold text-zinc-400">
-                개
-              </span>
-            </div>
-          </div>
-          <div className="relative mt-3.5 h-[3px] w-full rounded-full bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600]" />
-        </div>
-
         {messages.length === 0 ? (
           <div className="rounded-[20px] sm:rounded-[24px] bg-white/[0.04] border border-white/10 px-6 py-12 text-center text-zinc-400 font-semibold">
             아직 남겨진 메시지가 없어요 🫧
