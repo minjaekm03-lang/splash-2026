@@ -49,3 +49,13 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    워터마크: 오른쪽 아래 '엑스포츠뉴스' 로고만 남고 얼굴·몸에는 없음
    저작권: 언론사 보도 사진. 비영리 사설 모임 앱 안에서만 사용
    후보 4장·재크롭 스크립트: work-splash-2026-qa/casting/gosewon/ (같은 폴더 CREDITS.txt)
+
+8) haedal.jpg — 해달 (바다수달, Sea otter / Enhydra lutris) ('신성찬#4eb3d792' 카드, 2026-12-12 추가)
+   원본: "Sea Otter (Enhydra lutris)" by Marshal Hedin (San Diego), Flickr
+         https://commons.wikimedia.org/wiki/File:Sea_Otter_(Enhydra_lutris)_(25169790524).jpg
+         https://www.flickr.com/photos/23660854@N07/25169790524/
+         (원본 1846x1500)
+   촬영: 2016-03-11 (Flickr 공개)
+   라이선스: CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0), 저작자 표시 필요
+   변형: 세로 3:4 크롭 (583,0)-(1708,1500) → 600x800 축소
+   용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
