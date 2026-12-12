@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Beer,
+  Bell,
   Home,
   KeyRound,
   Layers,
@@ -36,7 +37,7 @@ import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS, TEST_MEMBER_NAME } from "@/lib/constants";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { scrollAppToTop } from "@/lib/appScroll";
-import type { PublicThreadSummary, PublicUser } from "@/lib/types";
+import type { AdminNotice, PublicPost, PublicThreadSummary, PublicUser } from "@/lib/types";
 
 /** 더보기 안 3개 탭 — 위 3-Menu Switcher와 같은 순서 */
 const MORE_TABS = ["bucket", "suggestions", "games"] as const;
@@ -67,6 +68,107 @@ type TabId =
   | "suggestions"
   | "games";
 
+/** 지금 화면이 게시판 탭인지 (ref 값 비교를 헬퍼로 분리해 타입 좁힘 간섭을 피한다) */
+const isBoardTab = (tab: TabId) => tab === "board";
+
+/** 내 글에 달린 다른 사람의 댓글 하나 — 종 알림 목록에 쓰인다 */
+interface CommentAlert {
+  id: string;
+  postId: string;
+  postExcerpt: string;
+  authorNickname: string;
+  authorEmoji: string;
+  content: string;
+  createdAt: string;
+  isNew: boolean;
+}
+
+/** 종 알림 목록에 보이는 공지 하나 */
+interface NoticeItem {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  isNew: boolean;
+}
+
+/** 상단 새 소식 배너 — 공지를 먼저, 그다음 내 글 댓글 */
+type AlertBanner =
+  | { kind: "notice"; sig: string; title: string; content: string }
+  | { kind: "comment"; sig: string; count: number; author: string };
+
+/** 저장된 "마지막으로 본 시각"을 ms로 읽는다. 없거나 깨졌으면 null. */
+function readSeenAt(key: string): number | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? null : parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** "마지막으로 본 시각"을 지금으로 저장한다. */
+function writeSeenNow(key: string): number {
+  const now = Date.now();
+  try {
+    localStorage.setItem(key, new Date(now).toISOString());
+  } catch {
+    // 저장할 수 없으면 이번 세션 동안만 기준을 돌린다
+  }
+  return now;
+}
+
+/** 긴 글을 알림 목록에 넣기 좋은 한 줄로 줄인다 */
+function excerpt(text: string, max = 46): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+/** 내 글에 달린 다른 사람의 댓글을 최근 것부터 모은다 (최대 8개) */
+function collectCommentAlerts(
+  posts: PublicPost[],
+  seenAt: number,
+  onBoard: boolean
+): CommentAlert[] {
+  const alerts: CommentAlert[] = [];
+  for (const post of posts) {
+    if (!post.is_mine) continue;
+    for (const comment of post.comments || []) {
+      if (comment.is_mine) continue;
+      alerts.push({
+        id: comment.id,
+        postId: post.id,
+        postExcerpt: excerpt(post.title || post.content),
+        authorNickname: comment.author_nickname,
+        authorEmoji: comment.author_emoji,
+        content: comment.content,
+        createdAt: comment.created_at,
+        isNew: !onBoard && Date.parse(comment.created_at) > seenAt,
+      });
+    }
+  }
+  alerts.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return alerts.slice(0, 8);
+}
+
+/** 알림 목록의 시간 표시 */
+function formatAlertTimeAgo(iso: string): string {
+  const diff = Math.max(0, Date.now() - new Date(iso).getTime());
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "방금 전";
+  if (mins < 60) return `${mins}분 전`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}시간 전`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}일 전`;
+  return new Date(iso).toLocaleDateString("ko-KR", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export default function HomePage() {
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -77,6 +179,19 @@ export default function HomePage() {
 
   // Live incoming message notification state
   const [unreadCount, setUnreadCount] = useState(0);
+  // 익명 게시판 새 글 배지 — 마지막으로 게시판을 본 뒤 다른 사람이 올린 글 수
+  const [boardUnreadCount, setBoardUnreadCount] = useState(0);
+  // 종(🔔) 알림 — 내 글 댓글 + 운영진 공지
+  const [commentAlerts, setCommentAlerts] = useState<CommentAlert[]>([]);
+  const [commentUnreadCount, setCommentUnreadCount] = useState(0);
+  const [noticeItems, setNoticeItems] = useState<NoticeItem[]>([]);
+  const [noticeUnreadCount, setNoticeUnreadCount] = useState(0);
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellWrapRef = useRef<HTMLDivElement | null>(null);
+  const [alertBanner, setAlertBanner] = useState<AlertBanner | null>(null);
+  const alertBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seenCommentIdsRef = useRef<Set<string> | null>(null);
+  const seenNoticeIdsRef = useRef<Set<string> | null>(null);
   const [messageBanner, setMessageBanner] = useState<{
     sig: string;
     count: number;
@@ -408,6 +523,190 @@ export default function HomePage() {
     }
   }, [user]);
 
+  // ---- 게시판 새 글 · 내 글 댓글 · 공지 알림 ----
+  const closeAlertBanner = useCallback(() => {
+    setAlertBanner(null);
+    if (alertBannerTimerRef.current) {
+      clearTimeout(alertBannerTimerRef.current);
+      alertBannerTimerRef.current = null;
+    }
+  }, []);
+
+  const showAlertBanner = useCallback((banner: AlertBanner) => {
+    setAlertBanner(banner);
+    if (alertBannerTimerRef.current) clearTimeout(alertBannerTimerRef.current);
+    alertBannerTimerRef.current = setTimeout(() => {
+      setAlertBanner(null);
+      alertBannerTimerRef.current = null;
+    }, 7000);
+  }, []);
+
+  const markBoardSeen = useCallback(() => {
+    if (!user) return;
+    writeSeenNow(`splash_board_last_seen_at_${user.id}`);
+    setBoardUnreadCount(0);
+  }, [user]);
+
+  const markCommentsSeen = useCallback(() => {
+    if (!user) return;
+    writeSeenNow(`splash_comments_last_seen_at_${user.id}`);
+    setCommentUnreadCount(0);
+    setCommentAlerts((prev) => prev.map((a) => ({ ...a, isNew: false })));
+  }, [user]);
+
+  const markNoticesSeen = useCallback(() => {
+    if (!user) return;
+    writeSeenNow(`splash_notices_last_seen_at_${user.id}`);
+    setNoticeUnreadCount(0);
+    setNoticeItems((prev) => prev.map((n) => ({ ...n, isNew: false })));
+  }, [user]);
+
+  /**
+   * 게시판 글·내 글 댓글·공지를 한 번에 확인한다. 처음 들어온 사람은 지금을
+   * 기준으로 시작해 예전 글이 한꺼번에 새 글로 뜨지 않게 하고, 게시판을 보고
+   * 있는 동안에는 새 글·댓글을 계속 확인한 것으로 친다.
+   */
+  const checkBoardActivity = useCallback(async () => {
+    if (!user) return;
+    const boardKey = `splash_board_last_seen_at_${user.id}`;
+    const commentsKey = `splash_comments_last_seen_at_${user.id}`;
+    const noticesKey = `splash_notices_last_seen_at_${user.id}`;
+
+    // 기준 시각이 없는 사람은 지금부터 센다
+    let boardSeen = readSeenAt(boardKey);
+    if (boardSeen === null) boardSeen = writeSeenNow(boardKey);
+    let commentsSeen = readSeenAt(commentsKey);
+    if (commentsSeen === null) commentsSeen = writeSeenNow(commentsKey);
+    let noticesSeen = readSeenAt(noticesKey);
+    if (noticesSeen === null) noticesSeen = writeSeenNow(noticesKey);
+
+    if (isBoardTab(activeTabRef.current)) {
+      boardSeen = writeSeenNow(boardKey);
+      commentsSeen = writeSeenNow(commentsKey);
+      setBoardUnreadCount(0);
+      setCommentUnreadCount(0);
+    }
+
+    let posts: PublicPost[] = [];
+    let postsOk = false;
+    try {
+      const res = await fetch("/api/posts", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        posts = data.posts || [];
+        postsOk = true;
+      }
+    } catch {
+      // ignore transient network error
+    }
+
+    let notices: AdminNotice[] = [];
+    let noticesOk = false;
+    try {
+      const res = await fetch("/api/notices", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        notices = data.notices || [];
+        noticesOk = true;
+      }
+    } catch {
+      // ignore transient network error
+    }
+
+    // 조회가 실패했으면 배지를 지우지 않고 지난 값을 그대로 둔다
+    if (!postsOk && !noticesOk) return;
+
+    // 조회하는 사이 게시판으로 넘어왔으면 새 글·댓글은 확인한 것으로 친다
+    if (isBoardTab(activeTabRef.current)) {
+      boardSeen = writeSeenNow(boardKey);
+      commentsSeen = writeSeenNow(commentsKey);
+    }
+    const onBoard = isBoardTab(activeTabRef.current);
+
+    if (postsOk) {
+      // 1) 다른 사람의 새 글 수 (하단 게시판 아이콘 배지)
+      const freshPosts = posts.filter(
+        (p) => !p.is_mine && Date.parse(p.created_at) > boardSeen
+      );
+      setBoardUnreadCount(onBoard ? 0 : freshPosts.length);
+
+      // 2) 내 글에 달린 다른 사람의 댓글 (최근 것부터 최대 8개)
+      const alerts = collectCommentAlerts(posts, commentsSeen, onBoard);
+      setCommentAlerts(alerts);
+      setCommentUnreadCount(
+        onBoard ? 0 : alerts.filter((a) => a.isNew).length
+      );
+
+      const commentIds = new Set(alerts.map((a) => a.id));
+      const prevCommentIds = seenCommentIdsRef.current;
+      seenCommentIdsRef.current = commentIds;
+      const freshComments = prevCommentIds
+        ? alerts.filter((a) => a.isNew && !prevCommentIds.has(a.id))
+        : [];
+
+      // 4) 새로 달린 댓글만 상단 배너로 알린다 (첫 조회는 기준만 잡는다)
+      if (freshComments.length > 0 && !onBoard) {
+        showAlertBanner({
+          kind: "comment",
+          sig: freshComments.map((a) => a.id).join("|"),
+          count: freshComments.length,
+          author: freshComments[0].authorNickname,
+        });
+      }
+    }
+
+    if (noticesOk) {
+      // 3) 운영진 공지 (최신 6개를 보여 주고, 배지는 전체 미확인 수)
+      const noticeList: NoticeItem[] = notices.map((n) => ({
+        id: n.id,
+        title: n.title,
+        content: n.content,
+        createdAt: n.created_at,
+        isNew: Date.parse(n.created_at) > noticesSeen,
+      }));
+      setNoticeItems(noticeList.slice(0, 6));
+      setNoticeUnreadCount(noticeList.filter((n) => n.isNew).length);
+
+      const noticeIds = new Set(noticeList.map((n) => n.id));
+      const prevNoticeIds = seenNoticeIdsRef.current;
+      seenNoticeIdsRef.current = noticeIds;
+      const freshNotices = prevNoticeIds
+        ? noticeList.filter((n) => n.isNew && !prevNoticeIds.has(n.id))
+        : [];
+
+      // 새 공지는 배너에서도 알린다 (공지를 댓글보다 먼저 보여 준다)
+      if (freshNotices.length > 0) {
+        showAlertBanner({
+          kind: "notice",
+          sig: freshNotices.map((n) => n.id).join("|"),
+          title: freshNotices[0].title || excerpt(freshNotices[0].content, 40),
+          content: excerpt(freshNotices[0].content, 60),
+        });
+      }
+    }
+  }, [user, showAlertBanner]);
+
+  // 게시판 탭을 열면 그 순간까지의 글·댓글을 본 것으로 기록한다
+  useEffect(() => {
+    if (!user || activeTab !== "board") return;
+    markBoardSeen();
+    markCommentsSeen();
+  }, [user, activeTab, markBoardSeen, markCommentsSeen]);
+
+  // 종 드롭다운은 바깥을 누르면 닫힌다
+  useEffect(() => {
+    if (!bellOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (bellWrapRef.current && target && bellWrapRef.current.contains(target)) {
+        return;
+      }
+      setBellOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [bellOpen]);
+
   // Poll while the screen is visible, and check again the moment the person
   // comes back to the app (focus / visibilitychange) so a note that arrived
   // while they were away still pops the banner right away.
@@ -421,10 +720,14 @@ export default function HomePage() {
         interval = null;
       }
     };
+    const poll = () => {
+      checkUnreadMessages();
+      checkBoardActivity();
+    };
     const start = () => {
       if (interval) return;
-      checkUnreadMessages();
-      interval = setInterval(checkUnreadMessages, 8000);
+      poll();
+      interval = setInterval(poll, 8000);
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") start();
@@ -433,15 +736,16 @@ export default function HomePage() {
 
     start();
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", checkUnreadMessages);
+    window.addEventListener("focus", poll);
 
     return () => {
       stop();
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", checkUnreadMessages);
+      window.removeEventListener("focus", poll);
       if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+      if (alertBannerTimerRef.current) clearTimeout(alertBannerTimerRef.current);
     };
-  }, [user, checkUnreadMessages]);
+  }, [user, checkUnreadMessages, checkBoardActivity]);
 
   const openMessagesFromBanner = useCallback(() => {
     if (messageBanner) {
@@ -455,6 +759,37 @@ export default function HomePage() {
     }
     navigateTab("messages");
   }, [messageBanner]);
+
+  // 종(🔔)을 열면 그 순간까지의 공지·댓글을 확인한 것으로 치고, 종은 목록을 보여 준다
+  const toggleBell = useCallback(() => {
+    if (!bellOpen) {
+      markNoticesSeen();
+      markCommentsSeen();
+      closeAlertBanner();
+    }
+    setBellOpen(!bellOpen);
+  }, [bellOpen, markNoticesSeen, markCommentsSeen, closeAlertBanner]);
+
+  const openBoardFromBell = useCallback(() => {
+    markBoardSeen();
+    markCommentsSeen();
+    setBellOpen(false);
+    navigateTab("board");
+  }, [markBoardSeen, markCommentsSeen, navigateTab]);
+
+  const handleAlertBannerClick = useCallback(() => {
+    if (!alertBanner) return;
+    if (alertBanner.kind === "notice") {
+      markNoticesSeen();
+      closeAlertBanner();
+      setBellOpen(true);
+      return;
+    }
+    markCommentsSeen();
+    markBoardSeen();
+    closeAlertBanner();
+    navigateTab("board");
+  }, [alertBanner, markNoticesSeen, markCommentsSeen, markBoardSeen, closeAlertBanner, navigateTab]);
 
   const handleStartAnonymousChat = (targetName: string) => {
     setChatTarget(targetName);
@@ -578,6 +913,7 @@ export default function HomePage() {
   }
 
   const isTestMode = user.name === TEST_MEMBER_NAME;
+  const bellUnreadTotal = noticeUnreadCount + commentUnreadCount;
 
   const navItems: {
     id: TabId;
@@ -611,7 +947,7 @@ export default function HomePage() {
 
       {/* ================= TOP STICKY HEADER ================= */}
       <header className="pt-safe sticky top-0 z-30 bg-[#0B0B0E]/85 backdrop-blur-xl border-b border-white/[0.08]">
-        <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
+        <div className="max-w-3xl mx-auto px-3 sm:px-4 h-13 sm:h-16 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => navigateTab("main")}
@@ -684,7 +1020,7 @@ export default function HomePage() {
                 setModalView("profile");
                 openProfileModal();
               }}
-              className="pl-1.5 pr-2 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1 sm:gap-2 transition-all min-w-0 max-w-[116px] sm:max-w-none"
+              className="pl-1.5 pr-2 sm:pl-2.5 sm:pr-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 flex items-center gap-1 sm:gap-2 transition-all min-w-0 max-w-[104px] sm:max-w-none"
             >
               <span className="text-sm sm:text-base leading-none shrink-0">{user.nickname_emoji}</span>
               <div className="text-left min-w-0">
@@ -696,6 +1032,159 @@ export default function HomePage() {
                 </div>
               </div>
             </button>
+
+            {/* Bell — 운영진 공지 · 내 글에 달린 댓글 알림 */}
+            <div ref={bellWrapRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={toggleBell}
+                aria-label={
+                  bellUnreadTotal > 0 ? `새 알림 ${bellUnreadTotal}개` : "알림"
+                }
+                aria-expanded={bellOpen}
+                title="알림"
+                className={`relative h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center transition-all active:scale-95 ${
+                  bellOpen
+                    ? "bg-[#FF2E93]/20 border-[#FF2E93]/60 text-[#FF7AB8]"
+                    : "bg-white/[0.07] hover:bg-white/[0.14] border-white/12 text-zinc-200 hover:text-white"
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+                {bellUnreadTotal > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black leading-none flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.85)] ring-2 ring-[#0B0B0E]">
+                    {bellUnreadTotal > 9 ? "9+" : bellUnreadTotal}
+                  </span>
+                )}
+              </button>
+
+              <AnimatePresence>
+                {bellOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    className="absolute right-0 top-[calc(100%+10px)] w-[302px] max-w-[calc(100vw-24px)] rounded-[24px] bg-[#16161F]/[0.99] backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-white/[0.08]">
+                      <p className="text-[13px] font-black text-white">새 소식</p>
+                      <span className="text-[10px] font-bold text-zinc-500">
+                        공지 · 내 글 댓글
+                      </span>
+                    </div>
+
+                    <div className="max-h-[54vh] overflow-y-auto px-2 py-2 space-y-2">
+                      {noticeItems.length === 0 && commentAlerts.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <div className="text-2xl" aria-hidden>
+                            🔔
+                          </div>
+                          <p className="mt-2 text-[12.5px] font-bold text-white">
+                            새로운 댓글 알림이 없어요
+                          </p>
+                          <p className="mt-1 text-[11px] text-zinc-500">
+                            공지가 올라오면 여기에서 알려드릴게요.
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          {noticeItems.length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#FFD600]">
+                                📢 공지
+                              </p>
+                              {noticeItems.map((n) => (
+                                <div
+                                  key={n.id}
+                                  className={`rounded-2xl px-3 py-2.5 border ${
+                                    n.isNew
+                                      ? "bg-[#FFD600]/10 border-[#FFD600]/35"
+                                      : "bg-white/[0.04] border-white/[0.07]"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    {n.isNew && (
+                                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#FFD600] shrink-0" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      {n.title && (
+                                        <p className="text-[12px] font-black text-white truncate">
+                                          {n.title}
+                                        </p>
+                                      )}
+                                      <p className="text-[11.5px] text-zinc-300 leading-snug whitespace-pre-wrap break-words">
+                                        {n.content}
+                                      </p>
+                                      <p className="text-[9.5px] text-zinc-500 mt-1">
+                                        {formatAlertTimeAgo(n.createdAt)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5">
+                            <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#1EC8FF]">
+                              💬 내 글 댓글
+                            </p>
+                            {commentAlerts.length === 0 ? (
+                              <p className="px-2 pb-1 text-[11px] font-semibold text-zinc-500">
+                                새로운 댓글 알림이 없어요
+                              </p>
+                            ) : (
+                              commentAlerts.map((a) => (
+                                <button
+                                  key={a.id}
+                                  type="button"
+                                  onClick={openBoardFromBell}
+                                  className={`w-full text-left rounded-2xl px-3 py-2.5 border transition-colors ${
+                                    a.isNew
+                                      ? "bg-[#1EC8FF]/10 border-[#1EC8FF]/35"
+                                      : "bg-white/[0.04] border-white/[0.07]"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    {a.isNew && (
+                                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#1EC8FF] shrink-0" />
+                                    )}
+                                    <span className="text-sm leading-none shrink-0" aria-hidden>
+                                      {a.authorEmoji}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-[10.5px] text-zinc-400 truncate">
+                                        {a.authorNickname} · {a.postExcerpt}
+                                      </p>
+                                      <p className="text-[12px] font-bold text-white leading-snug break-words line-clamp-2">
+                                        {a.content}
+                                      </p>
+                                      <p className="text-[9.5px] text-zinc-500 mt-1">
+                                        {formatAlertTimeAgo(a.createdAt)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="border-t border-white/[0.08] p-2">
+                      <button
+                        type="button"
+                        onClick={openBoardFromBell}
+                        className="w-full py-2.5 rounded-full bg-[#1EC8FF] text-black text-[12px] font-black active:scale-[0.99] transition-transform"
+                      >
+                        게시판으로 이동
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
 
@@ -728,17 +1217,18 @@ export default function HomePage() {
         )}
       </header>
 
-      {/* ================= NEW ANONYMOUS NOTE BANNER ================= */}
-      <AnimatePresence>
-        {messageBanner && (
-          <motion.div
-            key={messageBanner.sig}
-            initial={{ opacity: 0, y: -38, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -30, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
-            className="fixed top-[60px] sm:top-[72px] inset-x-0 z-50 mx-auto w-[calc(100%-20px)] max-w-md"
-          >
+      {/* ================= TOP TOAST BANNERS (쪽지 · 공지 · 내 글 댓글) ================= */}
+      <div className="pointer-events-none fixed top-[60px] sm:top-[72px] inset-x-0 z-50 mx-auto w-[calc(100%-20px)] max-w-md flex flex-col gap-2">
+        <AnimatePresence>
+          {messageBanner && (
+            <motion.div
+              key={messageBanner.sig}
+              initial={{ opacity: 0, y: -38, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -30, scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
+              className="pointer-events-auto relative"
+            >
             <div
               role="button"
               tabIndex={0}
@@ -788,9 +1278,94 @@ export default function HomePage() {
                 className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#FF2E93] to-[#1EC8FF]"
               />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {alertBanner && (
+            <motion.div
+              key={alertBanner.sig}
+              initial={{ opacity: 0, y: -38, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -30, scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
+              className="pointer-events-auto relative"
+            >
+              <div
+                role="button"
+                tabIndex={0}
+                aria-live="polite"
+                aria-label={
+                  alertBanner.kind === "notice"
+                    ? `새 공지: ${alertBanner.title}. 눌러서 확인하기`
+                    : `내 글에 새 댓글 ${alertBanner.count}개. 눌러서 확인하기`
+                }
+                onClick={handleAlertBannerClick}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleAlertBannerClick();
+                  }
+                }}
+                className={`relative overflow-hidden rounded-2xl bg-[#1A1A23]/97 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex items-center gap-3 pl-3 pr-2 py-2.5 cursor-pointer active:scale-[0.99] transition-transform border ${
+                  alertBanner.kind === "notice"
+                    ? "border-[#FFD600]/50"
+                    : "border-[#1EC8FF]/50"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-0 bg-gradient-to-r via-transparent ${
+                    alertBanner.kind === "notice"
+                      ? "from-[#FFD600]/16 to-[#FF2E93]/10"
+                      : "from-[#1EC8FF]/16 to-[#FF2E93]/10"
+                  }`}
+                />
+                <div
+                  className={`relative w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${
+                    alertBanner.kind === "notice"
+                      ? "bg-gradient-to-br from-[#FFD600] to-[#FF9E2C] shadow-[0_0_18px_rgba(255,214,0,0.45)]"
+                      : "bg-gradient-to-br from-[#1EC8FF] to-[#2B8CFF] shadow-[0_0_18px_rgba(30,200,255,0.45)]"
+                  }`}
+                >
+                  {alertBanner.kind === "notice" ? "📢" : "💬"}
+                </div>
+                <div className="relative flex-1 min-w-0">
+                  <p className="text-[13px] font-black text-white leading-snug truncate">
+                    {alertBanner.kind === "notice"
+                      ? `📢 새 공지: ${alertBanner.title}`
+                      : "💬 내 글에 새 댓글이 달렸어요"}
+                  </p>
+                  <p className="text-[11px] font-semibold text-zinc-400 leading-snug truncate mt-0.5">
+                    {alertBanner.kind === "notice"
+                      ? alertBanner.content
+                      : `${alertBanner.author} · 눌러서 확인하기`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="알림 닫기"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeAlertBanner();
+                  }}
+                  className="relative w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-400 hover:text-white flex items-center justify-center shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+                <motion.span
+                  aria-hidden
+                  initial={{ scaleX: 1 }}
+                  animate={{ scaleX: 0 }}
+                  transition={{ duration: 7, ease: "linear" }}
+                  className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#1EC8FF] to-[#FF2E93]"
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* ================= MAIN TAB CONTENT ================= */}
       <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 min-h-[calc(100svh-3.25rem)]">
@@ -931,7 +1506,17 @@ export default function HomePage() {
                     className="absolute inset-0 rounded-full bg-[#1EC8FF] shadow-[0_4px_20px_rgba(30,200,255,0.4)]"
                   />
                 )}
-                <span className="relative z-10">{item.icon}</span>
+                <span className="relative z-10">
+                  {item.icon}
+                  {item.id === "board" && boardUnreadCount > 0 && (
+                    <span
+                      aria-label={`새 게시글 ${boardUnreadCount}개`}
+                      className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF2E93] text-white text-[9px] font-black leading-none flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.8)] ring-2 ring-[#16161F]"
+                    >
+                      {boardUnreadCount > 9 ? "9+" : boardUnreadCount}
+                    </span>
+                  )}
+                </span>
                 <span className="relative z-10 text-[8.5px] sm:text-[10px] font-black tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>

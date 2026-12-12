@@ -169,6 +169,14 @@ export interface PublicPost {
   comments?: PublicComment[];
 }
 
+/** 관리자가 올리는 모임원 공지 — 홈 상단 종(🔔) 알림으로 전달된다 */
+export interface AdminNotice {
+  id: string;
+  title: string;
+  content: string;
+  created_at: string;
+}
+
 export interface ThreadRecord {
   id: string;
   initiator_id: string;

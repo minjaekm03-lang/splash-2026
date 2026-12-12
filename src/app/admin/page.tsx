@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
 import { scrollAppToTop } from "@/lib/appScroll";
-import type { AppSettings, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
+import type { AdminNotice, AppSettings, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
   name: string;
@@ -114,6 +114,12 @@ export default function AdminPage() {
   const [castingDraft, setCastingDraft] = useState<Record<string, CastingMetaEntry>>({});
   const [castingLoaded, setCastingLoaded] = useState(false);
 
+  // 모임원 공지 — 올리면 모든 모임원의 홈 상단 종(🔔) 알림으로 간다
+  const [notices, setNotices] = useState<AdminNotice[]>([]);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeContent, setNoticeContent] = useState("");
+  const [noticeBusy, setNoticeBusy] = useState(false);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
@@ -133,6 +139,65 @@ export default function AdminPage() {
       setCastingLoaded(true);
     }
   }, []);
+
+  const loadNotices = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notices", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setNotices((data.notices || []) as AdminNotice[]);
+      }
+    } catch {
+      // 공지를 못 불러와도 관리자 화면의 다른 기능은 그대로 쓴다
+    }
+  }, []);
+
+  const handleCreateNotice = async () => {
+    if (!noticeContent.trim() || noticeBusy) return;
+    setNoticeBusy(true);
+    try {
+      const res = await fetch("/api/notices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: noticeTitle.trim(),
+          content: noticeContent.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "공지를 올리지 못했습니다.");
+        return;
+      }
+      setNoticeTitle("");
+      setNoticeContent("");
+      await loadNotices();
+      showToast("📢 모임원 공지 알림을 올렸어요! 상단 종에 바로 표시됩니다.");
+    } finally {
+      setNoticeBusy(false);
+    }
+  };
+
+  const handleDeleteNotice = async (id: string) => {
+    if (!confirm("이 공지를 지울까요? 모임원 알림에서도 사라집니다.")) return;
+    setNoticeBusy(true);
+    try {
+      const res = await fetch("/api/notices", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "공지를 지우지 못했습니다.");
+        return;
+      }
+      await loadNotices();
+      showToast("공지를 지웠어요.");
+    } finally {
+      setNoticeBusy(false);
+    }
+  };
 
   const loadOverview = useCallback(async () => {
     try {
@@ -156,10 +221,11 @@ export default function AdminPage() {
         setSavedPool(currentParticipants);
       }
       await loadCastingCards();
+      await loadNotices();
     } finally {
       setLoading(false);
     }
-  }, [router, loadCastingCards]);
+  }, [router, loadCastingCards, loadNotices]);
 
   useEffect(() => {
     loadOverview();
@@ -932,6 +998,89 @@ export default function AdminPage() {
               </div>
             </div>
           </div>
+        </section>
+
+        {/* ================= 1-1. 모임원 공지 알림 ================= */}
+        <section className="rounded-[30px] bg-gradient-to-br from-[#FFD600]/12 via-[#14141A] to-[#14141A] border border-[#FFD600]/35 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-black text-white">📢 모임원 공지 알림</h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                올리면 모든 모임원 홈 상단 종(🔔)에 새 공지로 뜨고, 앱을 보는 중이면 상단 배너로도 알려요.
+              </p>
+            </div>
+            <span className="text-[11px] font-bold text-[#FFD600] bg-[#FFD600]/12 border border-[#FFD600]/35 rounded-full px-3 py-1">
+              지금 공지 {notices.length}개
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <input
+              type="text"
+              value={noticeTitle}
+              maxLength={80}
+              onChange={(e) => setNoticeTitle(e.target.value)}
+              placeholder="제목 (선택 · 예: 오늘 7시 산카이!)"
+              className="w-full rounded-xl bg-black/35 border border-white/12 px-3.5 py-2.5 text-sm font-bold text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FFD600]"
+            />
+            <textarea
+              rows={3}
+              value={noticeContent}
+              maxLength={600}
+              onChange={(e) => setNoticeContent(e.target.value)}
+              placeholder="공지 내용을 적어 주세요. (예: 오늘 저녁 7시 산카이 숙대입구점에서 만나요!)"
+              className="w-full rounded-xl bg-black/35 border border-white/12 px-3.5 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FFD600] resize-none"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-zinc-500">{noticeContent.length} / 600</span>
+              <button
+                type="button"
+                onClick={handleCreateNotice}
+                disabled={noticeBusy || !noticeContent.trim()}
+                className="px-5 py-2.5 rounded-full bg-[#FFD600] text-black font-black text-sm flex items-center gap-1.5 shadow-[0_6px_20px_rgba(255,214,0,0.3)] active:scale-95 transition-transform disabled:opacity-40"
+              >
+                <Plus className="w-4 h-4" />
+                {noticeBusy ? "올리는 중..." : "공지 올리기"}
+              </button>
+            </div>
+          </div>
+
+          {notices.length > 0 && (
+            <div className="space-y-2 pt-1">
+              {notices.map((n) => (
+                <div
+                  key={n.id}
+                  className="rounded-2xl bg-black/35 border border-white/10 px-3.5 py-3 flex items-start gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    {n.title && (
+                      <p className="text-sm font-black text-white truncate">{n.title}</p>
+                    )}
+                    <p className="text-[13px] text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+                      {n.content}
+                    </p>
+                    <p className="text-[10px] text-zinc-500 mt-1">
+                      {new Date(n.created_at).toLocaleString("ko-KR", {
+                        month: "numeric",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteNotice(n.id)}
+                    disabled={noticeBusy}
+                    aria-label="공지 삭제"
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 transition-colors shrink-0 disabled:opacity-40"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
           </>

@@ -20,6 +20,7 @@ import {
   type MiniGameConfig,
 } from "./minigameDefaults";
 import type {
+  AdminNotice,
   AppSettings,
   CastingCard,
   CastingMetaEntry,
@@ -314,6 +315,7 @@ const MINIGAME_TITLE = "__MINIGAME_DATA__";
 const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
+const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 
 function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -339,6 +341,10 @@ function isCastingMetaRow(raw: { title?: string | null }): boolean {
   return raw.title === CASTING_META_TITLE;
 }
 
+function isAdminNoticesRow(raw: { title?: string | null }): boolean {
+  return raw.title === ADMIN_NOTICES_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
@@ -346,7 +352,8 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isMiniGameRow(raw) ||
     isRollingRevealRow(raw) ||
     isExtraFlagsRow(raw) ||
-    isCastingMetaRow(raw)
+    isCastingMetaRow(raw) ||
+    isAdminNoticesRow(raw)
   );
 }
 
@@ -389,6 +396,43 @@ function parseCastingMeta(raw: string | null | undefined): Record<string, Castin
     return out;
   } catch {
     return {};
+  }
+}
+
+const NOTICE_TITLE_MAX = 80;
+const NOTICE_CONTENT_MAX = 600;
+const NOTICE_LIMIT = 40;
+
+function parseAdminNotices(raw: string | null | undefined): AdminNotice[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: AdminNotice[] = [];
+    parsed.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const entry = item as Record<string, unknown>;
+      const content = typeof entry.content === "string" ? entry.content.trim() : "";
+      if (!content) return;
+      const createdAt =
+        typeof entry.created_at === "string"
+          ? entry.created_at
+          : new Date().toISOString();
+      out.push({
+        id:
+          typeof entry.id === "string" && entry.id
+            ? entry.id
+            : `notice-${createdAt}-${index}`,
+        title: typeof entry.title === "string" ? entry.title.trim().slice(0, NOTICE_TITLE_MAX) : "",
+        content: content.slice(0, NOTICE_CONTENT_MAX),
+        created_at: createdAt,
+      });
+    });
+    return out
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, NOTICE_LIMIT);
+  } catch {
+    return [];
   }
 }
 
@@ -1006,6 +1050,101 @@ export const db = {
     }
     writeLocalStore(store);
     return next;
+  },
+
+  // ---------------- ADMIN NOTICES (운영진 공지) ----------------
+  /**
+   * 관리자가 올리는 모임원 공지. DB 마이그레이션 없이 posts 테이블의 숨김 행(JSON)에
+   * 보관하고, 게시판·관리자 글 목록에서는 isSpecialBoardRow로 걸러 낸다.
+   */
+  async getNotices(): Promise<AdminNotice[]> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", ADMIN_NOTICES_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parseAdminNotices((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isAdminNoticesRow(p));
+    return parseAdminNotices(row?.content);
+  },
+
+  async createNotice(
+    adminUserId: string,
+    payload: { title?: string; content: string }
+  ): Promise<AdminNotice> {
+    const title = (payload.title || "").trim().slice(0, NOTICE_TITLE_MAX);
+    const content = (payload.content || "").trim().slice(0, NOTICE_CONTENT_MAX);
+    if (!content) throw new Error("EMPTY_NOTICE");
+    const notice: AdminNotice = {
+      id: crypto.randomUUID(),
+      title,
+      content,
+      created_at: new Date().toISOString(),
+    };
+    const current = await this.getNotices();
+    await this.writeNotices(adminUserId, [notice, ...current].slice(0, NOTICE_LIMIT));
+    return notice;
+  },
+
+  /** 공지 하나를 지운다. 지워졌으면 true. */
+  async deleteNotice(adminUserId: string, noticeId: string): Promise<boolean> {
+    if (!noticeId) return false;
+    const current = await this.getNotices();
+    const next = current.filter((n) => n.id !== noticeId);
+    if (next.length === current.length) return false;
+    await this.writeNotices(adminUserId, next);
+    return true;
+  },
+
+  async writeNotices(adminUserId: string, notices: AdminNotice[]): Promise<void> {
+    const serialized = JSON.stringify(notices);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", ADMIN_NOTICES_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: adminUserId,
+          author_nickname: "관리자",
+          author_emoji: "📢",
+          title: ADMIN_NOTICES_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isAdminNoticesRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: adminUserId,
+        author_nickname: "관리자",
+        author_emoji: "📢",
+        title: ADMIN_NOTICES_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
   },
 
   async getSettings(): Promise<AppSettings> {
