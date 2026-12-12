@@ -1654,7 +1654,7 @@ export default function HomePage() {
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs font-bold text-[#1EC8FF]">
-                        출생연도 (몇년생)
+                        몇년생
                       </label>
                       <select
                         value={age}

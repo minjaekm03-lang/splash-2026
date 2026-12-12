@@ -23,7 +23,7 @@ export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
   const short = String(year).slice(2);
   return {
     value: `${short}년생`,
-    label: `${year}년생 (${short}년생)`,
+    label: `${short}년생`,
   };
 });
 

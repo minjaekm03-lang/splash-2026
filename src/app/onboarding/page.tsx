@@ -340,14 +340,14 @@ export default function OnboardingPage() {
 
                     <div className="space-y-1.5">
                       <label className="flex items-center gap-1.5 text-sm font-extrabold text-[#1EC8FF]">
-                        출생연도 (몇년생)
+                        몇년생
                       </label>
                       <select
                         value={age}
                         onChange={(e) => setAge(e.target.value)}
                         className="w-full rounded-2xl bg-[#1C1C26] border border-white/12 px-3.5 py-3.5 text-sm font-bold text-white focus:outline-none focus:border-[#1EC8FF]"
                       >
-                        <option value="">몇년생 선택</option>
+                        <option value="">선택</option>
                         {BIRTH_YEARS.map((y) => (
                           <option key={y.value} value={y.value}>
                             {y.label}
