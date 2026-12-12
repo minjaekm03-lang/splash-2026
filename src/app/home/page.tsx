@@ -34,7 +34,19 @@ import { PartyMiniGamesStage } from "@/components/present/PartyMiniGamesStage";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS } from "@/lib/constants";
+import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import type { PublicThreadSummary, PublicUser } from "@/lib/types";
+
+/** 더보기 안 3개 탭 — 위 3-Menu Switcher와 같은 순서 */
+const MORE_TABS = ["bucket", "suggestions", "games"] as const;
+type MoreTabId = (typeof MORE_TABS)[number];
+
+/** 스와이프 방향에 맞춰 카드가 살짝 밀려 들어오는 전환 */
+const MORE_PANEL_SLIDE = {
+  enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 26 : -26 }),
+  center: { opacity: 1, x: 0 },
+  exit: (dir: number) => ({ opacity: 0, x: dir >= 0 ? -26 : 26 }),
+};
 
 const MBTI_TYPES = [
   "ENFP", "ENFJ", "ENTP", "ENTJ",
@@ -157,6 +169,36 @@ export default function HomePage() {
     window.history.replaceState(splashState({ splashTab: tab }), "");
     tabEntryRef.current = true;
   }, [splashState]);
+
+  // ---- 더보기(버킷리스트 · 익명 건의함 · 미니게임) 가로 스와이프 ----
+  // 왼쪽으로 밀면 다음 탭, 오른쪽으로 밀면 이전 탭. 탭 이동은 전부 navigateTab을
+  // 거치므로 히스토리 계층(뒤로 가기 1번 = 홈)과 스크롤 상단 이동이 그대로 유지된다.
+  const moreTabIndex = MORE_TABS.indexOf(activeTab as MoreTabId);
+  const prevMoreTabIndexRef = useRef(-1);
+  const [moreSlideDir, setMoreSlideDir] = useState(1);
+
+  useEffect(() => {
+    if (moreTabIndex < 0) return;
+    const prev = prevMoreTabIndexRef.current;
+    if (prev >= 0 && prev !== moreTabIndex) {
+      setMoreSlideDir(moreTabIndex > prev ? 1 : -1);
+    }
+    prevMoreTabIndexRef.current = moreTabIndex;
+  }, [moreTabIndex]);
+
+  const moreSwipe = useHorizontalSwipe({
+    enabled: moreTabIndex >= 0,
+    onSwipeLeft: () => {
+      if (moreTabIndex >= 0 && moreTabIndex < MORE_TABS.length - 1) {
+        navigateTab(MORE_TABS[moreTabIndex + 1]);
+      }
+    },
+    onSwipeRight: () => {
+      if (moreTabIndex > 0) {
+        navigateTab(MORE_TABS[moreTabIndex - 1]);
+      }
+    },
+  });
 
   // 채팅방을 열면 히스토리에 한 칸을 더 쌓고, 닫으면 그 칸을 탭 칸으로 접는다
   const handleDetailOpenChange = useCallback((open: boolean) => {
@@ -696,7 +738,7 @@ export default function HomePage() {
         {(activeTab === "bucket" ||
           activeTab === "suggestions" ||
           activeTab === "games") && (
-          <div className="space-y-4">
+          <div className="space-y-4 touch-pan-y" {...moreSwipe}>
             {/* Clean 3-Menu Switcher inside 더보기 */}
             <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-full bg-[#14141C] border border-white/12 shadow-lg">
               <button
@@ -737,15 +779,32 @@ export default function HomePage() {
               </button>
             </div>
 
-            {activeTab === "bucket" && (
-              <BucketListTab currentUser={user} />
-            )}
-            {activeTab === "suggestions" && (
-              <SuggestionsTab currentUser={user} />
-            )}
-            {activeTab === "games" && (
-              <PartyMiniGamesStage isAdmin={user.is_admin} />
-            )}
+            {/* 슬라이드가 화면 밖으로 삐져나가도 문서 폭을 밀어내지 않도록
+                이 상자 안에서 잘라 낸다 (fixed 하단 독 흔들림 방지) */}
+            <div className="-mx-3 overflow-x-clip px-3 sm:-mx-4 sm:px-4">
+              <AnimatePresence mode="wait" initial={false} custom={moreSlideDir}>
+                <motion.div
+                  key={activeTab}
+                  custom={moreSlideDir}
+                  variants={MORE_PANEL_SLIDE}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="space-y-4"
+                >
+                  {activeTab === "bucket" && (
+                    <BucketListTab currentUser={user} />
+                  )}
+                  {activeTab === "suggestions" && (
+                    <SuggestionsTab currentUser={user} />
+                  )}
+                  {activeTab === "games" && (
+                    <PartyMiniGamesStage isAdmin={user.is_admin} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
           </div>
         )}
         {activeTab === "members" && (
