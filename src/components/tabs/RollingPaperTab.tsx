@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -23,6 +23,10 @@ import type { PublicRollingPaper, PublicUser } from "@/lib/types";
 
 interface RollingPaperTabProps {
   currentUser: PublicUser;
+  /** 멤버 보드(상세)가 열리고 닫힐 때 홈에 알려 뒤로 가기 히스토리와 맞춘다 */
+  onDetailOpenChange?: (open: boolean) => void;
+  /** 뒤로 가기 때 홈이 직접 불러 목록으로 나가게, 닫기 함수를 등록해 둔다 */
+  registerDetailClose?: (close: (() => void) | null) => void;
 }
 
 interface SpotifySlipTheme {
@@ -118,7 +122,11 @@ function getSlipTheme(idx: number): SpotifySlipTheme {
   return SPOTIFY_SLIPS[safe];
 }
 
-export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
+export function RollingPaperTab({
+  currentUser,
+  onDetailOpenChange,
+  registerDetailClose,
+}: RollingPaperTabProps) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
   const [papers, setPapers] = useState<PublicRollingPaper[]>([]);
@@ -182,6 +190,33 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
     scrollAppToTop();
     loadMemberWall(name);
   };
+
+  // 목록으로 돌아가기 — 뒤로 가기(폰·브라우저)와 `← 전체 목록` 버튼이 함께 쓴다.
+  // 작성/수정 창이 열려 있었어도 같이 닫아, 목록 위에 창이 남지 않게 한다.
+  const closeMemberWall = useCallback(() => {
+    setSelectedMember(null);
+    setComposeOpen(false);
+    setEditingPaperId(null);
+    setError("");
+    scrollAppToTop();
+    loadCounts();
+  }, [loadCounts]);
+
+  // ---- 뒤로 가기 히스토리와 상세 화면(멤버 보드) 상태를 맞춘다 ----
+  const detailOpen = Boolean(selectedMember);
+  const reportedDetailOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (reportedDetailOpenRef.current === detailOpen) return;
+    reportedDetailOpenRef.current = detailOpen;
+    onDetailOpenChange?.(detailOpen);
+  }, [detailOpen, onDetailOpenChange]);
+
+  // 폰 뒤로 가기로 상세 화면을 벗어날 때 홈이 바로 부를 수 있게 닫기 함수를 맡겨 둔다
+  useEffect(() => {
+    registerDetailClose?.(closeMemberWall);
+    return () => registerDetailClose?.(null);
+  }, [registerDetailClose, closeMemberWall]);
 
   const openCompose = (initialColor?: number) => {
     setEditingPaperId(null);
@@ -277,11 +312,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => {
-              setSelectedMember(null);
-              scrollAppToTop();
-              loadCounts();
-            }}
+            onClick={closeMemberWall}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-zinc-300 hover:text-white"
           >
             <ArrowLeft className="w-4 h-4" />

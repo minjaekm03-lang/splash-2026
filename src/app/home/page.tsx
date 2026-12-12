@@ -105,6 +105,8 @@ export default function HomePage() {
   const modalEntryRef = useRef(false);
   // 채팅방 칸을 걷어내면서 탭을 바꾸는 중이면, 착지한 칸을 새 탭으로 바꾼다
   const pendingTabReplaceRef = useRef<TabId | null>(null);
+  // 상세 화면을 UI 버튼으로 닫아 그 칸을 걷어내는 중이면, 착지한 칸을 탭 칸으로 남긴다
+  const pendingDetailCollapseRef = useRef(false);
   // 쪽지 탭이 맡겨 둔 "상세 화면 닫기" 함수 (뒤로 가기 때 부른다)
   const closeDetailRef = useRef<(() => void) | null>(null);
   const registerDetailClose = useCallback((close: (() => void) | null) => {
@@ -212,8 +214,10 @@ export default function HomePage() {
     }
     if (detailEntryRef.current) {
       detailEntryRef.current = false;
-      window.history.replaceState(splashState({ splashTab: activeTabRef.current }), "");
-      tabEntryRef.current = true;
+      // 상세 칸을 그대로 두면 뒤로 가기가 한 번 더 목록에 머문다. 칸을 실제로
+      // 걷어내(history.back) 목록에서 뒤로 가기 한 번이면 홈으로 이어지게 한다.
+      pendingDetailCollapseRef.current = true;
+      window.history.back();
     }
   }, [splashState]);
 
@@ -242,6 +246,16 @@ export default function HomePage() {
         pendingTabReplaceRef.current = null;
         tabEntryRef.current = true;
         window.history.replaceState(splashState({ splashTab: tab }), "");
+        return;
+      }
+      // 상세 화면을 UI로 닫으며 그 칸을 걷어낸 경우 — 착지한 칸은 탭 칸 그대로
+      if (pendingDetailCollapseRef.current) {
+        pendingDetailCollapseRef.current = false;
+        tabEntryRef.current = true;
+        window.history.replaceState(
+          splashState({ splashTab: activeTabRef.current }),
+          ""
+        );
         return;
       }
       // 모달이 열려 있으면 뒤로 가기는 모달만 닫는다
@@ -867,7 +881,13 @@ export default function HomePage() {
           />
         )}
         {activeTab === "awards" && <AwardsTab currentUser={user} />}
-        {activeTab === "rolling" && <RollingPaperTab currentUser={user} />}
+        {activeTab === "rolling" && (
+          <RollingPaperTab
+            currentUser={user}
+            onDetailOpenChange={handleDetailOpenChange}
+            registerDetailClose={registerDetailClose}
+          />
+        )}
         {activeTab === "board" && <BoardTab currentUser={user} />}
         {activeTab === "messages" && (
           <MessagesTab
