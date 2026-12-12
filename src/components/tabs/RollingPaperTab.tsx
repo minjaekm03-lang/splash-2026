@@ -2,7 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ArrowUpRight, Download, Lock, PenLine, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Download,
+  Lock,
+  Pencil,
+  PenLine,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   ALLOWED_MEMBERS,
   getMemberThemeIndex,
@@ -117,8 +126,9 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
   const [loading, setLoading] = useState(true);
   const [wallLoading, setWallLoading] = useState(false);
 
-  // Compose modal
+  // Compose modal (작성 / 수정 공용)
   const [composeOpen, setComposeOpen] = useState(false);
+  const [editingPaperId, setEditingPaperId] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [colorIndex, setColorIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -167,33 +177,72 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
   const openMemberWall = (name: string) => {
     setSelectedMember(name);
     setComposeOpen(false);
+    setEditingPaperId(null);
     setError("");
     scrollAppToTop();
     loadMemberWall(name);
   };
 
+  const openCompose = (initialColor?: number) => {
+    setEditingPaperId(null);
+    setContent("");
+    setColorIndex(
+      typeof initialColor === "number"
+        ? initialColor
+        : Math.floor(Math.random() * SPOTIFY_SLIPS.length)
+    );
+    setError("");
+    setComposeOpen(true);
+  };
+
+  const openEdit = (paper: PublicRollingPaper) => {
+    setEditingPaperId(paper.id);
+    setContent(paper.content);
+    setColorIndex(paper.color_index);
+    setError("");
+    setComposeOpen(true);
+  };
+
+  const closeCompose = () => {
+    setComposeOpen(false);
+    setEditingPaperId(null);
+    setError("");
+  };
+
   const handleSubmitNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMember || !content.trim()) return;
+    const editingId = editingPaperId;
     setSubmitting(true);
     setError("");
     try {
       const res = await fetch("/api/rolling-papers", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          target_name: selectedMember,
-          content: content.trim(),
-          color_index: colorIndex,
-        }),
+        body: JSON.stringify(
+          editingId
+            ? {
+                id: editingId,
+                content: content.trim(),
+                color_index: colorIndex,
+              }
+            : {
+                target_name: selectedMember,
+                content: content.trim(),
+                color_index: colorIndex,
+              }
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "작성에 실패했습니다.");
+        setError(
+          data.error || (editingId ? "수정에 실패했습니다." : "작성에 실패했습니다.")
+        );
         return;
       }
       setContent("");
       setComposeOpen(false);
+      setEditingPaperId(null);
       await loadMemberWall(selectedMember);
     } finally {
       setSubmitting(false);
@@ -267,11 +316,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
             {!isMe && (
               <button
                 type="button"
-                onClick={() => {
-                  setColorIndex(Math.floor(Math.random() * SPOTIFY_SLIPS.length));
-                  setError("");
-                  setComposeOpen(true);
-                }}
+                onClick={() => openCompose()}
                 className="px-4 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_6px_22px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
               >
                 <PenLine className="w-4 h-4" />
@@ -347,10 +392,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
               {!isMe && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setColorIndex(0);
-                    setComposeOpen(true);
-                  }}
+                  onClick={() => openCompose(0)}
                   className="mt-2 px-6 py-3 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm hover:brightness-110 transition-all"
                 >
                   첫 메모 붙이기
@@ -447,16 +489,30 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-0.5">
                         {paper.is_mine && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteNote(paper.id)}
-                            className="p-1 opacity-55 hover:opacity-100 transition-opacity"
-                            title="메모 삭제"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(paper)}
+                              className="p-3 rounded-full opacity-60 hover:opacity-100 hover:bg-black/15 active:scale-90 transition-all"
+                              style={{ color: theme.ink }}
+                              title="메모 수정"
+                              aria-label="메모 수정"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteNote(paper.id)}
+                              className="p-3 rounded-full opacity-55 hover:opacity-100 hover:bg-black/15 active:scale-90 transition-all"
+                              style={{ color: theme.ink }}
+                              title="메모 삭제"
+                              aria-label="메모 삭제"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
                         )}
                         <span
                           className="text-[11px] font-extrabold"
@@ -488,7 +544,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setComposeOpen(false)}
+              onClick={closeCompose}
               className="fixed inset-0 z-[60] bg-black/82 backdrop-blur-md flex items-center justify-center p-4"
             >
               <motion.form
@@ -499,6 +555,16 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                 onSubmit={handleSubmitNote}
                 className="w-full max-w-md space-y-4"
               >
+                {/* Compose / Edit Title */}
+                <div className="flex items-center justify-between px-2">
+                  <span className="font-display text-[11px] font-extrabold tracking-[0.16em] uppercase text-zinc-400">
+                    {editingPaperId ? "EDIT NOTE" : "NEW NOTE"}
+                  </span>
+                  <span className="text-[11px] font-extrabold text-zinc-300">
+                    {editingPaperId ? "롤링페이퍼 수정" : "롤링페이퍼 작성"}
+                  </span>
+                </div>
+
                 {/* Color Swatch Bar */}
                 <div className="flex items-center justify-between px-4 py-3 rounded-full bg-[#16161E] border border-white/15 shadow-xl">
                   <div className="flex items-center gap-2">
@@ -519,7 +585,7 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setComposeOpen(false)}
+                    onClick={closeCompose}
                     className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 hover:text-white"
                   >
                     <X className="w-4 h-4" />
@@ -554,10 +620,13 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                       TO. {selectedMember}
                     </span>
                     <span
-                      className="text-[11px] font-extrabold"
-                      style={{ color: activeTheme.subInk }}
+                      className="text-[11px] font-extrabold px-2 py-1 rounded-full"
+                      style={{
+                        color: activeTheme.subInk,
+                        border: `1px solid ${activeTheme.border}`,
+                      }}
                     >
-                      완전 익명
+                      {editingPaperId ? "수정 중 · 완전 익명" : "완전 익명"}
                     </span>
                   </div>
 
@@ -595,7 +664,13 @@ export function RollingPaperTab({ currentUser }: RollingPaperTabProps) {
                   disabled={submitting || !content.trim()}
                   className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base shadow-[0_10px_30px_rgba(30,200,255,0.4)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
-                  {submitting ? "붙이는 중..." : "롤링페이퍼에 붙이기"}
+                  {submitting
+                    ? editingPaperId
+                      ? "수정하는 중..."
+                      : "붙이는 중..."
+                    : editingPaperId
+                      ? "수정 완료"
+                      : "롤링페이퍼에 붙이기"}
                 </button>
               </motion.form>
             </motion.div>

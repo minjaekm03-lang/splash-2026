@@ -2093,6 +2093,38 @@ export const db = {
     return record;
   },
 
+  async updateRollingPaper(payload: {
+    id: string;
+    author_id: string;
+    content: string;
+    color_index: number;
+  }): Promise<RollingPaperRecord | null> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("rolling_papers")
+        .update({
+          content: payload.content,
+          color_index: payload.color_index,
+        })
+        .eq("id", payload.id)
+        .eq("author_id", payload.author_id)
+        .select("*")
+        .single();
+      if (error) return null;
+      return data as RollingPaperRecord;
+    }
+
+    const store = readLocalStore();
+    const record = (store.rolling_papers || []).find(
+      (p) => p.id === payload.id && p.author_id === payload.author_id
+    );
+    if (!record) return null;
+    record.content = payload.content;
+    record.color_index = payload.color_index;
+    writeLocalStore(store);
+    return record;
+  },
+
   async deleteRollingPaper(id: string): Promise<boolean> {
     if (isSupabaseConfigured()) {
       const { error } = await getSupabase()
