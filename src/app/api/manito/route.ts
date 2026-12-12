@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { ADMIN_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
+import { isTestAccountName } from "@/lib/testMode";
 
 const LOCKED_MESSAGE =
   "아직 마니또는 비공개예요. 불참자가 확정된 뒤 관리자가 공개하면 확인할 수 있어요.";
@@ -23,6 +24,29 @@ export async function GET() {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    // 숨김 테스트 계정: 실제 배정이 없으므로 '일반 모임원 화면' 확인용 예시 카드를 내려 준다.
+    // 실제 manito_pairs(배정표)는 읽기만 하고 절대 쓰지 않는다.
+    if (isTestAccountName(session.name)) {
+      if (!(await db.isManitoRevealed())) {
+        return NextResponse.json({
+          locked: true,
+          excluded: false,
+          manito: null,
+          message: LOCKED_MESSAGE,
+        });
+      }
+      const sampleReceiver = await db.getUserByName(ADMIN_NAME);
+      return NextResponse.json({
+        locked: false,
+        excluded: false,
+        manito: {
+          receiver_name: ADMIN_NAME,
+          revealed: false,
+          receiver_profile: receiverProfile(sampleReceiver),
+        },
+      });
     }
 
     const assignment = await db.getManitoForMember(session.name);
@@ -68,8 +92,28 @@ export async function POST() {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
 
+    // 숨김 테스트 계정: DB에 revealed를 남기지 않고 미리보기 응답만 돌려준다.
+    // (전역 비공개 상태에서는 실제 모임원과 똑같이 잠긴 응답)
     if (isTestAccountName(session.name)) {
-      return testModeWriteBlocked();
+      if (!(await db.isManitoRevealed())) {
+        return NextResponse.json({
+          locked: true,
+          excluded: false,
+          manito: null,
+          message: LOCKED_MESSAGE,
+        });
+      }
+      const sampleReceiver = await db.getUserByName(ADMIN_NAME);
+      return NextResponse.json({
+        ok: true,
+        locked: false,
+        excluded: false,
+        manito: {
+          receiver_name: ADMIN_NAME,
+          revealed: true,
+          receiver_profile: receiverProfile(sampleReceiver),
+        },
+      });
     }
 
     // 전역 비공개 상태에서는 POST로도 뚫리지 않게 막는다 (revealed 마킹도 하지 않음)
