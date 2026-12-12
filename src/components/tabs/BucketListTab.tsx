@@ -110,13 +110,6 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
 
   return (
     <div className="space-y-4 pb-8">
-      {/* Count */}
-      <div className="flex items-center justify-end">
-        <span className="text-xs font-bold text-zinc-400">
-          총 {items.length}개 제안됨
-        </span>
-      </div>
-
       {/* Hero + Inline Composer */}
       <form
         onSubmit={handleSubmit}

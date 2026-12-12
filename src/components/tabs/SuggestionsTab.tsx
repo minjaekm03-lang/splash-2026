@@ -102,13 +102,6 @@ export function SuggestionsTab({ currentUser }: SuggestionsTabProps) {
 
   return (
     <div className="space-y-4 pb-8">
-      {/* Count */}
-      <div className="flex items-center justify-end">
-        <span className="text-xs font-bold text-zinc-400">
-          총 {items.length}건 접수됨
-        </span>
-      </div>
-
       {/* Hero + Strict-Anonymous Composer */}
       <form
         onSubmit={handleSubmit}
