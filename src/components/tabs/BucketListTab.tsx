@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Crown, Plus, ThumbsUp, Trash2, Waves } from "lucide-react";
 import type { PublicBucketItem, PublicUser } from "@/lib/types";
@@ -36,7 +36,9 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
       const res = await fetch("/api/bucket-list", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setItems(data.items || []);
+        const list: PublicBucketItem[] = data.items || [];
+        // 득표수 내림차순(동점은 서버가 준 생성순 유지) — 순위 표시의 기준
+        setItems([...list].sort((a, b) => b.vote_count - a.vote_count));
       }
     } finally {
       setLoading(false);
@@ -46,6 +48,18 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  // 표준 경쟁 순위(1, 2, 2, 4): 직전 항목과 득표수가 같으면 같은 순위를 유지
+  const ranks = useMemo(() => {
+    let prevCount: number | null = null;
+    let prevRank = 0;
+    return items.map((item, idx) => {
+      if (prevCount !== null && item.vote_count === prevCount) return prevRank;
+      prevCount = item.vote_count;
+      prevRank = idx + 1;
+      return prevRank;
+    });
+  }, [items]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,7 +223,7 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
       ) : (
         <div className="space-y-2.5">
           {items.map((item, idx) => {
-            const rank = idx + 1;
+            const rank = ranks[idx];
             const isTop1 = rank === 1 && item.vote_count > 0;
             return (
               <motion.div
@@ -226,7 +240,7 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
                 <div className="flex items-start gap-3 min-w-0">
                   <div
                     className={`w-9 h-9 rounded-2xl flex items-center justify-center font-display text-xs font-black shrink-0 ${
-                      rank === 1
+                      isTop1
                         ? "bg-[#FFD600] text-black"
                         : rank === 2
                         ? "bg-zinc-200 text-black"
@@ -235,7 +249,7 @@ export function BucketListTab({ currentUser }: BucketListTabProps) {
                         : "bg-white/[0.07] text-zinc-400"
                     }`}
                   >
-                    {rank === 1 ? <Crown className="w-4 h-4" /> : `${rank}위`}
+                    {isTop1 ? <Crown className="w-4 h-4" /> : `${rank}위`}
                   </div>
 
                   <div className="min-w-0 space-y-1">
