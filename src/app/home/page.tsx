@@ -781,6 +781,7 @@ export default function HomePage() {
     if (!alertBanner) return;
     if (alertBanner.kind === "notice") {
       markNoticesSeen();
+      markCommentsSeen();
       closeAlertBanner();
       setBellOpen(true);
       return;

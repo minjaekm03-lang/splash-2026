@@ -131,6 +131,8 @@ export function MainHomeTab({
     () => ALLOWED_MEMBERS.filter((m) => m !== currentUser.name).length,
     [currentUser.name]
   );
+  const rollingDone =
+    writtenMembersCount !== null && writtenMembersCount >= rollingTargetTotal;
   const [topBucket, setTopBucket] = useState<PublicBucketItem | null>(null);
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
@@ -693,11 +695,19 @@ export function MainHomeTab({
           whileTap={cardTap}
           className="text-left rounded-[24px] bg-gradient-to-br from-[#8B5CF6]/8 via-[#A78BFA]/4 to-[#14141C] hover:brightness-110 border border-[#8B5CF6]/22 hover:border-[#A78BFA]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
         >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD]">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="w-9 h-9 rounded-xl bg-[#7C3AED]/22 border border-[#A78BFA]/45 flex items-center justify-center text-[#C4B5FD] shrink-0">
               <StickyNote className="w-4 h-4" />
             </div>
-            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+
+            <div className="flex items-center gap-1">
+              {rollingDone && (
+                <span className="px-2 py-0.5 rounded-full bg-[#A78BFA]/20 text-[#C4B5FD] text-[10px] font-black">
+                  완료 ✓
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+            </div>
           </div>
           <div className="mt-3">
             <div className="text-sm sm:text-base font-black text-white">
@@ -705,16 +715,13 @@ export function MainHomeTab({
             </div>
             <div
               className={`text-[11px] font-bold mt-0.5 ${
-                writtenMembersCount !== null &&
-                writtenMembersCount >= rollingTargetTotal
-                  ? "text-[#C4B5FD]"
-                  : "text-zinc-400"
+                rollingDone ? "text-[#C4B5FD]" : "text-zinc-400"
               }`}
             >
               {writtenMembersCount !== null
-                ? `${writtenMembersCount} / ${rollingTargetTotal}명 작성 완료${
-                    writtenMembersCount >= rollingTargetTotal ? " ✓" : ""
-                  }`
+                ? rollingDone
+                  ? "작성 완료! 🎉"
+                  : `${writtenMembersCount} / ${rollingTargetTotal}명 작성 완료`
                 : "하고 싶었던 말 남기기"}
             </div>
           </div>

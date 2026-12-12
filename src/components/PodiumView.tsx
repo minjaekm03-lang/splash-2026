@@ -96,6 +96,29 @@ const PLACE_STYLES: Record<PodiumPlace, PodiumStyle> = {
   },
 };
 
+/** FNV-1a 32-bit hash — deterministic, so the server and the client agree. */
+function fnv1aHash(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * 자유 메시지를 내용 해시 순으로 섞는다.
+ * 투표가 들어온 순서(= 작성 시각)가 화면 순서로 드러나지 않게 하면서,
+ * 내용만으로 정렬하므로 SSR·클라이언트 결과가 같아 hydration 불일치도 없고
+ * 다시 렌더링해도 순서가 흔들리지 않는다. 내용이 같은 메시지는 구분할 것이 없다.
+ */
+function shuffleByContentHash(messages: string[]): string[] {
+  return messages
+    .map((text) => ({ text, key: fnv1aHash(text) }))
+    .sort((a, b) => a.key - b.key)
+    .map((entry) => entry.text);
+}
+
 /** Shared podium places get tighter type so co-winners fit on a 390px screen. */
 function tieNameClass(count: number, place: PodiumPlace) {
   if (count >= 4) return "text-[11px] sm:text-sm";
@@ -261,7 +284,7 @@ export function PodiumView({
 
   // Question Type: FREE MESSAGE WALL (e.g., Q12)
   if (result.question.question_type === "free") {
-    const messages = result.freeResponses;
+    const messages = shuffleByContentHash(result.freeResponses);
     return (
       <div className="space-y-3.5 sm:space-y-4">
         {messages.length === 0 ? (
