@@ -120,62 +120,43 @@ function CastingCardItem({
           )}
         </div>
 
-        {/* 누구를 골랐는지(모임원)와 닮은 사람(매칭)을 두 줄로 나눠, 모임원 이름도 대등하게 강조한다. */}
-        <div className="mt-2 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            {matchedName && (
-              <span
-                className="inline-flex shrink-0 items-center rounded-[5px] px-1.5 pb-[1px] pt-[2px] text-[8.5px] font-black leading-none tracking-[0.1em]"
-                style={{
-                  backgroundColor: `rgba(${accentVar}, 0.16)`,
-                  borderWidth: 1,
-                  borderColor: `rgba(${accentVar}, 0.36)`,
-                  color: palette.accent,
-                }}
-              >
-                모임원
-              </span>
-            )}
-            <span className="text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-[#FBFBFE] break-keep">
+        {/* 모임원 이름과 매칭된 인물을 배지 없이 한 줄에 나란히 둔다: 박성빈 → 카리나 */}
+        <div className="mt-2">
+          <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+            <span className="min-w-0 truncate text-[16px] font-extrabold leading-[1.25] tracking-[-0.03em] text-[#FBFBFE]">
               {card.targetName}
             </span>
+            {matchedName && (
+              <>
+                <svg
+                  viewBox="0 0 16 10"
+                  aria-hidden="true"
+                  className="h-[10px] w-[14px] shrink-0"
+                  style={{ color: palette.accent }}
+                >
+                  <path
+                    d="M1.4 5h12.2M9.6 1.2 13.8 5 9.6 8.8"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span
+                  className="min-w-0 truncate text-[16px] font-extrabold leading-[1.25] tracking-[-0.03em]"
+                  style={{ color: palette.accent }}
+                >
+                  {matchedName}
+                </span>
+              </>
+            )}
           </div>
 
-          {matchedName && (
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <svg
-                viewBox="0 0 16 10"
-                aria-hidden="true"
-                className="h-[9px] w-[13px] shrink-0"
-                style={{ color: palette.accent }}
-              >
-                <path
-                  d="M1.4 5h12.2M9.6 1.2 13.8 5 9.6 8.8"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span
-                className="text-[15.5px] font-extrabold leading-tight tracking-[-0.025em] break-keep"
-                style={{ color: palette.accent }}
-              >
-                {matchedName}
-              </span>
-              {workTitle && (
-                <span className="text-[10.5px] font-semibold leading-none tracking-[0.005em] text-[#8A8C9C] break-keep">
-                  {workTitle}
-                </span>
-              )}
-            </div>
-          )}
-
-          {!matchedName && workTitle && (
-            <div className="truncate text-[10.5px] font-medium tracking-[0.005em] text-[#7F8194]">
+          {workTitle && (
+            <p className="truncate text-[10.5px] font-semibold leading-none tracking-[0.005em] text-[#8A8C9C] mt-1">
               {workTitle}
-            </div>
+            </p>
           )}
         </div>
 
