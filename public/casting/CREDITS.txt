@@ -15,3 +15,17 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    라이선스: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
    파일: https://commons.wikimedia.org/wiki/File:Kit_Connor_en_2022.jpg
    변형: 3:4 비율로 잘라 600x800으로 축소
+
+3) kim-jin-woo.jpg — 김진우 (배우, 아침/일일드라마 남자 주인공)
+   원본: "Kim Jin-woo in Dec 2018.jpg"
+   촬영: 2018-12-27, KBS 2TV 일일드라마 '왼손잡이 아내' 제작발표회 (영등포 타임스퀘어)
+   저작자: 디스패치
+   라이선스: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0)
+   파일: https://commons.wikimedia.org/wiki/File:Kim_Jin-woo_in_Dec_2018.jpg
+   변형: 3:4 비율로 잘라 600x800으로 확대
+
+4) wade-ripple.jpg — 웨이드 리플 (픽사 '엘리멘탈' 물 캐릭터) 자리표시 일러스트
+   실제 영화 스틸은 무료 라이선스로 공개된 것이 없어, 같은 느낌의 물 캐릭터를
+   이 작업용 이미지 생성기로 새로 그려 넣었다 (영화 스틸의 복제가 아님).
+   생성: 2026-12-12, 프롬프트 기반 오리지널 일러스트 (1086x1448 -> 600x800)
+   라이선스: 이 앱 안에서만 쓰는 자체 제작 이미지
