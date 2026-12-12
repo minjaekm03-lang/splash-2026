@@ -192,20 +192,22 @@ body {
   background-size: 16px 16px;
 }
 
-/* Custom thin dark scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/*
+  스크롤바 숨김 — 페이지·내부 스크롤 컨테이너 모두에서 스크롤 기능은 그대로 두고
+  시각적 스크롤바만 감춰 네이티브 앱처럼 깔끔하게 보이도록 한다.
+*/
+html,
+body,
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE / Edge Legacy */
 }
-::-webkit-scrollbar-track {
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
   background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
 }
 
 /* Animated swimming wave stripes */
