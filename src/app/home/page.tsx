@@ -1067,11 +1067,8 @@ export default function HomePage() {
                     transition={{ duration: 0.16, ease: "easeOut" }}
                     className="absolute right-0 top-[calc(100%+10px)] w-[302px] max-w-[calc(100vw-24px)] rounded-[24px] bg-[#14141B] backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden"
                   >
-                    <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-white/[0.08]">
+                    <div className="flex items-center px-4 pt-3.5 pb-2.5 border-b border-white/[0.08]">
                       <p className="text-[13px] font-black text-white">새 소식</p>
-                      <span className="text-[10px] font-bold text-zinc-500">
-                        공지 · 내 글 댓글
-                      </span>
                     </div>
 
                     <div className="max-h-[54vh] overflow-y-auto px-2 py-2 space-y-2">
@@ -1081,7 +1078,7 @@ export default function HomePage() {
                             🔔
                           </div>
                           <p className="mt-2 text-[12.5px] font-bold text-white">
-                            새로운 댓글 알림이 없어요
+                            새로운 알림이 없어요
                           </p>
                           <p className="mt-1 text-[11px] text-zinc-500">
                             공지가 올라오면 여기에서 알려드릴게요.
@@ -1171,16 +1168,6 @@ export default function HomePage() {
                           </div>
                         </>
                       )}
-                    </div>
-
-                    <div className="border-t border-white/[0.08] p-2">
-                      <button
-                        type="button"
-                        onClick={openBoardFromBell}
-                        className="w-full py-2.5 rounded-full bg-[#1EC8FF] text-black text-[12px] font-black active:scale-[0.99] transition-transform"
-                      >
-                        게시판으로 이동
-                      </button>
                     </div>
                   </motion.div>
                 )}
