@@ -309,6 +309,8 @@ export function MainHomeTab({
     2 + (awardsCompleted ? 0 : 1) + (rollingCompleted ? 0 : 1);
   // 상단 2열 그리드가 홀수로 남으면 익명 쪽지 카드를 넓게 펼쳐 빈칸을 만들지 않는다
   const topDmWide = topNarrowCount % 2 === 1;
+  // 어워즈·롤링페이퍼를 모두 끝내면 건의함·버킷리스트가 상단 맨 첫 줄로 올라온다
+  const bothDone = awardsCompleted && rollingCompleted;
 
   // 김민재 님 전용: 숨김 테스트 계정으로 세션을 바꿔 "일반 모임원 화면"을 확인한다.
   // (모임원에게는 버튼 자체가 보이지 않고, API도 관리자만 허용한다)
@@ -454,6 +456,71 @@ export function MainHomeTab({
               ? "작성 완료! 🎉"
               : `${writtenMembersCount}/${rollingTargetTotal} 완료 · ${rollingRemaining}명 남음`
             : "하고 싶었던 말 남기기"}
+        </div>
+      </div>
+    </motion.button>
+  );
+
+  // 2027 버킷리스트 · 익명 건의함 카드 — 어워즈·롤페 완료 여부에 따라 위아래로 자리를 옮긴다
+  const suggestionCard = (
+    <motion.button
+      type="button"
+      onClick={() => onNavigateTab("suggestions")}
+      variants={homeItem}
+      whileTap={cardTap}
+      className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
+          <Lightbulb className="w-4 h-4" />
+        </div>
+        <div className="flex items-center gap-1">
+          {suggestionCount > 0 && (
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
+              {suggestionCount}건
+            </span>
+          )}
+          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          익명 건의함
+        </div>
+        <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
+          모임 운영 · 개선 의견 제안
+        </div>
+      </div>
+    </motion.button>
+  );
+
+  const bucketCard = (
+    <motion.button
+      type="button"
+      onClick={() => onNavigateTab("bucket")}
+      variants={homeItem}
+      whileTap={cardTap}
+      className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF]">
+          <Waves className="w-4 h-4" />
+        </div>
+        <div className="flex items-center gap-1">
+          {bucketCount > 0 && (
+            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#00E5FF]/20 text-[#00E5FF]">
+              {bucketCount}개
+            </span>
+          )}
+          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </div>
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          2027 버킷리스트
+        </div>
+        <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
+          {topBucket ? `👑 ${topBucket.content}` : "내년 모임 아이디어 투표"}
         </div>
       </div>
     </motion.button>
@@ -732,6 +799,14 @@ export function MainHomeTab({
 
       {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
       <div className="grid grid-cols-2 gap-3">
+        {/* 어워즈·롤링페이퍼 모두 완료 → 건의함·버킷리스트를 제일 위 첫 줄로 */}
+        {bothDone && (
+          <>
+            {suggestionCard}
+            {bucketCard}
+          </>
+        )}
+
         {/* Members Card Shortcut */}
         <motion.button
           type="button"
@@ -820,70 +895,13 @@ export function MainHomeTab({
         <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
       </motion.button>
 
-      {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) */}
-      <div className="grid grid-cols-2 gap-3">
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("suggestions")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#FFD600]/8 via-[#FF7A00]/4 to-[#14141C] hover:brightness-110 border border-[#FFD600]/20 hover:border-[#FFD600]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/20 border border-[#FFD600]/45 flex items-center justify-center text-[#FFD600]">
-              <Lightbulb className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-1">
-              {suggestionCount > 0 && (
-                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#FFD600]/20 text-[#FFD600]">
-                  {suggestionCount}건
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              익명 건의함
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
-              모임 운영 · 개선 의견 제안
-            </div>
-          </div>
-        </motion.button>
-
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("bucket")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/45 flex items-center justify-center text-[#00E5FF]">
-              <Waves className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-1">
-              {bucketCount > 0 && (
-                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#00E5FF]/20 text-[#00E5FF]">
-                  {bucketCount}개
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              2027 버킷리스트
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
-              {topBucket
-                ? `👑 ${topBucket.content}`
-                : "내년 모임 아이디어 투표"}
-            </div>
-          </div>
-        </motion.button>
-      </div>
+      {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) — 어워즈·롤페 미완료 시에만 아래에 둔다 */}
+      {!bothDone && (
+        <div className="grid grid-cols-2 gap-3">
+          {suggestionCard}
+          {bucketCard}
+        </div>
+      )}
 
       {/* Suuga Party Mini-Games Shortcut */}
       <motion.button
