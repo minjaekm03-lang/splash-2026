@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import type { PublicThreadSummary } from "@/lib/types";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 export async function GET() {
   try {
@@ -79,6 +80,10 @@ export async function POST(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const user = await db.getUserById(session.userId);

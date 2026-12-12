@@ -43,6 +43,17 @@ export function isCastingQuestion(question: {
     question.order_index === CASTING_QUESTION_ORDER
   );
 }
+/**
+ * 숨김 테스트 계정 — 김민재 님이 홈에서 한 번 눌러 '일반 모임원 화면'을 확인할 때만 쓰는 계정.
+ * ALLOWED_MEMBERS(모임원 명단)에는 절대 넣지 않는다. 명단에 없으므로 로그인·명단·투표 대상·
+ * 롤링페이퍼·마니또 배정에서 모두 빠지고, 일반 모임원과 같은 권한(is_admin=false)만 가진다.
+ */
+export const TEST_MEMBER_NAME = "테스트";
+/** 테스트 모드에서 원래 관리자 계정으로 돌아갈 때 쓰는 서명 쿠키 이름 */
+export const TEST_RETURN_COOKIE = "splash_admin_return";
+/** 테스트 모드 유지 시간 (초) — 넘으면 자동으로 원래 계정 복귀가 막힌다. */
+export const TEST_RETURN_MAX_AGE = 60 * 60 * 6;
+
 export const MANITO_VIEWERS: readonly string[] = ["김민재", "원지영"] as const;
 export const DEFAULT_MANITO_EXCLUDED: readonly string[] = [
   "김승현",

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { ADMIN_NAME, ALLOWED_MEMBERS } from "@/lib/constants";
+import { ADMIN_NAME, ALLOWED_MEMBERS, TEST_MEMBER_NAME } from "@/lib/constants";
 import { db, isSupabaseConfigured } from "@/lib/db";
 
 
@@ -28,6 +28,8 @@ export async function GET() {
     ]);
 
     const userByName = new Map(users.map((u) => [u.name, u]));
+    // 숨김 테스트 계정은 모임원 집계에 넣지 않는다 (명단·가입 수·프로필 완료 수 전부).
+    const memberUsers = users.filter((u) => u.name !== TEST_MEMBER_NAME);
     const votesByUser = new Map<string, number>();
     for (const v of votes) {
       votesByUser.set(v.voter_id, (votesByUser.get(v.voter_id) || 0) + 1);
@@ -54,8 +56,8 @@ export async function GET() {
       storageMode: isSupabaseConfigured() ? "supabase" : "local",
       stats: {
         totalMembers: ALLOWED_MEMBERS.length,
-        registeredCount: users.length,
-        profileCompletedCount: users.filter((u) => u.profile_completed).length,
+        registeredCount: memberUsers.length,
+        profileCompletedCount: memberUsers.filter((u) => u.profile_completed).length,
         fullVotersCount: memberStatuses.filter(
           (m) => m.total_questions > 0 && m.votes_completed >= m.total_questions
         ).length,

@@ -33,7 +33,7 @@ import { MessagesTab } from "@/components/tabs/MessagesTab";
 import { PartyMiniGamesStage } from "@/components/present/PartyMiniGamesStage";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
-import { BIRTH_YEARS } from "@/lib/constants";
+import { BIRTH_YEARS, TEST_MEMBER_NAME } from "@/lib/constants";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { scrollAppToTop } from "@/lib/appScroll";
 import type { PublicThreadSummary, PublicUser } from "@/lib/types";
@@ -279,6 +279,9 @@ export default function HomePage() {
   const [confirmNewPin, setConfirmNewPin] = useState("");
   const [modalMessage, setModalMessage] = useState("");
   const [modalSaving, setModalSaving] = useState(false);
+  // 테스트 모드 복귀 상태 (테스트 계정으로 볼 때만 쓰인다)
+  const [testExitLoading, setTestExitLoading] = useState(false);
+  const [testExitError, setTestExitError] = useState("");
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -449,6 +452,28 @@ export default function HomePage() {
     router.replace("/");
   };
 
+  const handleExitTestMode = async () => {
+    setTestExitLoading(true);
+    setTestExitError("");
+    try {
+      const res = await fetch("/api/auth/test-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "exit" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setTestExitError(data?.error || "내 계정으로 돌아가지 못했어요.");
+        setTestExitLoading(false);
+        return;
+      }
+      window.location.replace("/home");
+    } catch {
+      setTestExitError("내 계정으로 돌아가지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setTestExitLoading(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalSaving(true);
@@ -537,6 +562,8 @@ export default function HomePage() {
       </div>
     );
   }
+
+  const isTestMode = user.name === TEST_MEMBER_NAME;
 
   const navItems: {
     id: TabId;
@@ -657,6 +684,34 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {/* 숨김 테스트 계정으로 볼 때만 — 언제든 한 번에 내 계정으로 복귀 */}
+        {isTestMode && (
+          <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pb-2.5">
+            <div className="rounded-2xl bg-[#FFD600]/12 border border-[#FFD600]/40 px-3 py-2 flex items-center gap-2">
+              <span className="text-sm shrink-0" aria-hidden="true">
+                🧪
+              </span>
+              <p className="min-w-0 flex-1 text-[11px] sm:text-xs font-extrabold text-[#FFD600] leading-tight truncate">
+                테스트 계정으로 보는 중
+                <span className="font-bold text-[#FFD600]/70"> (일반 모임원 화면)</span>
+              </p>
+              <button
+                type="button"
+                onClick={handleExitTestMode}
+                disabled={testExitLoading}
+                className="shrink-0 px-3 py-1.5 rounded-full bg-[#FFD600] text-black text-[11px] font-black whitespace-nowrap active:scale-95 transition-transform disabled:opacity-60"
+              >
+                {testExitLoading ? "돌아가는 중..." : "내 계정으로 돌아가기"}
+              </button>
+            </div>
+            {testExitError && (
+              <p className="mt-1 px-1 text-[10px] font-bold text-[#FF2E93]">
+                {testExitError}
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
       {/* ================= NEW ANONYMOUS NOTE BANNER ================= */}

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { TEST_RETURN_COOKIE } from "./constants";
 
 export const SESSION_COOKIE_NAME = "lastlap_session";
 
@@ -101,4 +102,80 @@ export async function setSessionCookie(payload: Omit<SessionPayload, "exp">): Pr
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+// ============================================================
+// 테스트 모드 복귀 쿠키 (김민재 관리자 → 숨김 테스트 계정 → 원래 계정)
+// 원래 관리자 userId를 HMAC으로 서명해 HttpOnly 쿠키에 담는다. 서명이 없거나
+// 만료된 쿠키로는 관리자 세션을 되살릴 수 없으므로, 외부에서 이 쿠키를 위조해
+// 관리자 권한을 가져갈 수 없다.
+// ============================================================
+
+const RETURN_TOKEN_PREFIX = "admin-return:";
+
+export interface ReturnPayload {
+  userId: string;
+  exp: number;
+}
+
+function signReturnPayload(encoded: string): string {
+  return crypto
+    .createHmac("sha256", getSecret())
+    .update(`${RETURN_TOKEN_PREFIX}${encoded}`)
+    .digest("base64url");
+}
+
+export function createReturnToken(userId: string, maxAgeSeconds: number): string {
+  const payload: ReturnPayload = {
+    userId,
+    exp: Date.now() + maxAgeSeconds * 1000,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${encoded}.${signReturnPayload(encoded)}`;
+}
+
+export function verifyReturnToken(token: string): ReturnPayload | null {
+  try {
+    const [encoded, sig] = token.split(".");
+    if (!encoded || !sig) return null;
+    const expectedSig = signReturnPayload(encoded);
+    const sigBuf = Buffer.from(sig);
+    const expectedBuf = Buffer.from(expectedSig);
+    if (
+      sigBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(sigBuf, expectedBuf)
+    ) {
+      return null;
+    }
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8")
+    ) as ReturnPayload;
+    if (!parsed?.userId || !parsed?.exp || parsed.exp < Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function setReturnCookie(userId: string, maxAgeSeconds: number): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(TEST_RETURN_COOKIE, createReturnToken(userId, maxAgeSeconds), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.VERCEL === "1",
+    path: "/",
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export async function getReturnUserId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(TEST_RETURN_COOKIE)?.value;
+  if (!token) return null;
+  return verifyReturnToken(token)?.userId || null;
+}
+
+export async function clearReturnCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(TEST_RETURN_COOKIE);
 }

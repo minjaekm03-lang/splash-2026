@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { PublicSuggestionItem } from "@/lib/types";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,10 @@ export async function POST(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();
@@ -100,6 +105,10 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
 
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
+    }
+
     const body = await req.json();
     const id = typeof body.id === "string" ? body.id : "";
     if (!id) {
@@ -130,6 +139,10 @@ export async function DELETE(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();

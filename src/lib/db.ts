@@ -14,6 +14,7 @@ import {
   isCastingQuestion,
 } from "./constants";
 import { hashPin, isPinResetRequired } from "./auth";
+import { TEST_MEMBER_NAME } from "./constants";
 import {
   DEFAULT_MINIGAME_CONFIG,
   type MiniGameConfig,
@@ -493,6 +494,67 @@ export const db = {
       return (data as UserRecord) || null;
     }
     return readLocalStore().users.find((u) => u.name === name) || null;
+  },
+
+  /**
+   * 숨김 테스트 계정을 보장한다(없으면 만든다).
+   * ALLOWED_MEMBERS(모임원 명단)에는 넣지 않으므로 명단·투표 대상·롤링페이퍼·마니또
+   * 배정 어디에도 나타나지 않고, 로그인 화면으로도 들어올 수 없다(PIN은 임의 해시).
+   * 세션은 오직 관리자의 테스트 모드 전환(/api/auth/test-mode)으로만 발급된다.
+   */
+  async ensureTestUser(): Promise<UserRecord> {
+    const existing = await this.getUserByName(TEST_MEMBER_NAME);
+    if (existing) return existing;
+
+    const allUsers = await this.getAllUsers();
+    const existingNicknames = new Set(allUsers.map((u) => u.nickname));
+    const { nickname, emoji } = pickUniqueNicknameFromList(existingNicknames);
+    // 평문 PIN을 두지 않는다 — 아무도 이 계정의 PIN으로 로그인할 수 없어야 한다.
+    const pinHash = hashPin(crypto.randomBytes(16).toString("hex"));
+    const profile = {
+      nickname,
+      nickname_emoji: emoji,
+      nickname_locked: false,
+      is_admin: false,
+      profile_completed: true,
+      mbti: "ISTP",
+      age: "92년생",
+      favorite_pool: "자유형",
+      current_obsession: "일반 모임원 화면 확인",
+      goal_2027: "테스트 모드",
+      card_theme: 0,
+    };
+
+    if (isSupabaseConfigured()) {
+      const { data, error } = await getSupabase()
+        .from("users")
+        .insert({
+          name: TEST_MEMBER_NAME,
+          pin_hash: pinHash,
+          ...profile,
+        })
+        .select("*")
+        .single();
+      if (error) {
+        // 동시에 두 번 전환해도 한 행만 남도록: 이미 생겼으면 그 행을 쓴다.
+        const again = await this.getUserByName(TEST_MEMBER_NAME);
+        if (again) return again;
+        throw error;
+      }
+      return data as UserRecord;
+    }
+
+    const store = readLocalStore();
+    const record: UserRecord = {
+      id: crypto.randomUUID(),
+      name: TEST_MEMBER_NAME,
+      pin_hash: pinHash,
+      ...profile,
+      created_at: new Date().toISOString(),
+    };
+    store.users.push(record);
+    writeLocalStore(store);
+    return record;
   },
 
   async createUser(name: string, pinHash: string): Promise<UserRecord> {

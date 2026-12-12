@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db, parseThreadReadReceipts } from "@/lib/db";
 import type { PublicMessage } from "@/lib/types";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 export async function GET(
   _req: Request,
@@ -102,6 +103,10 @@ export async function POST(
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const { id: threadId } = await context.params;

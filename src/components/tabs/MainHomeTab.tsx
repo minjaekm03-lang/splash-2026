@@ -101,7 +101,9 @@ export function MainHomeTab({
 
   // Manito privacy state
   const [manitoName, setManitoName] = useState<string | null>(null);
-  const [manitoRevealedOnce, setManitoRevealedOnce] = useState(false);
+  // 테스트 모드 전환 상태 (김민재 님 전용 버튼)
+  const [testSwitching, setTestSwitching] = useState(false);
+  const [testError, setTestError] = useState("");  const [manitoRevealedOnce, setManitoRevealedOnce] = useState(false);
   const [manitoVisible, setManitoVisible] = useState(false);
   const [manitoLoading, setManitoLoading] = useState(false);
   const [manitoExcluded, setManitoExcluded] = useState(false);
@@ -265,6 +267,30 @@ export function MainHomeTab({
     setManitoVisible(true);
   };
 
+  // 김민재 님 전용: 숨김 테스트 계정으로 세션을 바꿔 "일반 모임원 화면"을 확인한다.
+  // (모임원에게는 버튼 자체가 보이지 않고, API도 관리자만 허용한다)
+  const handleEnterTestMode = async () => {
+    setTestSwitching(true);
+    setTestError("");
+    try {
+      const res = await fetch("/api/auth/test-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "enter" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setTestError(data?.error || "테스트 모드로 전환하지 못했어요.");
+        setTestSwitching(false);
+        return;
+      }
+      window.location.replace("/home");
+    } catch {
+      setTestError("테스트 모드로 전환하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setTestSwitching(false);
+    }
+  };
+
   return (
     <motion.div
       className="space-y-4 pb-8"
@@ -371,6 +397,38 @@ export function MainHomeTab({
       <motion.div variants={homeItem}>
         <InstallAppGuideButton />
       </motion.div>
+
+      {/* ================= 1-B. TEST MODE (김민재 님에게만) ================= */}
+      {currentUser.is_admin && (
+        <motion.div variants={homeItem}>
+          <button
+            type="button"
+            onClick={handleEnterTestMode}
+            disabled={testSwitching}
+            className="w-full rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] active:scale-[0.99] border border-white/12 px-4 py-3 flex items-center gap-3 text-left transition-all disabled:opacity-60"
+          >
+            <div className="w-9 h-9 rounded-xl bg-[#FFD600]/15 border border-[#FFD600]/35 flex items-center justify-center shrink-0 text-base">
+              🧪
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+                {testSwitching
+                  ? "일반 모임원 화면으로 전환 중..."
+                  : "일반 모임원 화면으로 테스트"}
+              </p>
+              <p className="text-[10px] sm:text-[11px] text-zinc-400 font-semibold truncate">
+                모임원에게는 보이지 않아요 · 한 번 누르면 바로 전환
+              </p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+          </button>
+          {testError && (
+            <p className="mt-1.5 px-1 text-[11px] font-bold text-[#FF2E93]">
+              {testError}
+            </p>
+          )}
+        </motion.div>
+      )}
 
       {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
       {(!manitoExcluded || canViewAllManito || manitoLocked) && (

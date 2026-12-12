@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 import type { PublicRollingPaper } from "@/lib/types";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +28,14 @@ export async function GET(req: Request) {
       counts[name] = 0;
     }
     for (const p of allPapers) {
+      // 명단 밖(숨김 테스트 계정 등) 대상 롤링페이퍼는 집계·목록 어디에도 드러내지 않는다.
+      if (!ALLOWED_MEMBERS.includes(p.target_name)) continue;
       counts[p.target_name] = (counts[p.target_name] || 0) + 1;
     }
 
     const filtered = target
       ? allPapers.filter((p) => p.target_name === target)
-      : allPapers;
+      : allPapers.filter((p) => ALLOWED_MEMBERS.includes(p.target_name));
 
     const papers: PublicRollingPaper[] = filtered.map((p) => {
       const isMine = p.author_id === session.userId;
@@ -67,6 +70,10 @@ export async function POST(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();
@@ -128,6 +135,10 @@ export async function DELETE(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();

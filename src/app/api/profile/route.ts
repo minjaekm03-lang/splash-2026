@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { getSession, hashPin, isPinResetRequired, verifyPin } from "@/lib/auth";
 import { ANIMALS } from "@/lib/constants";
 import { db, toPublicUser } from "@/lib/db";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();
@@ -108,6 +113,10 @@ export async function PATCH(req: Request) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     const body = await req.json();

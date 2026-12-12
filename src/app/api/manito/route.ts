@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
 const LOCKED_MESSAGE =
   "아직 마니또는 비공개예요. 불참자가 확정된 뒤 관리자가 공개하면 확인할 수 있어요.";
@@ -65,6 +66,10 @@ export async function POST() {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
+    }
+
+    if (isTestAccountName(session.name)) {
+      return testModeWriteBlocked();
     }
 
     // 전역 비공개 상태에서는 POST로도 뚫리지 않게 막는다 (revealed 마킹도 하지 않음)
