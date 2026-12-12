@@ -49,6 +49,9 @@ export function isCastingQuestion(question: {
  * 롤링페이퍼·마니또 배정에서 모두 빠지고, 일반 모임원과 같은 권한(is_admin=false)만 가진다.
  */
 export const TEST_MEMBER_NAME = "테스트";
+/** 테스트 계정의 익명 닉네임 — 실제 모임원이 쓰고 싶어 할 이름을 차지하지 않도록 고정값을 쓴다. */
+export const TEST_NICKNAME = "테스트 계정";
+export const TEST_EMOJI = "🧪";
 /** 테스트 모드에서 원래 관리자 계정으로 돌아갈 때 쓰는 서명 쿠키 이름 */
 export const TEST_RETURN_COOKIE = "splash_admin_return";
 /** 테스트 모드 유지 시간 (초) — 넘으면 자동으로 원래 계정 복귀가 막힌다. */

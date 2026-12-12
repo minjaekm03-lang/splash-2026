@@ -14,7 +14,7 @@ import {
   isCastingQuestion,
 } from "./constants";
 import { hashPin, isPinResetRequired } from "./auth";
-import { TEST_MEMBER_NAME } from "./constants";
+import { TEST_EMOJI, TEST_MEMBER_NAME, TEST_NICKNAME } from "./constants";
 import {
   DEFAULT_MINIGAME_CONFIG,
   type MiniGameConfig,
@@ -504,11 +504,41 @@ export const db = {
    */
   async ensureTestUser(): Promise<UserRecord> {
     const existing = await this.getUserByName(TEST_MEMBER_NAME);
-    if (existing) return existing;
+    if (existing) {
+      // 초기 버전이 무작위 모임원용 닉네임을 잡아 둔 경우가 있어, 실제 모임원이 쓰고 싶어 할
+      // 닉네임을 차지하지 않도록 테스트 전용 닉네임으로 바로잡는다(실패해도 전환은 계속).
+      if (existing.nickname !== TEST_NICKNAME) {
+        try {
+          if (isSupabaseConfigured()) {
+            const { data } = await getSupabase()
+              .from("users")
+              .update({ nickname: TEST_NICKNAME, nickname_emoji: TEST_EMOJI })
+              .eq("id", existing.id)
+              .select("*")
+              .single();
+            if (data) return data as UserRecord;
+          } else {
+            const store = readLocalStore();
+            const row = store.users.find((u) => u.id === existing.id);
+            if (row) {
+              row.nickname = TEST_NICKNAME;
+              row.nickname_emoji = TEST_EMOJI;
+              writeLocalStore(store);
+              return row;
+            }
+          }
+        } catch {
+          // 닉네임이 겹치면 그대로 둔다 — 테스트 전환이 막히면 안 된다.
+        }
+      }
+      return existing;
+    }
 
     const allUsers = await this.getAllUsers();
     const existingNicknames = new Set(allUsers.map((u) => u.nickname));
-    const { nickname, emoji } = pickUniqueNicknameFromList(existingNicknames);
+    const { nickname, emoji } = existingNicknames.has(TEST_NICKNAME)
+      ? pickUniqueNicknameFromList(existingNicknames)
+      : { nickname: TEST_NICKNAME, emoji: TEST_EMOJI };
     // 평문 PIN을 두지 않는다 — 아무도 이 계정의 PIN으로 로그인할 수 없어야 한다.
     const pinHash = hashPin(crypto.randomBytes(16).toString("hex"));
     const profile = {
