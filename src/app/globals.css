@@ -25,8 +25,10 @@ body {
   color: #ffffff;
   font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
   word-break: keep-all;
-  /* 당겨서 새로고침·바운스 방지 (Android Chrome / PWA) */
-  overscroll-behavior: none;
+  /* 당겨서 새로고침은 막고, 위아래 끝 탄성(오버스크롤)은 허용 (Android Chrome / PWA) */
+  overscroll-behavior-y: contain;
+  /* 가로 뒤로 가기 스와이프 오작동 방지 */
+  overscroll-behavior-x: none;
 }
 
 /* 모바일 터치 시 파란 사각 하이라이트 번쩍임 제거 */
