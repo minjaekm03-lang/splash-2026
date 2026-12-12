@@ -59,3 +59,23 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    라이선스: CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0), 저작자 표시 필요
    변형: 세로 3:4 크롭 (583,0)-(1708,1500) → 600x800 축소
    용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+
+9) jhope.jpg — 제이홉 (BTS) ('박성빈#b681d32a' 카드, 2026-12-12 추가)
+   원본: "J-Hope of BTS, November 22, 2024.png"
+         https://commons.wikimedia.org/wiki/File:J-Hope_of_BTS,_November_22,_2024.png
+         (원본 2750x3882, 7.86MB)
+   촬영: 2024-11-22 오데마 피게(Audemars Piguet) 포토콜
+   출처: YouTube 티비텐 [4K] "BTS 제이홉, 오데마 피게와 함께한 럭셔리한 순간" (u5uzJel_6YI, 0:43)
+   저작자: 티비텐 TV10 (https://www.youtube.com/@_TV10)
+   라이선스: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0), 저작자 표시 필요
+   변형: 3:4 크롭 (0,120)-(2750,3787) → 600x800 축소
+   용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+
+10) kim-jae-wook.jpg — 배우 김재욱 ('원지영#ab282a5c' 카드, 2026-12-12 추가)
+   원본: 엑스포츠뉴스 [엑's HD포토] "김재욱 '눈빛이 다 했어'"
+         https://www.xportsnews.com/article/1803701 (2023-12-13, 박지영 기자)
+         사진: https://image.xportsnews.com/contents/images/upload/article/2023/1213/1702436344731643.jpg
+         (1200x1800)
+   촬영: 2023-12-13 티빙 오리지널 〈이재, 곧 죽습니다〉 제작발표회 (CGV 용산아이파크몰)
+   크롭: (0,0)-(1200,1600) → 600x800 (축소만). 오른쪽 아래 '엑스포츠뉴스' 로고는 크롭 밖으로 잘림
+   저작권: 언론사 보도 사진. 비영리 사설 모임 앱 안에서만 사용
