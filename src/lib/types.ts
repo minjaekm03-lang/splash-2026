@@ -177,6 +177,24 @@ export interface AdminNotice {
   created_at: string;
 }
 
+/** 오류 신고 처리 상태 — open이면 관리자 종(🔔)에 미해결로 뜬다 */
+export type BugReportStatus = "open" | "resolved";
+
+/**
+ * 모임원이 홈의 `오류 신고` 카드로 남긴 신고 한 건.
+ * 관리자(김민재)에게만 전달되고 게시판에는 절대 노출되지 않는다.
+ */
+export interface BugReport {
+  id: string;
+  /** 어느 화면에서 문제가 생겼는지 (BUG_REPORT_SCREENS 중 하나) */
+  screen: string;
+  content: string;
+  reporter_name: string;
+  reporter_nickname: string;
+  status: BugReportStatus;
+  created_at: string;
+}
+
 export interface ThreadRecord {
   id: string;
   initiator_id: string;

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
-  Beer,
+  Bug,
   ChevronRight,
   Eye,
   EyeOff,
@@ -80,7 +80,16 @@ function HomeStatsSkeleton() {
           />
         ))}
       </div>
-      <div className="h-[68px] rounded-[22px] bg-white/[0.05] border border-white/[0.08] animate-pulse" />
+      {/* 익명 게시판 | 오류 신고 자리 — 실제 화면과 같은 2열 카드 */}
+      <div className="grid grid-cols-2 gap-3">
+        {[0, 1].map((i) => (
+          <div
+            key={`b${i}`}
+            className="h-[126px] rounded-[24px] bg-white/[0.05] border border-white/[0.08] animate-pulse"
+            style={{ animationDelay: `${240 + i * 60}ms` }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -92,6 +101,8 @@ interface MainHomeTabProps {
   isActive: boolean;
   onNavigateTab: (tab: NavTabId) => void;
   onStartAnonymousChat: (memberName: string) => void;
+  /** 홈의 `오류 신고` 카드를 누르면 오류 신고 화면(모달)을 연다 */
+  onOpenBugReport: () => void;
 }
 
 function getDDayBadge(): { label: string; isToday: boolean } {
@@ -123,6 +134,7 @@ export function MainHomeTab({
   isActive,
   onNavigateTab,
   onStartAnonymousChat,
+  onOpenBugReport,
 }: MainHomeTabProps) {
   const dday = useMemo(() => getDDayBadge(), []);
 
@@ -150,7 +162,6 @@ export function MainHomeTab({
   const [myVotesCount, setMyVotesCount] = useState<number | null>(null);
   const [totalQuestions, setTotalQuestions] = useState(12);
   const [awardsLocked, setAwardsLocked] = useState(false);
-  const [minigamesLocked, setMinigamesLocked] = useState(false);
   // 내가 롤링페이퍼를 쓴 대상 인원 수 (중복 제거)
   const [writtenMembersCount, setWrittenMembersCount] = useState<number | null>(null);
   const rollingTargetTotal = useMemo(
@@ -193,10 +204,7 @@ export function MainHomeTab({
       fetch("/api/suggestions", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-      fetch("/api/minigames", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData, miniData]) => {
+    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData]) => {
       // 이 사이에 더 새로운 요청이 시작됐으면 이 응답은 버린다
       if (gen !== loadGenRef.current) return;
 
@@ -234,10 +242,6 @@ export function MainHomeTab({
             Array.isArray(vRaw) ? vRaw.length : Object.keys(vRaw).length
           );
         }
-      }
-
-      if (miniData) {
-        setMinigamesLocked(Boolean(miniData.locked));
       }
 
       if (rollData) {
@@ -560,6 +564,57 @@ export function MainHomeTab({
         </div>
         <div className="text-[11px] font-semibold text-zinc-300 mt-0.5 truncate">
           {topBucket ? `👑 ${topBucket.content}` : "내년 모임 아이디어 투표"}
+        </div>
+      </div>
+    </motion.button>
+  );
+
+  // 익명 게시판 · 앱 오류 신고 — 다른 카드와 같은 2열(1칸) 크기로 나란히 놓는다
+  const boardCard = (
+    <motion.button
+      type="button"
+      onClick={() => onNavigateTab("board")}
+      variants={homeItem}
+      whileTap={cardTap}
+      className="text-left rounded-[24px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/18 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF]">
+          <MessageSquare className="w-4 h-4" />
+        </div>
+        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          익명 게시판
+        </div>
+        <div className="text-[11px] font-semibold text-zinc-400 mt-0.5 truncate">
+          자유롭게 수다 · 사진 공유
+        </div>
+      </div>
+    </motion.button>
+  );
+
+  const bugCard = (
+    <motion.button
+      type="button"
+      onClick={onOpenBugReport}
+      variants={homeItem}
+      whileTap={cardTap}
+      className="text-left rounded-[24px] bg-gradient-to-br from-[#FF6B4A]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF6B4A]/22 hover:border-[#FF6B4A]/45 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="w-9 h-9 rounded-xl bg-[#FF6B4A]/18 border border-[#FF6B4A]/45 flex items-center justify-center text-[#FF9B80]">
+          <Bug className="w-4 h-4" />
+        </div>
+        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+      </div>
+      <div className="mt-3">
+        <div className="text-sm sm:text-base font-black text-white">
+          앱 오류 신고
+        </div>
+        <div className="text-[11px] font-semibold text-zinc-400 mt-0.5 truncate">
+          불편한 점 관리자에게
         </div>
       </div>
     </motion.button>
@@ -917,27 +972,11 @@ export function MainHomeTab({
           </motion.button>
         </div>
 
-        {/* Anonymous Board Wide Shortcut */}
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("board")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="w-full text-left rounded-[22px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/16 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF] shrink-0">
-              <MessageSquare className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-black text-white">익명 게시판</div>
-              <div className="text-[11px] font-semibold text-zinc-400 truncate">
-                {currentUser.nickname_emoji} {currentUser.nickname} 닉네임으로 자유롭게 수다 · 사진 공유
-              </div>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-        </motion.button>
+        {/* 익명 게시판 | 오류 신고 — 다른 카드와 같은 2열(1칸) 크기로 나란히 */}
+        <div className="grid grid-cols-2 gap-3">
+          {boardCard}
+          {bugCard}
+        </div>
 
         {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) — 어워즈·롤페 미완료 시에만 아래에 둔다 */}
         {!bothDone && (
@@ -946,39 +985,6 @@ export function MainHomeTab({
             {bucketCard}
           </div>
         )}
-
-        {/* Suuga Party Mini-Games Shortcut */}
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("games")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/8 via-[#FFD600]/6 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8] shrink-0">
-              <Beer className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black text-white">
-                  미니게임 팩 🍻
-                </span>
-                {minigamesLocked && (
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400">
-                    🔒 당일 공개
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] font-semibold text-zinc-300 truncate">
-                {minigamesLocked
-                  ? "12월 18일 산카이 숙대입구점에서 오픈됩니다!"
-                  : "진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!"}
-              </div>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-        </motion.button>
 
         {/* 다 끝낸 카드 (어워즈·롤링페이퍼) — 맨 아래로 이동 */}
         {(awardsCompleted || rollingCompleted) && (

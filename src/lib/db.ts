@@ -22,6 +22,8 @@ import {
 import type {
   AdminNotice,
   AppSettings,
+  BugReport,
+  BugReportStatus,
   CastingCard,
   CastingMetaEntry,
   CommentRecord,
@@ -316,6 +318,7 @@ const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
+const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
 export function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -345,6 +348,10 @@ function isAdminNoticesRow(raw: { title?: string | null }): boolean {
   return raw.title === ADMIN_NOTICES_TITLE;
 }
 
+function isBugReportsRow(raw: { title?: string | null }): boolean {
+  return raw.title === BUG_REPORTS_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
@@ -353,7 +360,8 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isRollingRevealRow(raw) ||
     isExtraFlagsRow(raw) ||
     isCastingMetaRow(raw) ||
-    isAdminNoticesRow(raw)
+    isAdminNoticesRow(raw) ||
+    isBugReportsRow(raw)
   );
 }
 
@@ -431,6 +439,48 @@ function parseAdminNotices(raw: string | null | undefined): AdminNotice[] {
     return out
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, NOTICE_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+const BUG_REPORT_CONTENT_MAX = 500;
+const BUG_REPORTS_LIMIT = 200;
+
+/** 숨김 행(JSON 배열)에 쌓인 오류 신고를 읽는다. 잘못된 항목은 건너뛴다. */
+function parseBugReports(raw: string | null | undefined): BugReport[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: BugReport[] = [];
+    parsed.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const entry = item as Record<string, unknown>;
+      const content = typeof entry.content === "string" ? entry.content.trim() : "";
+      if (!content) return;
+      const createdAt =
+        typeof entry.created_at === "string"
+          ? entry.created_at
+          : new Date().toISOString();
+      const status: BugReportStatus = entry.status === "resolved" ? "resolved" : "open";
+      out.push({
+        id:
+          typeof entry.id === "string" && entry.id
+            ? entry.id
+            : `bug-${createdAt}-${index}`,
+        screen: typeof entry.screen === "string" ? entry.screen.trim().slice(0, 20) : "기타",
+        content: content.slice(0, BUG_REPORT_CONTENT_MAX),
+        reporter_name: typeof entry.reporter_name === "string" ? entry.reporter_name : "",
+        reporter_nickname:
+          typeof entry.reporter_nickname === "string" ? entry.reporter_nickname : "",
+        status,
+        created_at: createdAt,
+      });
+    });
+    return out
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, BUG_REPORTS_LIMIT);
   } catch {
     return [];
   }
@@ -1139,6 +1189,140 @@ export const db = {
         author_nickname: "관리자",
         author_emoji: "📢",
         title: ADMIN_NOTICES_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(store);
+  },
+
+  // ---------------- BUG REPORTS (모임원 오류 신고 → 관리자) ----------------
+  /**
+   * 모임원이 홈의 `앱 오류 신고` 카드로 남긴 신고. 운영진 공지와 같은 방식으로
+   * posts 테이블의 숨김 단일 행(`__BUG_REPORTS__`, JSON 배열)에 쌓고,
+   * isSpecialBoardRow로 게시판·관리자 글 목록에서는 걸러 낸다.
+   * 이 목록은 관리자(김민재)에게만 보낸다.
+   */
+  async getBugReports(): Promise<BugReport[]> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", BUG_REPORTS_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parseBugReports((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isBugReportsRow(p));
+    return parseBugReports(row?.content);
+  },
+
+  async createBugReport(payload: {
+    reporter_id: string;
+    reporter_name: string;
+    reporter_nickname: string;
+    screen: string;
+    content: string;
+  }): Promise<BugReport> {
+    const content = (payload.content || "").trim().slice(0, BUG_REPORT_CONTENT_MAX);
+    if (!content) throw new Error("EMPTY_BUG_REPORT");
+    const report: BugReport = {
+      id: crypto.randomUUID(),
+      screen: (payload.screen || "기타").trim().slice(0, 20),
+      content,
+      reporter_name: payload.reporter_name,
+      reporter_nickname: payload.reporter_nickname,
+      status: "open",
+      created_at: new Date().toISOString(),
+    };
+    const current = await this.getBugReports();
+    await this.writeBugReports(payload.reporter_id, [report, ...current].slice(0, BUG_REPORTS_LIMIT));
+    return report;
+  },
+
+  /** 신고 하나의 처리 상태를 바꾼다 (해결 완료 ↔ 다시 열기). */
+  async setBugReportStatus(id: string, status: BugReportStatus): Promise<BugReport | null> {
+    if (!id) return null;
+    const current = await this.getBugReports();
+    const target = current.find((r) => r.id === id);
+    if (!target || target.status === status) return target ?? null;
+    const next = current.map((r) => (r.id === id ? { ...r, status } : r));
+    const authorId = await this.getBugReportsAuthorId();
+    await this.writeBugReports(authorId, next);
+    return next.find((r) => r.id === id) ?? null;
+  },
+
+  /** 신고 하나를 지운다. 지워졌으면 true. */
+  async deleteBugReport(id: string): Promise<boolean> {
+    if (!id) return false;
+    const current = await this.getBugReports();
+    const next = current.filter((r) => r.id !== id);
+    if (next.length === current.length) return false;
+    const authorId = await this.getBugReportsAuthorId();
+    await this.writeBugReports(authorId, next);
+    return true;
+  },
+
+  /** 숨김 행을 이미 갖고 있으면 그 행의 작성자, 없으면 관리자 계정 id. */
+  async getBugReportsAuthorId(): Promise<string> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("author_id")
+        .eq("title", BUG_REPORTS_TITLE)
+        .limit(1)
+        .maybeSingle();
+      const existingId = (data as { author_id?: string } | null)?.author_id;
+      if (existingId) return existingId;
+    } else {
+      const row = readLocalStore().posts.find((p) => isBugReportsRow(p));
+      if (row?.author_id) return row.author_id;
+    }
+    const admin = await this.getUserByName(ADMIN_NAME);
+    return admin?.id ?? "system";
+  },
+
+  async writeBugReports(reporterId: string, reports: BugReport[]): Promise<void> {
+    const serialized = JSON.stringify(reports);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", BUG_REPORTS_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: reporterId,
+          author_nickname: "관리자",
+          author_emoji: "🐞",
+          title: BUG_REPORTS_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isBugReportsRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: reporterId,
+        author_nickname: "관리자",
+        author_emoji: "🐞",
+        title: BUG_REPORTS_TITLE,
         content: serialized,
         likes: [],
         created_at: new Date().toISOString(),

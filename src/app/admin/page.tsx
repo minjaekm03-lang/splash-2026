@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
 import { scrollAppToTop } from "@/lib/appScroll";
-import type { AdminNotice, AppSettings, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
+import type { AdminNotice, AppSettings, BugReport, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
 
 interface AdminMemberStatus {
   name: string;
@@ -120,6 +120,10 @@ export default function AdminPage() {
   const [noticeContent, setNoticeContent] = useState("");
   const [noticeBusy, setNoticeBusy] = useState(false);
 
+  // 모임원 오류 신고 — 홈의 `오류 신고` 카드로 들어온다 (관리자만 본다)
+  const [bugReports, setBugReports] = useState<BugReport[]>([]);
+  const [bugBusy, setBugBusy] = useState(false);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
@@ -199,6 +203,65 @@ export default function AdminPage() {
     }
   };
 
+  const loadBugReports = useCallback(async () => {
+    try {
+      const res = await fetch("/api/bug-reports", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setBugReports(Array.isArray(data.reports) ? (data.reports as BugReport[]) : []);
+      }
+    } catch {
+      // 신고 목록을 못 불러와도 관리자 화면의 다른 기능은 그대로 쓴다
+    }
+  }, []);
+
+  const handleToggleBugReport = async (report: BugReport) => {
+    if (bugBusy) return;
+    setBugBusy(true);
+    try {
+      const nextStatus = report.status === "open" ? "resolved" : "open";
+      const res = await fetch("/api/bug-reports", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: report.id, status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "처리 상태를 바꾸지 못했습니다.");
+        return;
+      }
+      await loadBugReports();
+      showToast(
+        nextStatus === "resolved"
+          ? "✅ 해결 완료로 표시했어요. 종 알림에서 사라집니다."
+          : "앱 오류 신고를 다시 열었어요."
+      );
+    } finally {
+      setBugBusy(false);
+    }
+  };
+
+  const handleDeleteBugReport = async (id: string) => {
+    if (!confirm("이 앱 오류 신고를 지울까요? 되돌릴 수 없어요.")) return;
+    setBugBusy(true);
+    try {
+      const res = await fetch("/api/bug-reports", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "신고를 지우지 못했습니다.");
+        return;
+      }
+      await loadBugReports();
+      showToast("앱 오류 신고를 지웠어요.");
+    } finally {
+      setBugBusy(false);
+    }
+  };
+
   const loadOverview = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -222,10 +285,11 @@ export default function AdminPage() {
       }
       await loadCastingCards();
       await loadNotices();
+      await loadBugReports();
     } finally {
       setLoading(false);
     }
-  }, [router, loadCastingCards, loadNotices]);
+  }, [router, loadCastingCards, loadNotices, loadBugReports]);
 
   useEffect(() => {
     loadOverview();
@@ -1079,6 +1143,120 @@ export default function AdminPage() {
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+        </section>
+
+        {/* ================= 1-2. 앱 오류 신고 (모임원 → 관리자) ================= */}
+        <section
+          id="bug-reports"
+          className="rounded-[30px] bg-gradient-to-br from-[#FF6B4A]/12 via-[#14141A] to-[#14141A] border border-[#FF6B4A]/35 p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-black text-white">🐞 앱 오류 신고</h2>
+              <p className="text-xs text-zinc-400 mt-1">
+                모임원이 홈의 앱 오류 신고 카드로 남긴 내용이에요. 해결 완료로 바꾸면 상단 종(🔔) 알림에서 사라집니다.
+              </p>
+            </div>
+            <span className="text-[11px] font-bold text-[#FF9B80] bg-[#FF6B4A]/12 border border-[#FF6B4A]/35 rounded-full px-3 py-1">
+              미해결 {bugReports.filter((r) => r.status === "open").length}건 · 전체 {bugReports.length}건
+            </span>
+          </div>
+
+          {bugReports.length === 0 ? (
+            <div className="rounded-2xl bg-black/30 border border-white/10 px-4 py-7 text-center">
+              <p className="text-2xl" aria-hidden>
+                🎉
+              </p>
+              <p className="mt-2 text-[13px] font-black text-white">
+                아직 들어온 앱 오류 신고가 없어요
+              </p>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                모임원이 신고를 남기면 여기와 상단 종에 바로 떠요.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {[...bugReports]
+                .sort((a, b) =>
+                  a.status === b.status ? 0 : a.status === "open" ? -1 : 1
+                )
+                .map((r) => (
+                  <div
+                    key={r.id}
+                    className={`rounded-2xl border px-3.5 py-3 ${
+                      r.status === "resolved"
+                        ? "bg-black/25 border-white/[0.08] opacity-70"
+                        : "bg-black/35 border-[#FF6B4A]/35"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full bg-[#FF6B4A]/18 text-[#FF9B80] text-[10px] font-black">
+                            {r.screen}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                              r.status === "open"
+                                ? "bg-[#FF2E93]/18 text-[#FF7AB8]"
+                                : "bg-[#1EC8FF]/15 text-[#1EC8FF]"
+                            }`}
+                          >
+                            {r.status === "open" ? "미해결" : "해결 완료 ✓"}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[13px] text-zinc-100 leading-relaxed whitespace-pre-wrap break-words">
+                          {r.content}
+                        </p>
+                        <p className="text-[10px] text-zinc-500 mt-1">
+                          {r.reporter_name} ({r.reporter_nickname}) ·{" "}
+                          {new Date(r.created_at).toLocaleString("ko-KR", {
+                            month: "numeric",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBugReport(r)}
+                          disabled={bugBusy}
+                          className={`px-2.5 py-1.5 rounded-full text-[10.5px] font-black flex items-center gap-1 whitespace-nowrap transition-colors disabled:opacity-40 ${
+                            r.status === "open"
+                              ? "bg-[#1EC8FF] text-black hover:brightness-110"
+                              : "bg-white/[0.08] text-zinc-300 hover:bg-white/15 border border-white/12"
+                          }`}
+                        >
+                          {r.status === "open" ? (
+                            <>
+                              <CheckCircle2 className="w-3 h-3" />
+                              해결
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw className="w-3 h-3" />
+                              다시 열기
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBugReport(r.id)}
+                          disabled={bugBusy}
+                          aria-label="앱 오류 신고 삭제"
+                          className="px-2.5 py-1.5 rounded-full text-[10.5px] font-black bg-white/[0.05] text-zinc-400 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 border border-white/10 flex items-center justify-center gap-1 transition-colors disabled:opacity-40"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
             </div>
           )}
         </section>

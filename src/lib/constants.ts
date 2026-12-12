@@ -30,6 +30,21 @@ export const BIRTH_YEARS = Array.from({ length: 31 }, (_, i) => {
 export const ADMIN_NAME = "김민재";
 export const ADMIN_INITIAL_PIN = "2917";
 
+/**
+ * 오류 신고 — 어느 화면에서 문제가 생겼는지 고르는 칩.
+ * 값이 그대로 저장되므로 문구를 바꾸면 지난 신고의 표시도 함께 바뀐다.
+ */
+export const BUG_REPORT_SCREENS = [
+  "홈",
+  "멤버카드",
+  "어워즈",
+  "롤링페이퍼",
+  "게시판·더보기",
+  "기타",
+] as const;
+
+export type BugReportScreen = (typeof BUG_REPORT_SCREENS)[number];
+
 /** 캐스팅 보드(연예인·캐릭터 매칭) 질문 식별자 — 이 질문만 단상 대신 캐스팅 보드로 보여 준다. */
 export const CASTING_QUESTION_TAG = "CASTING CALL";
 export const CASTING_QUESTION_ORDER = 7;

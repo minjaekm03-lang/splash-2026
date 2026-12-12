@@ -32,12 +32,13 @@ import { RollingPaperTab } from "@/components/tabs/RollingPaperTab";
 import { BoardTab } from "@/components/tabs/BoardTab";
 import { MessagesTab } from "@/components/tabs/MessagesTab";
 import { PartyMiniGamesStage } from "@/components/present/PartyMiniGamesStage";
+import { BugReportModal } from "@/components/BugReportModal";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS, TEST_MEMBER_NAME } from "@/lib/constants";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { scrollAppToTop } from "@/lib/appScroll";
-import type { AdminNotice, PublicPost, PublicThreadSummary, PublicUser } from "@/lib/types";
+import type { AdminNotice, BugReport, PublicPost, PublicThreadSummary, PublicUser } from "@/lib/types";
 
 /** 더보기 안 3개 탭 — 위 3-Menu Switcher와 같은 순서 */
 const MORE_TABS = ["bucket", "suggestions", "games"] as const;
@@ -92,10 +93,21 @@ interface NoticeItem {
   isNew: boolean;
 }
 
-/** 상단 새 소식 배너 — 공지를 먼저, 그다음 내 글 댓글 */
+/** 종 알림 목록에 보이는 오류 신고 하나 — 관리자에게만 */
+interface BugAlertItem {
+  id: string;
+  screen: string;
+  content: string;
+  reporterNickname: string;
+  createdAt: string;
+  isNew: boolean;
+}
+
+/** 상단 새 소식 배너 — 공지를 먼저, 그다음 내 글 댓글, 관리자면 오류 신고 */
 type AlertBanner =
   | { kind: "notice"; sig: string; title: string; content: string }
-  | { kind: "comment"; sig: string; count: number; author: string };
+  | { kind: "comment"; sig: string; count: number; author: string }
+  | { kind: "bug"; sig: string; count: number; screen: string; preview: string };
 
 /** 저장된 "마지막으로 본 시각"을 ms로 읽는다. 없거나 깨졌으면 null. */
 function readSeenAt(key: string): number | null {
@@ -186,6 +198,12 @@ export default function HomePage() {
   const [commentUnreadCount, setCommentUnreadCount] = useState(0);
   const [noticeItems, setNoticeItems] = useState<NoticeItem[]>([]);
   const [noticeUnreadCount, setNoticeUnreadCount] = useState(0);
+  // 관리자 전용 — 미해결 앱 오류 신고(관리자 종 알림)
+  const [bugAlerts, setBugAlerts] = useState<BugAlertItem[]>([]);
+  const [bugUnreadCount, setBugUnreadCount] = useState(0);
+  const [bugOpenTotal, setBugOpenTotal] = useState(0);
+  const seenBugIdsRef = useRef<Set<string> | null>(null);
+  const [bugReportOpen, setBugReportOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const bellWrapRef = useRef<HTMLDivElement | null>(null);
   const [alertBanner, setAlertBanner] = useState<AlertBanner | null>(null);
@@ -561,6 +579,14 @@ export default function HomePage() {
     setNoticeItems((prev) => prev.map((n) => ({ ...n, isNew: false })));
   }, [user]);
 
+  // 관리자 종의 오류 신고도 종을 열면 확인한 것으로 친다
+  const markBugsSeen = useCallback(() => {
+    if (!user?.is_admin) return;
+    writeSeenNow(`splash_bugs_last_seen_at_${user.id}`);
+    setBugUnreadCount(0);
+    setBugAlerts((prev) => prev.map((b) => ({ ...b, isNew: false })));
+  }, [user]);
+
   /**
    * 게시판 글·내 글 댓글·공지를 한 번에 확인한다. 처음 들어온 사람은 지금을
    * 기준으로 시작해 예전 글이 한꺼번에 새 글로 뜨지 않게 하고, 게시판을 보고
@@ -686,6 +712,53 @@ export default function HomePage() {
     }
   }, [user, showAlertBanner]);
 
+  // ---- 관리자 종(🔔)의 앱 오류 신고 — 관리자에게만 조회한다 ----
+  const checkBugReports = useCallback(async () => {
+    if (!user?.is_admin) return;
+    const key = `splash_bugs_last_seen_at_${user.id}`;
+    let seen = readSeenAt(key);
+    if (seen === null) seen = writeSeenNow(key);
+
+    try {
+      const res = await fetch("/api/bug-reports", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list: BugReport[] = Array.isArray(data.reports) ? data.reports : [];
+      const openList = list.filter((r) => r.status === "open");
+
+      const items: BugAlertItem[] = openList.slice(0, 6).map((r) => ({
+        id: r.id,
+        screen: r.screen,
+        content: r.content,
+        reporterNickname: r.reporter_nickname || r.reporter_name || "모임원",
+        createdAt: r.created_at,
+        isNew: Date.parse(r.created_at) > seen!,
+      }));
+      setBugAlerts(items);
+      setBugOpenTotal(openList.length);
+      setBugUnreadCount(items.filter((b) => b.isNew).length);
+
+      // 새로 들어온 신고만 상단 베너로 알린다 (첫 조회는 기준만 잡는다)
+      const ids = new Set(items.map((b) => b.id));
+      const prevIds = seenBugIdsRef.current;
+      seenBugIdsRef.current = ids;
+      if (prevIds) {
+        const fresh = items.filter((b) => !prevIds.has(b.id));
+        if (fresh.length > 0) {
+          showAlertBanner({
+            kind: "bug",
+            sig: fresh.map((b) => b.id).join("|"),
+            count: fresh.length,
+            screen: fresh[0].screen,
+            preview: excerpt(fresh[0].content, 52),
+          });
+        }
+      }
+    } catch {
+      // 잠시 네트워크가 끊겨도 지난 알림을 지우지 않는다
+    }
+  }, [user, showAlertBanner]);
+
   // 게시판 탭을 열면 그 순간까지의 글·댓글을 본 것으로 기록한다
   useEffect(() => {
     if (!user || activeTab !== "board") return;
@@ -723,6 +796,7 @@ export default function HomePage() {
     const poll = () => {
       checkUnreadMessages();
       checkBoardActivity();
+      checkBugReports();
     };
     const start = () => {
       if (interval) return;
@@ -745,7 +819,7 @@ export default function HomePage() {
       if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
       if (alertBannerTimerRef.current) clearTimeout(alertBannerTimerRef.current);
     };
-  }, [user, checkUnreadMessages, checkBoardActivity]);
+  }, [user, checkUnreadMessages, checkBoardActivity, checkBugReports]);
 
   const openMessagesFromBanner = useCallback(() => {
     if (messageBanner) {
@@ -765,10 +839,31 @@ export default function HomePage() {
     if (!bellOpen) {
       markNoticesSeen();
       markCommentsSeen();
+      markBugsSeen();
       closeAlertBanner();
     }
     setBellOpen(!bellOpen);
-  }, [bellOpen, markNoticesSeen, markCommentsSeen, closeAlertBanner]);
+  }, [bellOpen, markNoticesSeen, markCommentsSeen, markBugsSeen, closeAlertBanner]);
+
+  // 관리자만 — 종의 앱 오류 신고를 누르면 관리자 화면 운영 탭으로 간다
+  const openBugReportsFromBell = useCallback(() => {
+    markBugsSeen();
+    setBellOpen(false);
+    router.push("/admin?tab=control");
+  }, [markBugsSeen, router]);
+
+  // 홈의 `앱 오류 신고` 카드 — 뒤로 가기로도 닫히는 화면 칸을 하나 쓴다
+  const handleOpenBugReport = useCallback(() => {
+    registerDetailClose(() => setBugReportOpen(false));
+    handleDetailOpenChange(true);
+    setBugReportOpen(true);
+  }, [handleDetailOpenChange, registerDetailClose]);
+
+  const handleCloseBugReport = useCallback(() => {
+    setBugReportOpen(false);
+    registerDetailClose(null);
+    handleDetailOpenChange(false);
+  }, [handleDetailOpenChange, registerDetailClose]);
 
   const openBoardFromBell = useCallback(() => {
     markBoardSeen();
@@ -779,6 +874,12 @@ export default function HomePage() {
 
   const handleAlertBannerClick = useCallback(() => {
     if (!alertBanner) return;
+    if (alertBanner.kind === "bug") {
+      markBugsSeen();
+      closeAlertBanner();
+      router.push("/admin?tab=control");
+      return;
+    }
     if (alertBanner.kind === "notice") {
       markNoticesSeen();
       markCommentsSeen();
@@ -790,7 +891,7 @@ export default function HomePage() {
     markBoardSeen();
     closeAlertBanner();
     navigateTab("board");
-  }, [alertBanner, markNoticesSeen, markCommentsSeen, markBoardSeen, closeAlertBanner, navigateTab]);
+  }, [alertBanner, markNoticesSeen, markCommentsSeen, markBoardSeen, markBugsSeen, closeAlertBanner, navigateTab, router]);
 
   const handleStartAnonymousChat = (targetName: string) => {
     setChatTarget(targetName);
@@ -914,7 +1015,43 @@ export default function HomePage() {
   }
 
   const isTestMode = user.name === TEST_MEMBER_NAME;
-  const bellUnreadTotal = noticeUnreadCount + commentUnreadCount;
+  const bellUnreadTotal = noticeUnreadCount + commentUnreadCount + bugUnreadCount;
+
+  // 상단 새 소식 베너의 문구·색 — 공지 / 내 글 댓글 / (관리자) 오류 신고
+  const alertBannerMeta = alertBanner
+    ? alertBanner.kind === "notice"
+      ? {
+          emoji: "📢",
+          aria: `새 공지: ${alertBanner.title}. 눌러서 확인하기`,
+          title: `📢 새 공지: ${alertBanner.title}`,
+          sub: alertBanner.content,
+          border: "border-[#FFD600]/50",
+          gradient: "from-[#FFD600]/16 to-[#FF2E93]/10",
+          iconBg: "bg-gradient-to-br from-[#FFD600] to-[#FF9E2C] shadow-[0_0_18px_rgba(255,214,0,0.45)] text-black",
+          bar: "from-[#1EC8FF] to-[#FF2E93]",
+        }
+      : alertBanner.kind === "comment"
+      ? {
+          emoji: "💬",
+          aria: `내 글에 새 댓글 ${alertBanner.count}개. 눌러서 확인하기`,
+          title: "💬 내 글에 새 댓글이 달렸어요",
+          sub: `${alertBanner.author} · 눌러서 확인하기`,
+          border: "border-[#1EC8FF]/50",
+          gradient: "from-[#1EC8FF]/16 to-[#FF2E93]/10",
+          iconBg: "bg-gradient-to-br from-[#1EC8FF] to-[#2B8CFF] shadow-[0_0_18px_rgba(30,200,255,0.45)] text-black",
+          bar: "from-[#1EC8FF] to-[#FF2E93]",
+        }
+      : {
+          emoji: "🐞",
+          aria: `새 앱 오류 신고 ${alertBanner.count}건. 관리자 화면에서 확인하기`,
+          title: `🐞 새 앱 오류 신고 ${alertBanner.count}건`,
+          sub: `${alertBanner.screen} · ${alertBanner.preview}`,
+          border: "border-[#FF6B4A]/55",
+          gradient: "from-[#FF6B4A]/18 to-[#FF2E93]/10",
+          iconBg: "bg-gradient-to-br from-[#FF6B4A] to-[#FF9B80] shadow-[0_0_18px_rgba(255,107,74,0.45)] text-black",
+          bar: "from-[#FF6B4A] to-[#FF2E93]",
+        }
+    : null;
 
   const navItems: {
     id: TabId;
@@ -1072,7 +1209,7 @@ export default function HomePage() {
                     </div>
 
                     <div className="max-h-[54vh] overflow-y-auto px-2 py-2 space-y-2">
-                      {noticeItems.length === 0 && commentAlerts.length === 0 ? (
+                      {noticeItems.length === 0 && commentAlerts.length === 0 && bugAlerts.length === 0 ? (
                         <div className="py-8 text-center">
                           <div className="text-2xl" aria-hidden>
                             🔔
@@ -1086,6 +1223,48 @@ export default function HomePage() {
                         </div>
                       ) : (
                         <>
+                          {user.is_admin && bugAlerts.length > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between px-2 pt-1">
+                                <p className="text-[10px] font-black tracking-wide text-[#FF9B80]">
+                                  🐞 앱 오류 신고
+                                </p>
+                                <span className="text-[9.5px] font-bold text-zinc-500">
+                                  미해결 {bugOpenTotal}건
+                                </span>
+                              </div>
+                              {bugAlerts.map((b) => (
+                                <button
+                                  key={b.id}
+                                  type="button"
+                                  onClick={openBugReportsFromBell}
+                                  className={`w-full text-left rounded-2xl px-3 py-2.5 border transition-colors ${
+                                    b.isNew
+                                      ? "bg-[#FF6B4A]/10 border-[#FF6B4A]/38"
+                                      : "bg-white/[0.04] border-white/[0.07]"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    {b.isNew && (
+                                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#FF6B4A] shrink-0" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-[10.5px] text-zinc-400 truncate">
+                                        <span className="inline-block mr-1 px-1.5 py-0.5 rounded-full bg-[#FF6B4A]/18 text-[#FF9B80] font-black text-[9.5px]">
+                                          {b.screen}
+                                        </span>
+                                        {b.reporterNickname} · {formatAlertTimeAgo(b.createdAt)}
+                                      </p>
+                                      <p className="text-[12px] font-bold text-white leading-snug break-words line-clamp-2 mt-0.5">
+                                        {b.content}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
                           {noticeItems.length > 0 && (
                             <div className="space-y-1.5">
                               <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#FFD600]">
@@ -1271,7 +1450,7 @@ export default function HomePage() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {alertBanner && (
+          {alertBanner && alertBannerMeta && (
             <motion.div
               key={alertBanner.sig}
               initial={{ opacity: 0, y: -38, scale: 0.95 }}
@@ -1284,11 +1463,7 @@ export default function HomePage() {
                 role="button"
                 tabIndex={0}
                 aria-live="polite"
-                aria-label={
-                  alertBanner.kind === "notice"
-                    ? `새 공지: ${alertBanner.title}. 눌러서 확인하기`
-                    : `내 글에 새 댓글 ${alertBanner.count}개. 눌러서 확인하기`
-                }
+                aria-label={alertBannerMeta.aria}
                 onClick={handleAlertBannerClick}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -1296,39 +1471,23 @@ export default function HomePage() {
                     handleAlertBannerClick();
                   }
                 }}
-                className={`relative overflow-hidden rounded-2xl bg-[#1A1A23]/97 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex items-center gap-3 pl-3 pr-2 py-2.5 cursor-pointer active:scale-[0.99] transition-transform border ${
-                  alertBanner.kind === "notice"
-                    ? "border-[#FFD600]/50"
-                    : "border-[#1EC8FF]/50"
-                }`}
+                className={`relative overflow-hidden rounded-2xl bg-[#1A1A23]/97 backdrop-blur-2xl shadow-[0_18px_50px_rgba(0,0,0,0.7)] flex items-center gap-3 pl-3 pr-2 py-2.5 cursor-pointer active:scale-[0.99] transition-transform border ${alertBannerMeta.border}`}
               >
                 <span
                   aria-hidden
-                  className={`pointer-events-none absolute inset-0 bg-gradient-to-r via-transparent ${
-                    alertBanner.kind === "notice"
-                      ? "from-[#FFD600]/16 to-[#FF2E93]/10"
-                      : "from-[#1EC8FF]/16 to-[#FF2E93]/10"
-                  }`}
+                  className={`pointer-events-none absolute inset-0 bg-gradient-to-r via-transparent ${alertBannerMeta.gradient}`}
                 />
                 <div
-                  className={`relative w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${
-                    alertBanner.kind === "notice"
-                      ? "bg-gradient-to-br from-[#FFD600] to-[#FF9E2C] shadow-[0_0_18px_rgba(255,214,0,0.45)]"
-                      : "bg-gradient-to-br from-[#1EC8FF] to-[#2B8CFF] shadow-[0_0_18px_rgba(30,200,255,0.45)]"
-                  }`}
+                  className={`relative w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 ${alertBannerMeta.iconBg}`}
                 >
-                  {alertBanner.kind === "notice" ? "📢" : "💬"}
+                  {alertBannerMeta.emoji}
                 </div>
                 <div className="relative flex-1 min-w-0">
                   <p className="text-[13px] font-black text-white leading-snug truncate">
-                    {alertBanner.kind === "notice"
-                      ? `📢 새 공지: ${alertBanner.title}`
-                      : "💬 내 글에 새 댓글이 달렸어요"}
+                    {alertBannerMeta.title}
                   </p>
                   <p className="text-[11px] font-semibold text-zinc-400 leading-snug truncate mt-0.5">
-                    {alertBanner.kind === "notice"
-                      ? alertBanner.content
-                      : `${alertBanner.author} · 눌러서 확인하기`}
+                    {alertBannerMeta.sub}
                   </p>
                 </div>
                 <button
@@ -1347,7 +1506,7 @@ export default function HomePage() {
                   initial={{ scaleX: 1 }}
                   animate={{ scaleX: 0 }}
                   transition={{ duration: 7, ease: "linear" }}
-                  className="absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r from-[#1EC8FF] to-[#FF2E93]"
+                  className={`absolute bottom-0 inset-x-0 h-[2px] origin-left bg-gradient-to-r ${alertBannerMeta.bar}`}
                 />
               </div>
             </motion.div>
@@ -1368,6 +1527,7 @@ export default function HomePage() {
             isActive={activeTab === "main"}
             onNavigateTab={(tab) => navigateTab(tab)}
             onStartAnonymousChat={handleStartAnonymousChat}
+            onOpenBugReport={handleOpenBugReport}
           />
         </div>
         {(activeTab === "bucket" ||
@@ -1753,6 +1913,13 @@ export default function HomePage() {
               </button>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ================= 앱 오류 신고 모달 (홈 카드에서 열린다) ================= */}
+      <AnimatePresence>
+        {bugReportOpen && (
+          <BugReportModal onClose={handleCloseBugReport} onSubmitted={checkBugReports} />
         )}
       </AnimatePresence>
 
