@@ -434,108 +434,130 @@ export function MainHomeTab({
       {(!manitoExcluded || canViewAllManito || manitoLocked) && (
         <motion.div
           variants={homeItem}
-          className={`rounded-[24px] border p-4 flex items-center justify-between gap-3 ${
+          className={`rounded-[24px] border p-4 ${
             manitoLocked
               ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
               : "bg-gradient-to-r from-[#FFD600]/10 via-[#1EC8FF]/6 to-[#14141A] border-[#FFD600]/22"
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
-                manitoLocked
-                  ? "bg-white/[0.06] border-white/15 text-zinc-400"
-                  : "bg-[#FFD600]/20 border-[#FFD600]/40 text-[#FFD600]"
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
+                  manitoLocked
+                    ? "bg-white/[0.06] border-white/15 text-zinc-400"
+                    : "bg-[#FFD600]/20 border-[#FFD600]/40 text-[#FFD600]"
+                }`}
+              >
+                {manitoLocked ? (
+                  <Lock className="w-5 h-5" />
+                ) : (
+                  <Gift className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p
+                  className={`text-[11px] font-extrabold ${
+                    manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
+                  }`}
+                >
+                  2026 송년회 마니또 (당일 선물 대상)
+                </p>
+                {manitoLocked ? (
+                  <div className="mt-0.5 space-y-0.5">
+                    <p className="text-xs sm:text-sm font-bold text-zinc-300">
+                      🔒 마니또는 아직 비공개예요
+                    </p>
+                    <p className="text-[11px] text-zinc-500 leading-relaxed">
+                      불참자 확정 후 공개될 예정이에요 · 관리자 공개 후 확인할 수 있어요
+                    </p>
+                  </div>
+                ) : manitoExcluded ? (
+                  <p className="text-xs font-bold text-zinc-400 mt-0.5">
+                    현재 불참 처리되어 배정 대상에서 제외됨
+                  </p>
+                ) : manitoVisible && manitoName ? (
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                    <span className="text-base sm:text-lg font-black text-white">
+                      {manitoName}님
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onStartAnonymousChat(manitoName)}
+                      className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#1EC8FF] text-black inline-flex items-center gap-1 hover:brightness-110"
+                    >
+                      <Send className="w-3 h-3" />
+                      익명 쪽지
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
+                    {manitoRevealedOnce
+                      ? "주변 사람 주의! 눌러서 다시 확인"
+                      : "버튼을 눌러 내 마니또를 확인하세요!"}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canViewAllManito && (
+                <button
+                  type="button"
+                  onClick={handleOpenAllManito}
+                  className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-[#1EC8FF]" />
+                  전체표
+                </button>
+              )}
+              {!manitoExcluded && !manitoLocked && (
+                <button
+                  type="button"
+                  disabled={manitoLoading}
+                  onClick={handleToggleManito}
+                  className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
+                    manitoVisible
+                      ? "bg-white/12 text-zinc-200 border border-white/15"
+                      : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
+                  }`}
+                >
+                  {manitoLoading ? (
+                    "확인 중..."
+                  ) : manitoVisible ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      숨기기
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" />
+                      확인하기
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+            </div>
+
+          {/* 선물 예산 안내 */}
+          <div
+            className={`mt-3 pt-2.5 border-t flex items-center gap-1.5 ${
+              manitoLocked ? "border-white/10" : "border-[#FFD600]/20"
+            }`}
+          >
+            <Gift
+              className={`w-3.5 h-3.5 shrink-0 ${
+                manitoLocked ? "text-zinc-500" : "text-[#FFD600]"
+              }`}
+            />
+            <p
+              className={`text-xs font-extrabold ${
+                manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
               }`}
             >
-              {manitoLocked ? (
-                <Lock className="w-5 h-5" />
-              ) : (
-                <Gift className="w-5 h-5" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p
-                className={`text-[11px] font-extrabold ${
-                  manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
-                }`}
-              >
-                2026 송년회 마니또 (당일 선물 대상)
-              </p>
-              {manitoLocked ? (
-                <div className="mt-0.5 space-y-0.5">
-                  <p className="text-xs sm:text-sm font-bold text-zinc-300">
-                    🔒 마니또는 아직 비공개예요
-                  </p>
-                  <p className="text-[11px] text-zinc-500 leading-relaxed">
-                    불참자 확정 후 공개될 예정이에요 · 관리자 공개 후 확인할 수 있어요
-                  </p>
-                </div>
-              ) : manitoExcluded ? (
-                <p className="text-xs font-bold text-zinc-400 mt-0.5">
-                  현재 불참 처리되어 배정 대상에서 제외됨
-                </p>
-              ) : manitoVisible && manitoName ? (
-                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <span className="text-base sm:text-lg font-black text-white">
-                    {manitoName}님
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onStartAnonymousChat(manitoName)}
-                    className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#1EC8FF] text-black inline-flex items-center gap-1 hover:brightness-110"
-                  >
-                    <Send className="w-3 h-3" />
-                    익명 쪽지
-                  </button>
-                </div>
-              ) : (
-                <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
-                  {manitoRevealedOnce
-                    ? "주변 사람 주의! 눌러서 다시 확인"
-                    : "버튼을 눌러 내 마니또를 확인하세요!"}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {canViewAllManito && (
-              <button
-                type="button"
-                onClick={handleOpenAllManito}
-                className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
-              >
-                <ListChecks className="w-3.5 h-3.5 text-[#1EC8FF]" />
-                전체표
-              </button>
-            )}
-            {!manitoExcluded && !manitoLocked && (
-              <button
-                type="button"
-                disabled={manitoLoading}
-                onClick={handleToggleManito}
-                className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
-                  manitoVisible
-                    ? "bg-white/12 text-zinc-200 border border-white/15"
-                    : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
-                }`}
-              >
-                {manitoLoading ? (
-                  "확인 중..."
-                ) : manitoVisible ? (
-                  <>
-                    <EyeOff className="w-3.5 h-3.5" />
-                    숨기기
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-3.5 h-3.5" />
-                    확인하기
-                  </>
-                )}
-              </button>
-            )}
+              선물 예산은 2만원 내외예요
+            </p>
           </div>
         </motion.div>
       )}

@@ -533,9 +533,15 @@ export default function OnboardingPage() {
                 <p className="text-xs font-bold text-[#FF7AB8]">⚠️ {manitoError}</p>
               )}
 
-              <p className="text-[11px] text-zinc-400 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 leading-relaxed">
-                ※ 송년회 참석자가 변동되는 경우, 일부 인원은 마니또가 변경될 수 있어요.
-              </p>
+              <div className="text-[11px] bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 leading-relaxed space-y-1">
+                <p className="text-zinc-400">
+                  ※ 송년회 참석자가 변동되는 경우, 일부 인원은 마니또가 변경될 수 있어요.
+                </p>
+                <p className="font-extrabold text-[#FFD600] flex items-center justify-center gap-1">
+                  <Gift className="w-3 h-3" />
+                  선물 예산은 2만원 내외예요
+                </p>
+              </div>
 
               {!manitoReceiver ? (
                 <button
