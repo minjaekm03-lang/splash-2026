@@ -35,5 +35,17 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
    변형: 포스터 상단 얼굴 부분을 3:4로 잘라 600x800으로 축소
 
-6) kim-jin-woo.jpg 안내 — '아침드라마 남주' 카드의 기본 이미지로 유지 중.
+6) kim-jin-woo.jpg 안내 — 2026-12-12 17시 이후 '아침드라마 남주' 카드에서 빠지고
+   7) gosewon.jpg로 교체됐다. 파일은 비교용으로 남겨 둔다.
    대안 후보 3장은 work-splash-2026-qa/casting/candidates/ 참고(같은 폴더 CREDITS.txt).
+
+7) gosewon.jpg — 배우 고세원 ('아침드라마 남주' 카드, 2026-12-12 교체)
+   원본: 엑스포츠뉴스 [엑's HD포토] "고세원 '막영애의 매력쟁이'"
+         https://www.xportsnews.com/article/1071345 (2019-01-30, 윤다희 기자)
+         사진: https://image.xportsnews.com/contents/images/upload/article/2019/0130/1548829274005457.jpg
+         (800x1016)
+   촬영: 2019-01-30 tvN 〈막돼먹은 영애씨 시즌17〉 제작발표회 (서울 도화동)
+   크롭: (19,0)-(781,1016) → 600x800 (축소만)
+   워터마크: 오른쪽 아래 '엑스포츠뉴스' 로고만 남고 얼굴·몸에는 없음
+   저작권: 언론사 보도 사진. 비영리 사설 모임 앱 안에서만 사용
+   후보 4장·재크롭 스크립트: work-splash-2026-qa/casting/gosewon/ (같은 폴더 CREDITS.txt)
