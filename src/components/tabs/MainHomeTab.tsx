@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
@@ -62,9 +62,34 @@ const homeItem: Variants = {
 
 const cardTap = { scale: 0.975, transition: { type: "spring" as const, stiffness: 500, damping: 30 } };
 
+/**
+ * 첫 데이터가 도착하기 전 카드 자리를 미리 잡아 두는 플레이스홀더.
+ * 어워즈·롤링페이퍼가 위에 있다가 응답과 함께 아래로 내려가는 순서 점프를
+ * 보여 주지 않도록, 실제 카드 그리드는 값을 받은 뒤에 한 번에 그린다.
+ */
+function HomeStatsSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden>
+      <div className="h-[104px] rounded-[24px] bg-white/[0.05] border border-white/[0.08] animate-pulse" />
+      <div className="grid grid-cols-2 gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="h-[126px] rounded-[24px] bg-white/[0.05] border border-white/[0.08] animate-pulse"
+            style={{ animationDelay: `${i * 60}ms` }}
+          />
+        ))}
+      </div>
+      <div className="h-[68px] rounded-[22px] bg-white/[0.05] border border-white/[0.08] animate-pulse" />
+    </div>
+  );
+}
+
 interface MainHomeTabProps {
   currentUser: PublicUser;
   unreadCount: number;
+  /** 홈 탭이 지금 화면에 보이는지 — 다른 탭에 있는 동안은 false이고, 돌아올 때 조용히 갱신한다 */
+  isActive: boolean;
   onNavigateTab: (tab: NavTabId) => void;
   onStartAnonymousChat: (memberName: string) => void;
 }
@@ -95,6 +120,7 @@ function getDDayBadge(): { label: string; isToday: boolean } {
 export function MainHomeTab({
   currentUser,
   unreadCount,
+  isActive,
   onNavigateTab,
   onStartAnonymousChat,
 }: MainHomeTabProps) {
@@ -139,10 +165,16 @@ export function MainHomeTab({
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
 
-  useEffect(() => {
-    let active = true;
+  // 첫 로딩이 끝나기 전에는 카드 그리드를 그리지 않는다 (어워즈·롤페가 위에 있다가
+  // 응답과 함께 자리를 옮기는 "슈슉" 깜빡임 방지)
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  // 늦게 도착한 이전 요청의 응답이 최신 값을 덮어쓰지 않도록 세대 번호를 센다
+  const loadGenRef = useRef(0);
 
-    Promise.all([
+  const loadStats = useCallback(() => {
+    const gen = ++loadGenRef.current;
+
+    return Promise.all([
       fetch("/api/manito", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
@@ -165,7 +197,8 @@ export function MainHomeTab({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
     ]).then(([mData, memData, voteData, rollData, bucketData, suggestData, miniData]) => {
-      if (!active) return;
+      // 이 사이에 더 새로운 요청이 시작됐으면 이 응답은 버린다
+      if (gen !== loadGenRef.current) return;
 
       if (mData?.locked) {
         setManitoLocked(true);
@@ -178,7 +211,8 @@ export function MainHomeTab({
       } else if (mData?.manito) {
         setManitoExcluded(false);
         setManitoName(mData.manito.receiver_name);
-        setManitoRevealedOnce(Boolean(mData.manito.revealed));
+        // 한 번 확인한 상태는 되돌리지 않는다 (테스트 계정은 서버에 남지 않는다)
+        setManitoRevealedOnce((prev) => prev || Boolean(mData.manito.revealed));
       }
 
       if (memData?.members) {
@@ -228,12 +262,17 @@ export function MainHomeTab({
       if (suggestData?.items) {
         setSuggestionCount(suggestData.items.length || 0);
       }
-    });
 
-    return () => {
-      active = false;
-    };
+      setInitialLoaded(true);
+    });
   }, [currentUser.name]);
+
+  // 홈에 처음 들어올 때, 그리고 다른 탭에서 홈으로 돌아올 때마다 최신값으로 조용히
+  // 갱신한다. 이미 화면에 있는 값은 null로 되돌리지 않아 문구·카드 순서가 그대로 유지된다.
+  useEffect(() => {
+    if (!isActive) return;
+    void loadStats();
+  }, [isActive, loadStats]);
 
   const handleOpenAllManito = async () => {
     if (!canViewAllManito) return;
@@ -665,288 +704,294 @@ export function MainHomeTab({
         </motion.div>
       )}
 
-      {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
-      {(!manitoExcluded || canViewAllManito || manitoLocked) && (
-        <motion.div
-          variants={homeItem}
-          className={`rounded-[24px] border p-4 ${
-            manitoLocked
-              ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
-              : "bg-gradient-to-r from-[#FFD600]/10 via-[#1EC8FF]/6 to-[#14141A] border-[#FFD600]/22"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
-                  manitoLocked
-                    ? "bg-white/[0.06] border-white/15 text-zinc-400"
-                    : "bg-[#FFD600]/20 border-[#FFD600]/40 text-[#FFD600]"
-                }`}
-              >
-                {manitoLocked ? (
-                  <Lock className="w-5 h-5" />
-                ) : (
-                  <Gift className="w-5 h-5" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p
-                  className={`text-[11px] font-extrabold ${
-                    manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
-                  }`}
-                >
-                  2026 송년회 마니또 (당일 선물 대상)
-                </p>
-                {manitoLocked ? (
-                  <div className="mt-0.5 space-y-0.5">
-                    <p className="text-xs sm:text-sm font-bold text-zinc-300">
-                      🔒 마니또는 아직 비공개예요
-                    </p>
-                    <p className="text-[11px] text-zinc-500 leading-relaxed">
-                      불참자 확정 후 공개될 예정이에요 · 관리자 공개 후 확인할 수 있어요
-                    </p>
-                  </div>
-                ) : manitoExcluded ? (
-                  <p className="text-xs font-bold text-zinc-400 mt-0.5">
-                    현재 불참 처리되어 배정 대상에서 제외됨
-                  </p>
-                ) : manitoVisible && manitoName ? (
-                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span className="text-base sm:text-lg font-black text-white">
-                      {manitoName}님
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onStartAnonymousChat(manitoName)}
-                      className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#1EC8FF] text-black inline-flex items-center gap-1 hover:brightness-110"
-                    >
-                      <Send className="w-3 h-3" />
-                      익명 쪽지
-                    </button>
-                  </div>
-                ) : (
-                  <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
-                    {manitoRevealedOnce
-                      ? "눌러서 내 마니또를 다시 확인하세요"
-                      : "버튼을 눌러 내 마니또를 확인하세요!"}
-                  </p>
-                )}
-              </div>
-            </div>
+      {/* 첫 데이터가 오기 전에는 카드 자리만 잡아 두고, 값을 받은 뒤 한 번에 그린다 */}
+      {!initialLoaded && <HomeStatsSkeleton />}
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {canViewAllManito && (
-                <button
-                  type="button"
-                  onClick={handleOpenAllManito}
-                  className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
-                >
-                  <ListChecks className="w-3.5 h-3.5 text-[#1EC8FF]" />
-                  전체표
-                </button>
-              )}
-              {!manitoExcluded && !manitoLocked && (
-                <button
-                  type="button"
-                  disabled={manitoLoading}
-                  onClick={handleToggleManito}
-                  className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
-                    manitoVisible
-                      ? "bg-white/12 text-zinc-200 border border-white/15"
-                      : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
-                  }`}
-                >
-                  {manitoLoading ? (
-                    "확인 중..."
-                  ) : manitoVisible ? (
-                    <>
-                      <EyeOff className="w-3.5 h-3.5" />
-                      숨기기
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-3.5 h-3.5" />
-                      확인하기
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-            </div>
-
-          {/* 선물 예산 안내 */}
-          <div
-            className={`mt-3 pt-2.5 border-t flex items-center gap-1.5 ${
-              manitoLocked ? "border-white/10" : "border-[#FFD600]/20"
+      {/* 마니또 카드 ~ 카드 그리드 — 첫 응답이 오기 전에는 화면에 그리지 않는다 */}
+      <div className={initialLoaded ? "space-y-4" : "hidden"}>
+        {/* ================= 2. MY MANITO PRIVACY CARD ================= */}
+        {(!manitoExcluded || canViewAllManito || manitoLocked) && (
+          <motion.div
+            variants={homeItem}
+            className={`rounded-[24px] border p-4 ${
+              manitoLocked
+                ? "bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#14141A] border-white/12"
+                : "bg-gradient-to-r from-[#FFD600]/10 via-[#1EC8FF]/6 to-[#14141A] border-[#FFD600]/22"
             }`}
           >
-            <Gift
-              className={`w-3.5 h-3.5 shrink-0 ${
-                manitoLocked ? "text-zinc-500" : "text-[#FFD600]"
-              }`}
-            />
-            <p
-              className={`text-xs font-extrabold ${
-                manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${
+                    manitoLocked
+                      ? "bg-white/[0.06] border-white/15 text-zinc-400"
+                      : "bg-[#FFD600]/20 border-[#FFD600]/40 text-[#FFD600]"
+                  }`}
+                >
+                  {manitoLocked ? (
+                    <Lock className="w-5 h-5" />
+                  ) : (
+                    <Gift className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className={`text-[11px] font-extrabold ${
+                      manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
+                    }`}
+                  >
+                    2026 송년회 마니또 (당일 선물 대상)
+                  </p>
+                  {manitoLocked ? (
+                    <div className="mt-0.5 space-y-0.5">
+                      <p className="text-xs sm:text-sm font-bold text-zinc-300">
+                        🔒 마니또는 아직 비공개예요
+                      </p>
+                      <p className="text-[11px] text-zinc-500 leading-relaxed">
+                        불참자 확정 후 공개될 예정이에요 · 관리자 공개 후 확인할 수 있어요
+                      </p>
+                    </div>
+                  ) : manitoExcluded ? (
+                    <p className="text-xs font-bold text-zinc-400 mt-0.5">
+                      현재 불참 처리되어 배정 대상에서 제외됨
+                    </p>
+                  ) : manitoVisible && manitoName ? (
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span className="text-base sm:text-lg font-black text-white">
+                        {manitoName}님
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onStartAnonymousChat(manitoName)}
+                        className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#1EC8FF] text-black inline-flex items-center gap-1 hover:brightness-110"
+                      >
+                        <Send className="w-3 h-3" />
+                        익명 쪽지
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs sm:text-sm font-bold text-zinc-300 mt-0.5 truncate">
+                      {manitoRevealedOnce
+                        ? "눌러서 내 마니또를 다시 확인하세요"
+                        : "버튼을 눌러 내 마니또를 확인하세요!"}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {canViewAllManito && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAllManito}
+                    className="px-3 py-2 rounded-full text-xs font-extrabold flex items-center gap-1 bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-zinc-100 transition-all whitespace-nowrap"
+                  >
+                    <ListChecks className="w-3.5 h-3.5 text-[#1EC8FF]" />
+                    전체표
+                  </button>
+                )}
+                {!manitoExcluded && !manitoLocked && (
+                  <button
+                    type="button"
+                    disabled={manitoLoading}
+                    onClick={handleToggleManito}
+                    className={`px-3.5 py-2 rounded-full text-xs font-black flex items-center gap-1.5 transition-all shrink-0 whitespace-nowrap ${
+                      manitoVisible
+                        ? "bg-white/12 text-zinc-200 border border-white/15"
+                        : "bg-[#FFD600] text-black shadow-[0_4px_16px_rgba(255,214,0,0.3)] hover:brightness-110"
+                    }`}
+                  >
+                    {manitoLoading ? (
+                      "확인 중..."
+                    ) : manitoVisible ? (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5" />
+                        숨기기
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5" />
+                        확인하기
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              </div>
+
+            {/* 선물 예산 안내 */}
+            <div
+              className={`mt-3 pt-2.5 border-t flex items-center gap-1.5 ${
+                manitoLocked ? "border-white/10" : "border-[#FFD600]/20"
               }`}
             >
-              선물 예산은 2만원 내외예요
-            </p>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
-      <div className="grid grid-cols-2 gap-3">
-        {/* 어워즈·롤링페이퍼 모두 완료 → 건의함·버킷리스트를 제일 위 첫 줄로 */}
-        {bothDone && (
-          <>
-            {suggestionCard}
-            {bucketCard}
-          </>
+              <Gift
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  manitoLocked ? "text-zinc-500" : "text-[#FFD600]"
+                }`}
+              />
+              <p
+                className={`text-xs font-extrabold ${
+                  manitoLocked ? "text-zinc-400" : "text-[#FFD600]"
+                }`}
+              >
+                선물 예산은 2만원 내외예요
+              </p>
+            </div>
+          </motion.div>
         )}
 
-        {/* Members Card Shortcut */}
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("members")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className="text-left rounded-[24px] bg-gradient-to-br from-[#1EC8FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#1EC8FF]/20 hover:border-[#1EC8FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/40 flex items-center justify-center text-[#1EC8FF]">
-              <Layers className="w-4 h-4" />
-            </div>
-            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              멤버카드
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
-              {completedMembers !== null
-                ? `프로필 완성 ${completedMembers}/${totalMembers}명`
-                : `${ALLOWED_MEMBERS.length}명 3D 프로필 구경`}
-            </div>
-          </div>
-        </motion.button>
-
-        {/* Awards Shortcut — 미완료면 상단에 노출 */}
-        {!awardsCompleted && awardsCard}
-
-        {/* Rolling Paper Shortcut — 미완료면 상단에 노출 */}
-        {!rollingCompleted && rollingCard}
-
-        {/* Anonymous DM Shortcut */}
-        <motion.button
-          type="button"
-          onClick={() => onNavigateTab("messages")}
-          variants={homeItem}
-          whileTap={cardTap}
-          className={`text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px] ${
-            topDmWide ? "col-span-2" : ""
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="relative w-9 h-9 rounded-xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
-              <MessageCircle className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF2E93] text-white text-[10px] font-black flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
-            </div>
-            <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <div className="mt-3">
-            <div className="text-sm sm:text-base font-black text-white">
-              익명 쪽지
-            </div>
-            <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
-              {unreadCount > 0
-                ? `새 쪽지 ${unreadCount}개 도착!`
-                : "익명에 기대어 아무말 대잔치"}
-            </div>
-          </div>
-        </motion.button>
-      </div>
-
-      {/* Anonymous Board Wide Shortcut */}
-      <motion.button
-        type="button"
-        onClick={() => onNavigateTab("board")}
-        variants={homeItem}
-        whileTap={cardTap}
-        className="w-full text-left rounded-[22px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/16 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF] shrink-0">
-            <MessageSquare className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-black text-white">익명 게시판</div>
-            <div className="text-[11px] font-semibold text-zinc-400 truncate">
-              {currentUser.nickname_emoji} {currentUser.nickname} 닉네임으로 자유롭게 수다 · 사진 공유
-            </div>
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-      </motion.button>
-
-      {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) — 어워즈·롤페 미완료 시에만 아래에 둔다 */}
-      {!bothDone && (
+        {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
         <div className="grid grid-cols-2 gap-3">
-          {suggestionCard}
-          {bucketCard}
-        </div>
-      )}
+          {/* 어워즈·롤링페이퍼 모두 완료 → 건의함·버킷리스트를 제일 위 첫 줄로 */}
+          {bothDone && (
+            <>
+              {suggestionCard}
+              {bucketCard}
+            </>
+          )}
 
-      {/* Suuga Party Mini-Games Shortcut */}
-      <motion.button
-        type="button"
-        onClick={() => onNavigateTab("games")}
-        variants={homeItem}
-        whileTap={cardTap}
-        className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/8 via-[#FFD600]/6 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8] shrink-0">
-            <Beer className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-black text-white">
-                미니게임 팩 🍻
-              </span>
-              {minigamesLocked && (
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400">
-                  🔒 당일 공개
-                </span>
-              )}
+          {/* Members Card Shortcut */}
+          <motion.button
+            type="button"
+            onClick={() => onNavigateTab("members")}
+            variants={homeItem}
+            whileTap={cardTap}
+            className="text-left rounded-[24px] bg-gradient-to-br from-[#1EC8FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#1EC8FF]/20 hover:border-[#1EC8FF]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px]"
+          >
+            <div className="flex items-center justify-between">
+              <div className="w-9 h-9 rounded-xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/40 flex items-center justify-center text-[#1EC8FF]">
+                <Layers className="w-4 h-4" />
+              </div>
+              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
             </div>
-            <div className="text-[11px] font-semibold text-zinc-300 truncate">
-              {minigamesLocked
-                ? "12월 18일 산카이 숙대입구점에서 오픈됩니다!"
-                : "진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!"}
+            <div className="mt-3">
+              <div className="text-sm sm:text-base font-black text-white">
+                멤버카드
+              </div>
+              <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+                {completedMembers !== null
+                  ? `프로필 완성 ${completedMembers}/${totalMembers}명`
+                  : `${ALLOWED_MEMBERS.length}명 3D 프로필 구경`}
+              </div>
             </div>
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-      </motion.button>
+          </motion.button>
 
-      {/* 다 끝낸 카드 (어워즈·롤링페이퍼) — 맨 아래로 이동 */}
-      {(awardsCompleted || rollingCompleted) && (
-        <div
-          className={`grid gap-3 ${
-            awardsCompleted && rollingCompleted ? "grid-cols-2" : "grid-cols-1"
-          }`}
+          {/* Awards Shortcut — 미완료면 상단에 노출 */}
+          {!awardsCompleted && awardsCard}
+
+          {/* Rolling Paper Shortcut — 미완료면 상단에 노출 */}
+          {!rollingCompleted && rollingCard}
+
+          {/* Anonymous DM Shortcut */}
+          <motion.button
+            type="button"
+            onClick={() => onNavigateTab("messages")}
+            variants={homeItem}
+            whileTap={cardTap}
+            className={`text-left rounded-[24px] bg-gradient-to-br from-[#FF2E93]/8 via-[#FF2E93]/4 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 p-4 transition-all group flex flex-col justify-between min-h-[126px] ${
+              topDmWide ? "col-span-2" : ""
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="relative w-9 h-9 rounded-xl bg-[#FF2E93]/18 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8]">
+                <MessageCircle className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF2E93] text-white text-[10px] font-black flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </div>
+              <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+            </div>
+            <div className="mt-3">
+              <div className="text-sm sm:text-base font-black text-white">
+                익명 쪽지
+              </div>
+              <div className="text-[11px] font-semibold text-zinc-400 mt-0.5">
+                {unreadCount > 0
+                  ? `새 쪽지 ${unreadCount}개 도착!`
+                  : "익명에 기대어 아무말 대잔치"}
+              </div>
+            </div>
+          </motion.button>
+        </div>
+
+        {/* Anonymous Board Wide Shortcut */}
+        <motion.button
+          type="button"
+          onClick={() => onNavigateTab("board")}
+          variants={homeItem}
+          whileTap={cardTap}
+          className="w-full text-left rounded-[22px] bg-gradient-to-br from-[#00E5FF]/8 via-[#1EC8FF]/4 to-[#14141C] hover:brightness-110 border border-[#00E5FF]/20 hover:border-[#00E5FF]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
         >
-          {awardsCompleted && awardsCard}
-          {rollingCompleted && rollingCard}
-        </div>
-      )}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#00E5FF]/16 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF] shrink-0">
+              <MessageSquare className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-white">익명 게시판</div>
+              <div className="text-[11px] font-semibold text-zinc-400 truncate">
+                {currentUser.nickname_emoji} {currentUser.nickname} 닉네임으로 자유롭게 수다 · 사진 공유
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </motion.button>
+
+        {/* 2027 Bucket List & Anonymous Suggestion Box (2-Col Bento Row) — 어워즈·롤페 미완료 시에만 아래에 둔다 */}
+        {!bothDone && (
+          <div className="grid grid-cols-2 gap-3">
+            {suggestionCard}
+            {bucketCard}
+          </div>
+        )}
+
+        {/* Suuga Party Mini-Games Shortcut */}
+        <motion.button
+          type="button"
+          onClick={() => onNavigateTab("games")}
+          variants={homeItem}
+          whileTap={cardTap}
+          className="w-full text-left rounded-[22px] bg-gradient-to-r from-[#FF2E93]/8 via-[#FFD600]/6 to-[#14141C] hover:brightness-110 border border-[#FF2E93]/20 hover:border-[#FF2E93]/40 px-4 py-3.5 transition-all group flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FF2E93]/20 border border-[#FF2E93]/45 flex items-center justify-center text-[#FF7AB8] shrink-0">
+              <Beer className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-black text-white">
+                  미니게임 팩 🍻
+                </span>
+                {minigamesLocked && (
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-400">
+                    🔒 당일 공개
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] font-semibold text-zinc-300 truncate">
+                {minigamesLocked
+                  ? "12월 18일 산카이 숙대입구점에서 오픈됩니다!"
+                  : "진실·원샷 카드 · 폭탄 돌리기 · 라이어 게임 바로 플레이!"}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+        </motion.button>
+
+        {/* 다 끝낸 카드 (어워즈·롤링페이퍼) — 맨 아래로 이동 */}
+        {(awardsCompleted || rollingCompleted) && (
+          <div
+            className={`grid gap-3 ${
+              awardsCompleted && rollingCompleted ? "grid-cols-2" : "grid-cols-1"
+            }`}
+          >
+            {awardsCompleted && awardsCard}
+            {rollingCompleted && rollingCard}
+          </div>
+        )}
+      </div>
 
       {/* Full Manito Table Modal (strictly 김민재 & 원지영 only) */}
       <AnimatePresence>

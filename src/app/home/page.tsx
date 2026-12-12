@@ -1357,14 +1357,19 @@ export default function HomePage() {
 
       {/* ================= MAIN TAB CONTENT ================= */}
       <main className="relative max-w-3xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 min-h-[calc(100svh-3.25rem)]">
-        {activeTab === "main" && (
+        {/* 홈 탭은 다른 탭으로 가도 언마운트하지 않는다 — 다시 마운트되면 초기값으로
+            한 번 그려졌다가 API 응답과 함께 마니또 문구·카드 순서가 바뀌는 "슈슉"
+            깜빡임이 생긴다. 화면만 숨겨 두고, 홈으로 돌아오면 isActive로 조용히
+            최신 숫자만 다시 받아 온다. */}
+        <div className={activeTab === "main" ? "block" : "hidden"}>
           <MainHomeTab
             currentUser={user}
             unreadCount={unreadCount}
+            isActive={activeTab === "main"}
             onNavigateTab={(tab) => navigateTab(tab)}
             onStartAnonymousChat={handleStartAnonymousChat}
           />
-        )}
+        </div>
         {(activeTab === "bucket" ||
           activeTab === "suggestions" ||
           activeTab === "games") && (
