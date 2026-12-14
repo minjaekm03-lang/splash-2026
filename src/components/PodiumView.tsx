@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Crown, Sparkles, Waves } from "lucide-react";
+import { Crown, Quote, Sparkles, Waves } from "lucide-react";
 import type { QuestionResult, RankedCandidate } from "@/lib/types";
 import { getPalette, isCastingQuestion } from "@/lib/constants";
 import { CastingBoardView } from "@/components/CastingBoardView";
@@ -396,21 +396,36 @@ export function PodiumView({
                     </svg>
 
                     <div className="relative z-10 flex flex-col justify-between gap-4">
-                      {/* Card Top Meta Row */}
+                      {/* Card Top Visual Accent Row */}
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="inline-flex items-center font-display text-[10px] font-black tracking-[0.14em] px-2.5 py-0.5 rounded-full border"
+                          className="inline-flex items-center justify-center w-7 h-7 rounded-xl border"
                           style={{
                             color: accent.color,
                             backgroundColor: accent.badgeBg,
                             borderColor: accent.badgeBorder,
+                            boxShadow: `0 0 14px ${accent.glow}`,
                           }}
+                          aria-hidden="true"
                         >
-                          NO.{String(idx + 1).padStart(2, "0")}
+                          <Quote className="w-3.5 h-3.5" />
                         </span>
-                        <span className="text-[11px] font-bold text-zinc-500">
-                          From. 익명
-                        </span>
+
+                        {/* Minimal Splash Wave Accent */}
+                        <svg
+                          className="w-12 h-3.5 opacity-75"
+                          viewBox="0 0 48 14"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M2 8.5 C 8 3.5, 14 13.5, 20 8.5 S 32 3.5, 38 8.5 S 44 11.5, 46 8.5"
+                            stroke={accent.color}
+                            strokeOpacity="0.65"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                          />
+                        </svg>
                       </div>
 
                       {/* Message Body */}
