@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Crown, Quote, Sparkles, Waves } from "lucide-react";
+import { Crown, Sparkles, Waves } from "lucide-react";
 import type { QuestionResult, RankedCandidate } from "@/lib/types";
 import { getPalette, isCastingQuestion } from "@/lib/constants";
 import { CastingBoardView } from "@/components/CastingBoardView";
@@ -372,67 +372,22 @@ export function PodiumView({
                       style={{ backgroundColor: accent.glow }}
                     />
 
-                    {/* Quiet Splash Wave Watermark at Bottom */}
-                    <svg
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full opacity-60"
-                      viewBox="0 0 320 72"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M-10 44 C 70 28, 128 58, 196 42 S 276 26, 330 48"
-                        fill="none"
-                        stroke={accent.color}
-                        strokeOpacity="0.16"
-                        strokeWidth="1.4"
-                      />
-                      <path
-                        d="M-10 58 C 60 44, 118 68, 184 56 S 274 42, 330 62"
-                        fill="none"
-                        stroke="#FFFFFF"
-                        strokeOpacity="0.06"
-                        strokeWidth="1.2"
-                      />
-                    </svg>
-
                     <div className="relative z-10 flex flex-col justify-between gap-4">
-                      {/* Card Top Visual Accent Row */}
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="inline-flex items-center justify-center w-7 h-7 rounded-xl border"
-                          style={{
-                            color: accent.color,
-                            backgroundColor: accent.badgeBg,
-                            borderColor: accent.badgeBorder,
-                            boxShadow: `0 0 14px ${accent.glow}`,
-                          }}
-                          aria-hidden="true"
-                        >
-                          <Quote className="w-3.5 h-3.5" />
-                        </span>
-
-                        {/* Minimal Splash Wave Accent */}
-                        <svg
-                          className="w-12 h-3.5 opacity-75"
-                          viewBox="0 0 48 14"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M2 8.5 C 8 3.5, 14 13.5, 20 8.5 S 32 3.5, 38 8.5 S 44 11.5, 46 8.5"
-                            stroke={accent.color}
-                            strokeOpacity="0.65"
-                            strokeWidth="1.6"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </div>
+                      {/* Minimal Glowing Accent Bar */}
+                      <div
+                        className="w-7 h-[3px] rounded-full"
+                        style={{
+                          backgroundColor: accent.color,
+                          boxShadow: `0 0 12px ${accent.color}`,
+                        }}
+                        aria-hidden="true"
+                      />
 
                       {/* Message Body */}
                       <p
                         className={`font-bold text-zinc-100 whitespace-pre-wrap break-keep ${
                           large
-                            ? "text-[15px] sm:text-[17px] leading-[1.7]"
+                            ? "text-[15px] sm:text-[17px] leading-[1.72]"
                             : "text-[14px] sm:text-[15px] leading-[1.68]"
                         }`}
                       >
@@ -440,17 +395,13 @@ export function PodiumView({
                       </p>
 
                       {/* Minimal Editorial Footer */}
-                      <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.07]">
+                      <div className="flex items-center justify-between pt-3 border-t border-white/[0.07]">
                         <span className="font-display text-[9px] font-black tracking-[0.2em] uppercase text-zinc-500">
                           2026 SPLASH
                         </span>
-                        <span
-                          className="w-1.5 h-1.5 rounded-full"
-                          style={{
-                            backgroundColor: accent.color,
-                            boxShadow: `0 0 8px ${accent.color}`,
-                          }}
-                        />
+                        <span className="font-display text-[10px] font-bold tracking-[0.14em] text-zinc-500 tabular-nums">
+                          12.18
+                        </span>
                       </div>
                     </div>
                   </motion.article>
