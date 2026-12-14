@@ -89,3 +89,12 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    용도: 14명 사설 모임 앱의 캐스팅 카드(비영리, 외부 공개·판매 없음)
    변형: 캐릭터 아래 노란 이름표('ちいかわ')를 잘라내고, 남은 캐릭터를 어두운 바탕(#0B0B10 계열)에
          배치해 600x800(3:4)으로 합성·축소
+
+12) spongebob.jpg — 스폰지밥 (SpongeBob SquarePants, '박성빈#78ee8df2' 카드, 2026-12-14 추가)
+   원본: Nickelodeon 공식 쇼 페이지(nick.com 스폰지밥 팬허브) 등장인물(character_bio) 공식 이미지
+         "01_SB_SPONGEBOB_WEBPLEX_CAST_BIO_IMAGE_1000x1000-20240710212522.jpg" (1000x1000)
+         https://assets.nick.com/uri/mgid:arc:imageassetref:ws.kids.com:bb7de6d2-86ef-495c-8838-f32fc912e8a7
+         페이지: https://www.nick.com/fan-hub/spongebob-squarepants
+   저작권: © 2026 Paramount / Nickelodeon. All Rights Reserved.
+   용도: 사설 모임 앱(2026 SPLASH)의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+   변형: 가로 3:4 크롭 (125,0)-(875,1000) → 600x800 축소. 워터마크 없음
