@@ -625,16 +625,22 @@ export default function PresentPage() {
               style={{ overflowAnchor: "none" }}
             >
               <div
-                className={`rounded-[18px] sm:rounded-[22px] bg-gradient-to-br ${activePalette.gradient} px-4 py-2.5 sm:px-6 sm:py-3.5 border border-white/20 shadow-xl text-center`}
-                style={{ boxShadow: `0 12px 32px -12px ${activePalette.glow}` }}
+                className={`relative overflow-hidden rounded-[20px] sm:rounded-[24px] bg-gradient-to-br ${activePalette.gradient} px-4 py-3 sm:px-6 sm:py-4 border border-white/20 shadow-xl text-center`}
+                style={{ boxShadow: `0 14px 36px -14px ${activePalette.glow}` }}
               >
-                <span className="inline-block font-display text-[10px] sm:text-[11px] font-black tracking-wider px-2 py-0.5 rounded-full bg-black/35 text-white mb-1">
-                  질문 {String(slideIndex + 1).padStart(2, "0")} /{" "}
-                  {String(results.length).padStart(2, "0")}
-                </span>
-                <h2 className="text-[15px] sm:text-xl font-black text-white leading-snug drop-shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
-                  {currentResult.question.text}
-                </h2>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+                <div className="relative z-10">
+                  <span className="inline-block font-display text-[10px] sm:text-[11px] font-black tracking-[0.14em] uppercase px-2.5 py-0.5 rounded-full bg-black/40 border border-white/15 text-white mb-1.5">
+                    AWARD {String(slideIndex + 1).padStart(2, "0")} /{" "}
+                    {String(results.length).padStart(2, "0")}
+                  </span>
+                  <h2
+                    className="text-[16px] sm:text-2xl font-black text-white leading-snug break-keep"
+                    style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
+                  >
+                    {currentResult.question.text}
+                  </h2>
+                </div>
               </div>
 
               <PodiumView

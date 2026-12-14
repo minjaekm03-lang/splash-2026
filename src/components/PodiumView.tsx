@@ -38,18 +38,19 @@ interface PodiumStyle {
 const PLACE_STYLES: Record<PodiumPlace, PodiumStyle> = {
   1: {
     medal: "🥇",
-    medalLabel: "금메달",
+    medalLabel: "GOLD",
     emojiClass: "text-2xl sm:text-3xl",
-    blockHeight: "h-22 sm:h-28",
+    blockHeight: "h-24 sm:h-30",
     blockClass:
-      "bg-gradient-to-b from-[#FFE66D] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] shadow-[0_-10px_36px_rgba(255,214,0,0.42)]",
+      "relative overflow-hidden bg-gradient-to-b from-[#FFF199] via-[#F59E0B] to-[#78350F] border-t-2 border-[#FFFBEB] shadow-[0_-14px_42px_rgba(255,214,0,0.45)]",
     numberClass:
-      "font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/85 leading-none",
-    labelClass: "text-[10px] font-black text-amber-950/75 mt-0.5",
+      "font-poster text-3xl sm:text-4xl font-extrabold text-amber-950/90 leading-none",
+    labelClass: "font-display text-[9px] font-black tracking-[0.18em] text-amber-950/75 mt-1",
     unrevealedLabelClass: "text-[#FFD600] text-sm font-black animate-pulse",
-    statClass: "text-xs font-extrabold text-[#FFD600] mt-0.5",
+    statClass:
+      "inline-flex items-center px-2 py-0.5 rounded-full bg-[#FFD600]/16 border border-[#FFD600]/35 text-[10px] sm:text-[11px] font-extrabold text-[#FFE57F] mt-1 tabular-nums",
     nameColorClass:
-      "text-[#FFE875] drop-shadow-[0_2px_12px_rgba(255,214,0,0.45)]",
+      "text-[#FFF0A6] drop-shadow-[0_2px_14px_rgba(255,214,0,0.55)]",
     initialY: 36,
     initialScale: 0.88,
     stiffness: 200,
@@ -58,16 +59,17 @@ const PLACE_STYLES: Record<PodiumPlace, PodiumStyle> = {
   },
   2: {
     medal: "🥈",
-    medalLabel: "은메달",
+    medalLabel: "SILVER",
     emojiClass: "text-xl sm:text-2xl",
-    blockHeight: "h-16 sm:h-22",
+    blockHeight: "h-17 sm:h-23",
     blockClass:
-      "bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#334155] border-t-2 border-white/70 shadow-[0_-8px_24px_rgba(148,163,184,0.28)]",
+      "relative overflow-hidden bg-gradient-to-b from-[#F1F5F9] via-[#94A3B8] to-[#1E293B] border-t-2 border-white/80 shadow-[0_-10px_28px_rgba(148,163,184,0.3)]",
     numberClass:
-      "font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/80 leading-none",
-    labelClass: "text-[10px] font-black text-slate-900/70 mt-0.5",
+      "font-poster text-2xl sm:text-3xl font-extrabold text-slate-900/85 leading-none",
+    labelClass: "font-display text-[9px] font-black tracking-[0.18em] text-slate-900/70 mt-1",
     unrevealedLabelClass: "text-zinc-500 text-xs font-bold",
-    statClass: "text-[11px] font-bold text-slate-300 mt-0.5",
+    statClass:
+      "inline-flex items-center px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/15 text-[10px] font-bold text-slate-200 mt-1 tabular-nums",
     nameColorClass: "text-white",
     initialY: 28,
     initialScale: 0.92,
@@ -77,16 +79,17 @@ const PLACE_STYLES: Record<PodiumPlace, PodiumStyle> = {
   },
   3: {
     medal: "🥉",
-    medalLabel: "동메달",
+    medalLabel: "BRONZE",
     emojiClass: "text-xl sm:text-2xl",
-    blockHeight: "h-12 sm:h-15",
+    blockHeight: "h-13 sm:h-16",
     blockClass:
-      "bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/70 shadow-[0_-8px_22px_rgba(234,88,12,0.28)]",
+      "relative overflow-hidden bg-gradient-to-b from-[#FDBA74] via-[#C2410C] to-[#431407] border-t-2 border-orange-200/75 shadow-[0_-10px_24px_rgba(234,88,12,0.3)]",
     numberClass:
-      "font-poster text-xl sm:text-2xl font-extrabold text-orange-950/85 leading-none",
-    labelClass: "text-[9px] font-black text-orange-950/75 mt-0.5",
+      "font-poster text-xl sm:text-2xl font-extrabold text-orange-950/90 leading-none",
+    labelClass: "font-display text-[8px] font-black tracking-[0.18em] text-orange-950/75 mt-0.5",
     unrevealedLabelClass: "text-zinc-500 text-xs font-bold",
-    statClass: "text-[11px] font-bold text-amber-300/90 mt-0.5",
+    statClass:
+      "inline-flex items-center px-2 py-0.5 rounded-full bg-orange-400/12 border border-orange-300/25 text-[10px] font-bold text-amber-200 mt-1 tabular-nums",
     nameColorClass: "text-white",
     initialY: 24,
     initialScale: 0.92,
@@ -221,10 +224,12 @@ function PodiumColumn({
             </div>
 
             <div
-              className={`w-full ${s.blockHeight} rounded-t-xl sm:rounded-t-2xl ${s.blockClass} flex flex-col items-center justify-center`}
+              className={`w-full ${s.blockHeight} rounded-t-2xl ${s.blockClass} flex flex-col items-center justify-center`}
             >
-              <span className={s.numberClass}>{place}</span>
-              <span className={s.labelClass}>{s.medalLabel}</span>
+              {/* Soft metallic diagonal sheen */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/25 via-transparent to-white/30" />
+              <span className={`relative z-10 ${s.numberClass}`}>{place}</span>
+              <span className={`relative z-10 ${s.labelClass}`}>{s.medalLabel}</span>
             </div>
           </motion.div>
         ) : showEmpty ? (
@@ -418,13 +423,37 @@ export function PodiumView({
     <div className="space-y-4">
       {/* ================= OLYMPIC PODIUM (1st Gold, 2nd Silver, 3rd Bronze) ================= */}
       <div
-        className={`relative rounded-[22px] sm:rounded-[26px] bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/10 ${
-          large ? "px-3 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4" : "px-3 pt-5 pb-4"
-        } overflow-hidden`}
+        className={`relative rounded-[26px] sm:rounded-[30px] bg-gradient-to-b from-[#181826] via-[#12121B] to-[#0C0C12] border border-white/[0.11] ${
+          large ? "px-3 pt-5 pb-3.5 sm:px-6 sm:pt-6 sm:pb-5" : "px-3 pt-6 pb-4"
+        } overflow-hidden shadow-[0_20px_54px_rgba(0,0,0,0.55)]`}
       >
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-36 bg-[#FFD600]/15 blur-[70px] pointer-events-none" />
+        {/* Gala Stage Spotlights */}
+        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-80 h-44 bg-[#FFD600]/20 blur-[75px]" />
+        <div className="pointer-events-none absolute -bottom-16 left-0 w-52 h-40 bg-[#1EC8FF]/12 blur-[70px]" />
+        <div className="pointer-events-none absolute -bottom-16 right-0 w-52 h-40 bg-[#FF2E93]/10 blur-[70px]" />
 
-        <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 w-full max-w-2xl mx-auto">
+        {/* Subtle Ripple Arc */}
+        <svg
+          className="pointer-events-none absolute inset-x-0 top-0 h-32 w-full opacity-[0.07]"
+          viewBox="0 0 400 120"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M-20 90 Q 200 10, 420 90"
+            fill="none"
+            stroke="#FFD600"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-20 112 Q 200 32, 420 112"
+            fill="none"
+            stroke="#1EC8FF"
+            strokeWidth="1.2"
+          />
+        </svg>
+
+        <div className="relative z-10 grid grid-cols-3 items-end gap-2.5 sm:gap-4 w-full max-w-2xl mx-auto">
           {/* ---------- 2ND PLACE (SILVER - LEFT) ---------- */}
           <PodiumColumn
             place={2}
@@ -450,11 +479,13 @@ export function PodiumView({
           />
         </div>
 
-        {/* Podium Floor Line */}
-        <div className="w-full max-w-2xl mx-auto h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-        <p className="text-center text-[11px] font-semibold text-zinc-400 mt-2">
-          총 {totalVotes}표 참여
-        </p>
+        {/* Illuminated Stage Floor Line */}
+        <div className="relative z-10 w-full max-w-2xl mx-auto h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#FFD600]/45 to-transparent" />
+        <div className="relative z-10 flex justify-center mt-2.5">
+          <span className="px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.08] text-[11px] font-bold text-zinc-400 tabular-nums">
+            총 {totalVotes}표 참여
+          </span>
+        </div>
       </div>
 
       {/* ================= 4TH PLACE AND BELOW (shown automatically once 1st is revealed) ================= */}
@@ -463,13 +494,15 @@ export function PodiumView({
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.12 }}
-          className="rounded-3xl bg-[#14141A] border border-white/10 p-4 sm:p-5 space-y-2.5"
+          className="rounded-[26px] bg-[#12121A]/95 border border-white/[0.09] p-4 sm:p-5 space-y-3 shadow-[0_14px_38px_rgba(0,0,0,0.4)]"
         >
-          <div className="flex items-center justify-between px-1 pb-1">
-            <h4 className="text-xs font-extrabold text-zinc-400">
-              4위 이하 순위
+          <div className="flex items-center justify-between px-1">
+            <h4 className="font-display text-[11px] font-black tracking-[0.14em] uppercase text-zinc-400">
+              RANKING · 4위 이하
             </h4>
-            <span className="text-xs text-zinc-500">{rest.length}명 득표</span>
+            <span className="text-[11px] font-bold text-zinc-500">
+              {rest.length}명 득표
+            </span>
           </div>
 
           <div className="space-y-2">
@@ -478,22 +511,22 @@ export function PodiumView({
               return (
                 <div
                   key={item.name}
-                  className="w-full rounded-2xl px-3.5 py-3 bg-white/[0.03] border border-white/[0.06]"
+                  className="w-full rounded-2xl px-3.5 py-3 bg-white/[0.03] border border-white/[0.07]"
                 >
-                  <div className="flex items-center justify-between gap-3 mb-1.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-display text-sm font-bold text-zinc-400 w-7 shrink-0">
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-display text-xs font-black px-2 py-0.5 rounded-lg bg-white/[0.07] text-zinc-300 tabular-nums shrink-0">
                         {item.rank}위
                       </span>
-                      <span className="font-bold text-white text-sm sm:text-base truncate">
+                      <span className="font-extrabold text-white text-sm sm:text-base truncate">
                         {item.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-bold text-zinc-300">
+                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                      <span className="text-xs font-extrabold text-zinc-200">
                         {item.count}표
                       </span>
-                      <span className="text-[11px] font-semibold text-zinc-500 w-9 text-right">
+                      <span className="text-[11px] font-bold text-zinc-500 w-9 text-right">
                         {item.percentage}%
                       </span>
                     </div>
@@ -504,7 +537,10 @@ export function PodiumView({
                       animate={{ width: `${Math.max(item.percentage, 6)}%` }}
                       transition={{ duration: 0.6, ease: "easeOut" }}
                       className="h-full rounded-full"
-                      style={{ backgroundColor: barColor }}
+                      style={{
+                        backgroundColor: barColor,
+                        boxShadow: `0 0 10px ${barColor}66`,
+                      }}
                     />
                   </div>
                 </div>
@@ -514,7 +550,7 @@ export function PodiumView({
         </motion.div>
       )}
 
-      {/* ================= ALL ANONYMOUS REASONS (shown straight below automatically!) ================= */}
+      {/* ================= ALL ANONYMOUS REASONS (Editorial Quote Cards) ================= */}
       {show1stAndAll && candidatesWithReasons.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 18 }}
@@ -522,9 +558,14 @@ export function PodiumView({
           transition={{ delay: 0.22 }}
           className="space-y-3"
         >
-          <h4 className="text-xs font-extrabold text-zinc-400 px-1">
-            선택 이유 모아보기
-          </h4>
+          <div className="flex items-center justify-between px-1">
+            <h4 className="font-display text-[11px] font-black tracking-[0.14em] uppercase text-zinc-400">
+              VOICES · 선택 이유 모아보기
+            </h4>
+            <span className="text-[11px] font-bold text-zinc-500">
+              익명 코멘트
+            </span>
+          </div>
 
           <div className="space-y-3">
             {candidatesWithReasons.map((cand) => {
@@ -540,32 +581,47 @@ export function PodiumView({
               return (
                 <div
                   key={cand.name}
-                  className="rounded-3xl bg-[#16161E] border border-white/10 p-4 sm:p-5 space-y-3"
+                  className="relative overflow-hidden rounded-[26px] bg-[#13131C]/95 border border-white/[0.09] p-4 sm:p-5 space-y-3 shadow-[0_12px_34px_rgba(0,0,0,0.4)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  {/* Subtle top-left accent wash */}
+                  <div
+                    className="pointer-events-none absolute -top-12 -left-12 w-36 h-36 rounded-full blur-[55px] opacity-20"
+                    style={{ backgroundColor: accent }}
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-white/[0.07]">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-black">{medal}</span>
+                      <span className="text-base leading-none font-black">
+                        {medal}
+                      </span>
                       <span
-                        className="px-2.5 py-0.5 rounded-full text-xs font-black text-black"
+                        className="px-3 py-0.5 rounded-full text-xs font-black text-black shadow-sm"
                         style={{ backgroundColor: accent }}
                       >
                         {cand.name}
                       </span>
-                      <span className="text-xs font-bold text-zinc-400">
-                        {cand.count}표
-                      </span>
                     </div>
+                    <span className="text-xs font-extrabold text-zinc-400 tabular-nums">
+                      {cand.count}표 · {cand.reasons.length}개 이유
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {cand.reasons.map((r, i) => (
                       <div
                         key={i}
-                        className={`rounded-2xl bg-white/[0.04] border border-white/[0.08] px-4 py-3 ${
+                        className={`relative rounded-2xl bg-black/30 border border-white/[0.08] px-4 py-3 ${
                           large ? "text-sm sm:text-base" : "text-sm"
-                        } text-zinc-100 leading-relaxed`}
+                        } text-zinc-100 leading-relaxed flex items-start gap-2`}
                       >
-                        &ldquo;{r}&rdquo;
+                        <span
+                          aria-hidden="true"
+                          className="font-serif text-xl leading-none font-black shrink-0 mt-0.5 opacity-80"
+                          style={{ color: accent }}
+                        >
+                          &ldquo;
+                        </span>
+                        <span className="break-keep">{r}</span>
                       </div>
                     ))}
                   </div>
