@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Crown, Trophy } from "lucide-react";
+import { Crown, Download, Trophy } from "lucide-react";
 import { getPalette } from "@/lib/constants";
+import { downloadFinalStandingsImage } from "@/lib/finalStandingsExport";
 import {
   computeOverallStandings,
   type OverallStanding,
@@ -275,6 +276,22 @@ export function FinalStandingsView({
 }: FinalStandingsViewProps) {
   const summary = useMemo(() => computeOverallStandings(results), [results]);
   const { standings, countedQuestions } = summary;
+  const [exportingImage, setExportingImage] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const handleSaveImage = async () => {
+    if (exportingImage || standings.length === 0) return;
+    setExportingImage(true);
+    setExportError("");
+    try {
+      await downloadFinalStandingsImage({ standings, countedQuestions });
+    } catch (err) {
+      console.error("final standings export failed:", err);
+      setExportError("이미지 저장에 실패했어요. 잠시 뒤 다시 눌러 주세요.");
+    } finally {
+      setExportingImage(false);
+    }
+  };
 
   if (standings.length === 0) {
     return (
@@ -351,13 +368,31 @@ export function FinalStandingsView({
           className="rounded-[24px] bg-[#11121A]/95 border border-white/[0.09] p-4 sm:p-5 space-y-3 shadow-[0_14px_36px_rgba(0,0,0,0.4)]"
         >
           <div className="flex items-center justify-between gap-2 pb-1">
-            <h4 className="font-display text-[11px] font-black tracking-[0.14em] uppercase text-zinc-400">
-              전체 메달 순위표
-            </h4>
-            <span className="text-[11px] font-bold text-zinc-500 tabular-nums">
-              수상 멤버 {standings.length}명
-            </span>
+            <div className="min-w-0">
+              <h4 className="font-display text-[11px] font-black tracking-[0.14em] uppercase text-zinc-400">
+                전체 메달 순위표
+              </h4>
+              <p className="mt-0.5 text-[11px] font-bold text-zinc-500 tabular-nums">
+                수상 멤버 {standings.length}명
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={exportingImage}
+              onClick={handleSaveImage}
+              className="inline-flex items-center gap-1.5 shrink-0 h-8 px-3.5 rounded-full bg-[#FFD600]/12 hover:bg-[#FFD600]/20 border border-[#FFD600]/40 text-[#FFE875] text-[11px] font-black tracking-tight active:scale-95 disabled:opacity-60 disabled:active:scale-100 transition-all"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span className="leading-none">
+                {exportingImage ? "저장 중..." : "결과 저장하기"}
+              </span>
+            </button>
           </div>
+
+          {exportError && (
+            <p className="text-[11px] font-bold text-[#FF7AB8]">⚠️ {exportError}</p>
+          )}
 
           <div className="space-y-2">
             {standings.map((member) => {
