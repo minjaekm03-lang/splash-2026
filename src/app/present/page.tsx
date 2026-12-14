@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft,
@@ -574,84 +574,81 @@ export default function PresentPage() {
           <RandomSeatTeamStage
             defaultParticipants={manitoAssignments.map((a) => a.giver_name)}
           />
-        ) : (
-        <AnimatePresence mode="wait">
-          {slideIndex === -1 ? (
-            <motion.div
-              key="intro"
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, y: -24 }}
-              className="text-center space-y-8 py-12"
-            >
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs sm:text-sm font-extrabold text-[#1EC8FF]">
-                <Sparkles className="w-4 h-4" />
-                {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
-              </div>
+        ) : slideIndex === -1 ? (
+          <motion.div
+            key="intro"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="text-center space-y-8 py-12"
+          >
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs sm:text-sm font-extrabold text-[#1EC8FF]">
+              <Sparkles className="w-4 h-4" />
+              {`2026 수영모임 송년회 · ${ALLOWED_MEMBERS.length}명`}
+            </div>
 
-              <div className="space-y-3">
-                <h1 className="font-poster text-6xl sm:text-8xl font-extrabold leading-[0.9] tracking-tight">
-                  <span className="block text-white">2026</span>
-                  <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
-                    SPLASH
-                  </span>
-                </h1>
-                <p className="text-lg sm:text-2xl font-bold text-zinc-300">
-                  송년회 어워즈 결과 발표 🥂
-                </p>
-              </div>
+            <div className="space-y-3">
+              <h1 className="font-poster text-6xl sm:text-8xl font-extrabold leading-[0.9] tracking-tight">
+                <span className="block text-white">2026</span>
+                <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
+                  SPLASH
+                </span>
+              </h1>
+              <p className="text-lg sm:text-2xl font-bold text-zinc-300">
+                송년회 어워즈 결과 발표 🥂
+              </p>
+            </div>
 
-              <div className="pt-4 flex flex-col items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleAdvance}
-                  className="px-10 py-5 rounded-full bg-[#1EC8FF] text-black font-black text-lg sm:text-xl hover:brightness-110 active:scale-95 transition-all shadow-[0_14px_45px_rgba(30,200,255,0.45)] flex items-center gap-2"
-                >
-                  <PartyPopper className="w-6 h-6" />
-                  시상식 시작하기
-                </button>
-                <p className="text-xs text-zinc-500">
-                  팁: 키보드 스페이스바 또는 방향키(← / →)로 편하게 넘길 수 있어요!
-                </p>
-              </div>
-            </motion.div>
-          ) : currentResult ? (
-            <motion.div
-              key={currentResult.question.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              className="space-y-3.5"
-              style={{ overflowAnchor: "none" }}
-            >
-              <div
-                className={`relative overflow-hidden rounded-[20px] sm:rounded-[24px] bg-gradient-to-br ${activePalette.gradient} px-4 py-3 sm:px-6 sm:py-4 border border-white/20 shadow-xl text-center`}
-                style={{ boxShadow: `0 14px 36px -14px ${activePalette.glow}` }}
+            <div className="pt-4 flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onClick={handleAdvance}
+                className="px-10 py-5 rounded-full bg-[#1EC8FF] text-black font-black text-lg sm:text-xl hover:brightness-110 active:scale-95 transition-all shadow-[0_14px_45px_rgba(30,200,255,0.45)] flex items-center gap-2"
               >
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-                <div className="relative z-10">
-                  <span className="inline-block font-display text-[10px] sm:text-[11px] font-black tracking-[0.14em] uppercase px-2.5 py-0.5 rounded-full bg-black/40 border border-white/15 text-white mb-1.5">
-                    AWARD {String(slideIndex + 1).padStart(2, "0")} /{" "}
-                    {String(results.length).padStart(2, "0")}
-                  </span>
-                  <h2
-                    className="text-[16px] sm:text-2xl font-black text-white leading-snug break-keep"
-                    style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
-                  >
-                    {currentResult.question.text}
-                  </h2>
-                </div>
+                <PartyPopper className="w-6 h-6" />
+                시상식 시작하기
+              </button>
+              <p className="text-xs text-zinc-500">
+                팁: 키보드 스페이스바 또는 방향키(← / →)로 편하게 넘길 수 있어요!
+              </p>
+            </div>
+          </motion.div>
+        ) : currentResult ? (
+          <motion.div
+            key={currentResult.question.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="space-y-3.5"
+            style={{ overflowAnchor: "none" }}
+          >
+            <div
+              className={`relative overflow-hidden rounded-[20px] sm:rounded-[24px] bg-gradient-to-br ${activePalette.gradient} px-4 py-3 sm:px-6 sm:py-4 border border-white/20 shadow-xl text-center`}
+              style={{ boxShadow: `0 14px 36px -14px ${activePalette.glow}` }}
+            >
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+              <div className="relative z-10">
+                <span className="inline-block font-display text-[10px] sm:text-[11px] font-black tracking-[0.14em] uppercase px-2.5 py-0.5 rounded-full bg-black/40 border border-white/15 text-white mb-1.5">
+                  AWARD {String(slideIndex + 1).padStart(2, "0")} /{" "}
+                  {String(results.length).padStart(2, "0")}
+                </span>
+                <h2
+                  className="text-[16px] sm:text-2xl font-black text-white leading-snug break-keep"
+                  style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
+                >
+                  {currentResult.question.text}
+                </h2>
               </div>
+            </div>
 
-              <PodiumView
-                result={currentResult}
-                revealStage={isBoardSlide ? 3 : revealStage}
-                large={true}
-              />
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-        )}
+            <PodiumView
+              key={currentResult.question.id}
+              result={currentResult}
+              revealStage={isBoardSlide ? 3 : revealStage}
+              large={true}
+            />
+          </motion.div>
+        ) : null}
       </main>
 
       {/* Fixed Bottom MC Control Dock (Awards mode only) */}

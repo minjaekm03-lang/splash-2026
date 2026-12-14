@@ -1,11 +1,39 @@
 "use client";
 
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Crown } from "lucide-react";
+import { motion } from "framer-motion";
+import { Crown, Sparkles, Waves } from "lucide-react";
 import type { QuestionResult, RankedCandidate } from "@/lib/types";
 import { getPalette, isCastingQuestion } from "@/lib/constants";
 import { CastingBoardView } from "@/components/CastingBoardView";
+
+/** Cohesive 2026 SPLASH obsidian-wave accents for Q12 Finale cards */
+const FINALE_ACCENTS = [
+  {
+    color: "#1EC8FF",
+    glow: "rgba(30, 200, 255, 0.22)",
+    badgeBg: "rgba(30, 200, 255, 0.14)",
+    badgeBorder: "rgba(30, 200, 255, 0.38)",
+  },
+  {
+    color: "#2B8CFF",
+    glow: "rgba(43, 140, 255, 0.22)",
+    badgeBg: "rgba(43, 140, 255, 0.14)",
+    badgeBorder: "rgba(43, 140, 255, 0.38)",
+  },
+  {
+    color: "#FFD600",
+    glow: "rgba(255, 214, 0, 0.18)",
+    badgeBg: "rgba(255, 214, 0, 0.13)",
+    badgeBorder: "rgba(255, 214, 0, 0.35)",
+  },
+  {
+    color: "#00E5FF",
+    glow: "rgba(0, 229, 255, 0.2)",
+    badgeBg: "rgba(0, 229, 255, 0.14)",
+    badgeBorder: "rgba(0, 229, 255, 0.36)",
+  },
+] as const;
 
 interface PodiumViewProps {
   result: QuestionResult;
@@ -151,19 +179,18 @@ function PodiumColumn({
 
   return (
     <div className="flex flex-col items-center min-w-0 w-full">
-      <AnimatePresence>
-        {showMembers ? (
-          <motion.div
-            key={`place-${place}-revealed`}
-            initial={{ opacity: 0, y: s.initialY, scale: s.initialScale }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{
-              type: "spring",
-              stiffness: s.stiffness,
-              damping: s.damping,
-            }}
-            className="w-full flex flex-col items-center"
-          >
+      {showMembers ? (
+        <motion.div
+          key={`place-${place}-revealed`}
+          initial={{ opacity: 0, y: s.initialY, scale: s.initialScale }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{
+            type: "spring",
+            stiffness: s.stiffness,
+            damping: s.damping,
+          }}
+          className="w-full flex flex-col items-center"
+        >
             <div className="mb-1.5 text-center w-full px-0.5">
               {s.crown && (
                 <motion.div
@@ -271,7 +298,6 @@ function PodiumColumn({
             </div>
           </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -287,109 +313,136 @@ export function PodiumView({
     return <CastingBoardView result={result} large={large} />;
   }
 
-  // Question Type: FREE MESSAGE WALL (e.g., Q12)
+  // Question Type: FREE MESSAGE WALL (Q12 Finale — unified Obsidian Glass + Neon Wave style)
   if (result.question.question_type === "free") {
     const messages = shuffleByContentHash(result.freeResponses);
     return (
-      <div className="space-y-3.5 sm:space-y-4">
+      <div className="space-y-4">
         {messages.length === 0 ? (
-          <div className="rounded-[20px] sm:rounded-[24px] bg-white/[0.04] border border-white/10 px-6 py-12 text-center text-zinc-400 font-semibold">
-            아직 남겨진 메시지가 없어요 🫧
+          <div className="rounded-[26px] bg-[#12131C]/95 border border-white/[0.1] px-6 py-14 text-center space-y-2">
+            <Waves className="w-7 h-7 text-[#1EC8FF]/60 mx-auto" />
+            <p className="text-sm font-bold text-zinc-400">
+              아직 남겨진 메시지가 없어요 🫧
+            </p>
           </div>
         ) : (
-          <div
-            className={`columns-1 ${
-              large ? "sm:columns-2 lg:columns-3" : "sm:columns-2"
-            } gap-3 sm:gap-4`}
-          >
-            {messages.map((msg, idx) => {
-              const p = getPalette(idx);
-              // Pull the three palette stops out of the Tailwind gradient class so
-              // the poster can run its own angle (bright top-left, deep bottom-right).
-              const stops =
-                p.gradient.match(/#[0-9A-Fa-f]{6}/g) ?? [p.accent, p.accent, "#09090B"];
-              return (
-                <motion.article
-                  key={idx}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05, duration: 0.35 }}
-                  className="relative mb-3 sm:mb-4 break-inside-avoid overflow-hidden rounded-[20px] sm:rounded-[24px] border border-white/15 px-5 py-5 sm:px-6 sm:py-6"
-                  style={{
-                    backgroundImage: `radial-gradient(120% 90% at 92% -8%, ${p.glow} 0%, transparent 58%), linear-gradient(148deg, ${stops[0]} 0%, ${stops[1]} 46%, ${stops[2]} 100%)`,
-                  }}
-                >
-                  {/* quiet wave lines */}
-                  <svg
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 w-full"
-                    viewBox="0 0 320 160"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
+          <>
+            {/* Compact Cohesive Finale Meta Bar */}
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#12141E]/90 border border-[#1EC8FF]/20 backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 text-[11px] font-black tracking-[0.14em] uppercase text-[#7CEBFF]">
+                <Sparkles className="w-3.5 h-3.5 text-[#1EC8FF]" />
+                <span>2026 SPLASH FINALE</span>
+              </div>
+              <span className="text-[11px] font-extrabold text-zinc-300 tabular-nums">
+                총 <strong className="text-white">{messages.length}개</strong>의 익명 메시지
+              </span>
+            </div>
+
+            {/* Unified Obsidian Glass Wave Cards */}
+            <div
+              className={`columns-1 ${
+                large ? "sm:columns-2 lg:columns-3" : "sm:columns-2"
+              } gap-3.5`}
+            >
+              {messages.map((msg, idx) => {
+                const accent = FINALE_ACCENTS[idx % FINALE_ACCENTS.length];
+                return (
+                  <motion.article
+                    key={idx}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      delay: Math.min(idx * 0.04, 0.35),
+                      duration: 0.32,
+                      ease: "easeOut",
+                    }}
+                    className="relative mb-3.5 break-inside-avoid overflow-hidden rounded-[24px] bg-gradient-to-b from-[#161926]/95 via-[#11131D]/95 to-[#0D0F16]/95 border border-white/[0.1] px-5 pt-5 pb-4 shadow-[0_14px_38px_rgba(0,0,0,0.48)]"
                   >
-                    <path
-                      d="M-10 96 C 60 76, 110 112, 170 96 S 260 70, 330 100"
-                      fill="none"
-                      stroke="white"
-                      strokeOpacity="0.14"
-                      strokeWidth="1.6"
-                    />
-                    <path
-                      d="M-10 120 C 44 100, 86 138, 136 122 S 240 96, 330 126"
-                      fill="none"
-                      stroke="white"
-                      strokeOpacity="0.1"
-                      strokeWidth="1.4"
-                    />
-                    <path
-                      d="M-10 144 C 56 126, 104 158, 162 142 S 262 118, 330 148"
-                      fill="none"
-                      stroke="white"
-                      strokeOpacity="0.07"
-                      strokeWidth="1.2"
-                    />
-                  </svg>
-
-                  {/* dark scrim keeps white type readable on every palette */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
-
-                  <div className="relative">
-                    <span
-                      aria-hidden="true"
-                      className={`-mt-1 -mb-1.5 block select-none font-black leading-[0.7] text-white/85 ${
-                        large ? "text-[64px] sm:text-[76px]" : "text-[64px]"
-                      }`}
+                    {/* Subtle Top Accent Hairline */}
+                    <div
+                      className="pointer-events-none absolute top-0 inset-x-0 h-[2px] opacity-85"
                       style={{
-                        fontFamily:
-                          'Georgia, "Times New Roman", "Liberation Serif", serif',
+                        background: `linear-gradient(90deg, transparent, ${accent.color}, transparent)`,
                       }}
-                    >
-                      &ldquo;
-                    </span>
+                    />
 
-                    <p
-                      className={`mt-0.5 font-black text-white whitespace-pre-wrap break-keep ${
-                        large
-                          ? "text-base sm:text-lg leading-[1.6]"
-                          : "text-[15px] leading-[1.65]"
-                      }`}
-                      style={{ textShadow: "0 1px 14px rgba(0, 0, 0, 0.4)" }}
-                    >
-                      {msg}
-                    </p>
+                    {/* Soft Corner Ambient Glow */}
+                    <div
+                      className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-[54px]"
+                      style={{ backgroundColor: accent.glow }}
+                    />
 
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/25 pt-2.5">
-                      <span className="font-display text-[9px] font-black tracking-[0.22em] text-white/75">
-                        2026 SPLASH
-                      </span>
-                      <span className="font-poster text-[11px] font-extrabold tracking-[0.12em] text-white/75">
-                        #{String(idx + 1).padStart(2, "0")}
-                      </span>
+                    {/* Quiet Splash Wave Watermark at Bottom */}
+                    <svg
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full opacity-60"
+                      viewBox="0 0 320 72"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M-10 44 C 70 28, 128 58, 196 42 S 276 26, 330 48"
+                        fill="none"
+                        stroke={accent.color}
+                        strokeOpacity="0.16"
+                        strokeWidth="1.4"
+                      />
+                      <path
+                        d="M-10 58 C 60 44, 118 68, 184 56 S 274 42, 330 62"
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity="0.06"
+                        strokeWidth="1.2"
+                      />
+                    </svg>
+
+                    <div className="relative z-10 flex flex-col justify-between gap-4">
+                      {/* Card Top Meta Row */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center font-display text-[10px] font-black tracking-[0.14em] px-2.5 py-0.5 rounded-full border"
+                          style={{
+                            color: accent.color,
+                            backgroundColor: accent.badgeBg,
+                            borderColor: accent.badgeBorder,
+                          }}
+                        >
+                          NO.{String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span className="text-[11px] font-bold text-zinc-500">
+                          From. 익명
+                        </span>
+                      </div>
+
+                      {/* Message Body */}
+                      <p
+                        className={`font-bold text-zinc-100 whitespace-pre-wrap break-keep ${
+                          large
+                            ? "text-[15px] sm:text-[17px] leading-[1.7]"
+                            : "text-[14px] sm:text-[15px] leading-[1.68]"
+                        }`}
+                      >
+                        {msg}
+                      </p>
+
+                      {/* Minimal Editorial Footer */}
+                      <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.07]">
+                        <span className="font-display text-[9px] font-black tracking-[0.2em] uppercase text-zinc-500">
+                          2026 SPLASH
+                        </span>
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{
+                            backgroundColor: accent.color,
+                            boxShadow: `0 0 8px ${accent.color}`,
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
+                  </motion.article>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
     );
