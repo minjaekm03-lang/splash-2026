@@ -373,16 +373,6 @@ export function PodiumView({
                     />
 
                     <div className="relative z-10 flex flex-col justify-between gap-4">
-                      {/* Minimal Glowing Accent Bar */}
-                      <div
-                        className="w-7 h-[3px] rounded-full"
-                        style={{
-                          backgroundColor: accent.color,
-                          boxShadow: `0 0 12px ${accent.color}`,
-                        }}
-                        aria-hidden="true"
-                      />
-
                       {/* Message Body */}
                       <p
                         className={`font-bold text-zinc-100 whitespace-pre-wrap break-keep ${
@@ -395,12 +385,9 @@ export function PodiumView({
                       </p>
 
                       {/* Minimal Editorial Footer */}
-                      <div className="flex items-center justify-between pt-3 border-t border-white/[0.07]">
+                      <div className="pt-3 border-t border-white/[0.07]">
                         <span className="font-display text-[9px] font-black tracking-[0.2em] uppercase text-zinc-500">
                           2026 SPLASH
-                        </span>
-                        <span className="font-display text-[10px] font-bold tracking-[0.14em] text-zinc-500 tabular-nums">
-                          12.18
                         </span>
                       </div>
                     </div>
