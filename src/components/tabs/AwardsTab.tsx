@@ -22,6 +22,7 @@ import {
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { scrollAppToTop } from "@/lib/appScroll";
 import { PodiumView } from "@/components/PodiumView";
+import { FinalStandingsView } from "@/components/FinalStandingsView";
 import type {
   AppSettings,
   PublicUser,
@@ -159,9 +160,9 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     enabled:
       subTab === "results" &&
       (resultsRevealed || previewAsAdmin) &&
-      results.length > 1,
+      results.length > 0,
     onSwipeLeft: () => {
-      if (selectedResultIdx < results.length - 1)
+      if (selectedResultIdx < results.length)
         goToResult(selectedResultIdx + 1);
     },
     onSwipeRight: () => {
@@ -270,7 +271,11 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
     : getPalette(0);
   const voteStops = getPaletteStops(palette.gradient, palette.accent);
 
-  const activeResult = results[selectedResultIdx];
+  const isFinalResultSelected =
+    results.length > 0 && selectedResultIdx === results.length;
+  const activeResult = !isFinalResultSelected
+    ? results[selectedResultIdx]
+    : undefined;
   const activeResultPalette = activeResult
     ? getPalette(activeResult.question.theme_index)
     : getPalette(0);
@@ -766,9 +771,63 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     </button>
                   );
                 })}
+                {results.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => goToResult(results.length)}
+                    className={`shrink-0 px-3.5 py-2 rounded-full font-display text-xs font-black tracking-wide transition-all border inline-flex items-center gap-1 ${
+                      isFinalResultSelected
+                        ? "bg-[#FFD600] text-black border-transparent scale-[1.03] shadow-[0_4px_16px_-2px_rgba(255,214,0,0.65)]"
+                        : "bg-[#FFD600]/10 text-[#FFE875] border-[#FFD600]/30 hover:bg-[#FFD600]/20"
+                    }`}
+                  >
+                    <Trophy className="w-3 h-3" />
+                    최종
+                  </button>
+                )}
               </div>
 
-              {activeResult && (
+              {isFinalResultSelected ? (
+                <div className="space-y-4 touch-pan-y" {...resultsSwipe}>
+                  <div
+                    className="relative rounded-[28px] overflow-hidden p-5 sm:p-6 bg-gradient-to-br from-[#3A2B00] via-[#1B1726] to-[#0B1C2E] border border-[#FFD600]/35 shadow-2xl"
+                    style={{
+                      boxShadow: "0 18px 46px -18px rgba(255, 214, 0, 0.35)",
+                    }}
+                  >
+                    <div className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFD600] to-transparent" />
+                    <div className="relative z-10">
+                      <span className="inline-flex items-center gap-1.5 font-display text-[11px] font-black tracking-[0.14em] uppercase px-3 py-1 rounded-full bg-[#FFD600]/18 border border-[#FFD600]/45 text-[#FFE875] mb-3">
+                        <Trophy className="w-3 h-3" />
+                        GRAND FINALE
+                      </span>
+                      <h3
+                        className="text-xl sm:text-2xl font-black text-white leading-[1.35] break-keep"
+                        style={{ textShadow: "0 2px 14px rgba(0,0,0,0.42)" }}
+                      >
+                        2026 SPLASH 종합 최종 순위 🏆
+                      </h3>
+                    </div>
+                  </div>
+
+                  <FinalStandingsView results={results} revealStage={3} />
+
+                  <div className="flex items-center gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => goToResult(results.length - 1)}
+                      className="h-12 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.11] text-sm font-bold text-white flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      이전
+                    </button>
+
+                    <div className="flex-1 h-12 rounded-full bg-[#FFD600]/15 border border-[#FFD600]/35 text-[#FFE875] font-black text-sm flex items-center justify-center">
+                      종합 최종 순위입니다 🏆
+                    </div>
+                  </div>
+                </div>
+              ) : activeResult && (
                 <div className="space-y-4 touch-pan-y" {...resultsSwipe}>
                   {/* Editorial Result Question Poster */}
                   <div
@@ -832,10 +891,10 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
 
                     <button
                       type="button"
-                      disabled={selectedResultIdx >= results.length - 1}
+                      disabled={selectedResultIdx >= results.length}
                       onClick={() =>
                         goToResult(
-                          Math.min(results.length - 1, selectedResultIdx + 1)
+                          Math.min(results.length, selectedResultIdx + 1)
                         )
                       }
                       className="flex-1 h-12 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-35 transition-all shadow-[0_8px_24px_rgba(30,200,255,0.3)] flex items-center justify-center gap-1.5"
@@ -846,7 +905,10 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                           <ChevronRight className="w-4 h-4 stroke-[2.5]" />
                         </>
                       ) : (
-                        "마지막 질문입니다 🎉"
+                        <>
+                          종합 최종 순위 보기 🏆
+                          <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                        </>
                       )}
                     </button>
                   </div>

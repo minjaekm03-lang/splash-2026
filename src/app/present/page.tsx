@@ -18,6 +18,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { PodiumView } from "@/components/PodiumView";
+import { FinalStandingsView } from "@/components/FinalStandingsView";
 import { scrollAppToTop } from "@/lib/appScroll";
 import { ManitoRevealStage } from "@/components/present/ManitoRevealStage";
 import { RandomSeatTeamStage } from "@/components/present/RandomSeatTeamStage";
@@ -182,7 +183,9 @@ export default function PresentPage() {
     }, 220);
   }, []);
 
-  const currentResult = slideIndex >= 0 ? results[slideIndex] : null;
+  const isFinalSlide = results.length > 0 && slideIndex === results.length;
+  const currentResult =
+    slideIndex >= 0 && slideIndex < results.length ? results[slideIndex] : null;
   const isFreeQuestion = currentResult?.question.question_type === "free";
   const isCastingSlide = currentResult ? isCastingQuestion(currentResult.question) : false;
   // 캐스팅 보드도 단상 없이 바로 전체 카드가 보인다 (revealStage 즉시 3)
@@ -196,6 +199,18 @@ export default function PresentPage() {
       scrollToTopClean();
       return;
     }
+
+    if (isFinalSlide) {
+      if (revealStage < 3) {
+        setRevealStage(3);
+        scrollToTopClean();
+        fireCelebration();
+      } else {
+        fireCelebration();
+      }
+      return;
+    }
+
     if (!currentResult) return;
 
     if (isBoardSlide) {
@@ -208,7 +223,10 @@ export default function PresentPage() {
           setTimeout(() => fireCelebration(), 300);
         }
       } else {
-        fireCelebration();
+        // After Q12 -> move to Final Overall Standings slide
+        setSlideIndex(results.length);
+        setRevealStage(0);
+        scrollToTopClean();
       }
       return;
     }
@@ -228,10 +246,15 @@ export default function PresentPage() {
       if (isBoardResult(nextResult)) {
         setTimeout(() => fireCelebration(), 300);
       }
+    } else {
+      setSlideIndex(results.length);
+      setRevealStage(0);
+      scrollToTopClean();
     }
   }, [
     unlocked,
     slideIndex,
+    isFinalSlide,
     currentResult,
     isBoardSlide,
     revealStage,
@@ -436,18 +459,26 @@ export default function PresentPage() {
   const activePalette = currentResult
     ? getPalette(currentResult.question.theme_index)
     : getPalette(0);
+  const ambientAccent = isFinalSlide ? "#FFD600" : activePalette.accent;
 
   const revealButtonLabel = () => {
+    if (isFinalSlide) {
+      return revealStage < 3
+        ? "최종 순위 공개 🏆"
+        : "피날레 폭죽 터뜨리기 🎉";
+    }
     if (!currentResult) return "시상식 시작하기";
     if (isBoardSlide) {
       return slideIndex < results.length - 1
         ? "다음 질문으로"
-        : "피날레 폭죽 터뜨리기 🎉";
+        : "종합 최종 순위 보기 🏆";
     }
     if (revealStage < 3) {
       return "결과 공개";
     }
-    return slideIndex < results.length - 1 ? "다음 질문으로" : "마지막 질문입니다";
+    return slideIndex < results.length - 1
+      ? "다음 질문으로"
+      : "종합 최종 순위 보기 🏆";
   };
 
   return (
@@ -458,7 +489,7 @@ export default function PresentPage() {
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className="absolute -top-36 left-1/2 -translate-x-1/2 w-[700px] h-[420px] rounded-full blur-[150px] transition-colors duration-700 opacity-30"
-          style={{ backgroundColor: activePalette.accent }}
+          style={{ backgroundColor: ambientAccent }}
         />
         <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-[#FF2E93]/15 blur-[140px]" />
       </div>
@@ -526,6 +557,8 @@ export default function PresentPage() {
           {stageMode === "awards"
             ? slideIndex === -1
               ? "시작"
+              : isFinalSlide
+              ? <span className="text-[#FFD600] font-black">FINAL</span>
               : `${String(slideIndex + 1).padStart(2, "0")}/${String(
                   results.length
                 ).padStart(2, "0")}`
@@ -556,6 +589,23 @@ export default function PresentPage() {
               }`}
             />
           ))}
+          {results.length > 0 && (
+            <button
+              key="final-standings-bar"
+              type="button"
+              title="종합 최종 순위"
+              onClick={() => {
+                setSlideIndex(results.length);
+                setRevealStage(0);
+                scrollToTopClean();
+              }}
+              className={`h-1.5 flex-[1.35] rounded-full transition-all ${
+                isFinalSlide
+                  ? "bg-[#FFD600] shadow-[0_0_14px_rgba(255,214,0,0.9)]"
+                  : "bg-[#FFD600]/30 hover:bg-[#FFD600]/60"
+              }`}
+            />
+          )}
         </div>
       )}
 
@@ -613,6 +663,44 @@ export default function PresentPage() {
               </p>
             </div>
           </motion.div>
+        ) : isFinalSlide ? (
+          <motion.div
+            key="final-standings-slide"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="space-y-3.5"
+            style={{ overflowAnchor: "none" }}
+          >
+            <div
+              className="relative overflow-hidden rounded-[20px] sm:rounded-[24px] bg-gradient-to-br from-[#3A2B00] via-[#1B1726] to-[#0B1C2E] px-4 py-3.5 sm:px-6 sm:py-5 border border-[#FFD600]/35 shadow-xl text-center"
+              style={{
+                boxShadow: "0 16px 42px -14px rgba(255, 214, 0, 0.35)",
+              }}
+            >
+              <div className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFD600] to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-1.5 font-display text-[10px] sm:text-[11px] font-black tracking-[0.16em] uppercase px-3 py-0.5 rounded-full bg-[#FFD600]/18 border border-[#FFD600]/45 text-[#FFE875] mb-1.5">
+                  <Trophy className="w-3 h-3" />
+                  GRAND FINALE · FINAL RANKING
+                </span>
+                <h2
+                  className="text-[18px] sm:text-2xl font-black text-white leading-snug break-keep"
+                  style={{ textShadow: "0 2px 14px rgba(0,0,0,0.45)" }}
+                >
+                  2026 SPLASH 종합 최종 순위 🏆
+                </h2>
+              </div>
+            </div>
+
+            <FinalStandingsView
+              key="final-standings-view"
+              results={results}
+              revealStage={revealStage}
+              large={true}
+            />
+          </motion.div>
         ) : currentResult ? (
           <motion.div
             key={currentResult.question.id}
@@ -665,7 +753,7 @@ export default function PresentPage() {
             </button>
 
             <div className="flex items-center gap-2">
-              {slideIndex === results.length - 1 && (
+              {isFinalSlide && (
                 <button
                   type="button"
                   onClick={() => {
@@ -685,8 +773,9 @@ export default function PresentPage() {
                 className="px-6 sm:px-8 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base hover:brightness-110 active:scale-95 transition-all shadow-[0_8px_28px_rgba(30,200,255,0.4)] flex items-center gap-1.5"
               >
                 {revealButtonLabel()}
-                {(isBoardSlide || revealStage >= 3) &&
-                  slideIndex < results.length - 1 && <ChevronRight className="w-4 h-4" />}
+                {!isFinalSlide && (isBoardSlide || revealStage >= 3) && (
+                  <ChevronRight className="w-4 h-4" />
+                )}
               </button>
             </div>
           </div>
