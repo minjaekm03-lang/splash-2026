@@ -175,7 +175,8 @@ export function buildStandingsSummaryPayload(
       liveCommentCount: live.total,
       liveCommentCountByMember: live.byMember,
       changedMembers: changedMembers.sort((a, b) => a.localeCompare(b, "ko")),
-      needsRefresh: changedMembers.length > 0,
+      needsRefresh:
+        changedMembers.length > 0 || live.total !== (stored.meta?.commentCount ?? 0),
     },
   };
 }
