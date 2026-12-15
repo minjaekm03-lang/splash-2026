@@ -2,11 +2,17 @@ import { PARTY_EVENT } from "@/lib/constants";
 import type { OverallStanding } from "@/lib/overallStandings";
 
 /**
- * 종합 메달 순위 PNG 저장.
+ * 종합 메달 순위 PNG 저장 — 2열 와이드 포스터형(1360px).
  *
  * 화면 DOM을 html2canvas 로 긁지 않고 롤링페이퍼 저장(`rollingPaperExport.ts`)과 같은 방식으로
  * 캔버스에 직접 다시 그린다. 그래야 Framer Motion 의 등장 애니메이션 중간 상태(투명도 0),
  * 투명 배경, 세로 스크롤 잘림이 이미지에 찍히지 않고 항상 같은 결과가 나온다.
+ *
+ * 가독성 개편(2026-12-15):
+ * - 문항별 메달 칩(Q1, Q2 …)은 그리지 않는다. 순위·이름·메달 개수·총점·한 줄 총평만 남긴다.
+ * - 순위표는 좌우 2열 카드로 13명을 위에서 아래로, 왼쪽 → 오른쪽 순서로 배치한다.
+ * - 공동 순위는 1, 1, 3 처럼 매기므로 두 공동 1위 카드 모두 골드 `1` 배지가 찍히고,
+ *   2위 단상은 공석(—)으로 남는다.
  */
 
 const FONT_FAMILY =
@@ -44,9 +50,9 @@ const PLACE_STYLE: Record<
   1 | 2 | 3,
   { gradient: [string, string, string]; accent: string; blockH: number }
 > = {
-  1: { gradient: ["#FFE875", "#FFD600", "#F59E0B"], accent: "#FFD600", blockH: 204 },
-  2: { gradient: ["#E4ECFF", "#B9C8E4", "#7487AD"], accent: "#CBD5E1", blockH: 152 },
-  3: { gradient: ["#FDBA74", "#EA8C44", "#9A4E1A"], accent: "#FB923C", blockH: 116 },
+  1: { gradient: ["#FFE875", "#FFD600", "#F59E0B"], accent: "#FFD600", blockH: 176 },
+  2: { gradient: ["#E4ECFF", "#B9C8E4", "#7487AD"], accent: "#CBD5E1", blockH: 132 },
+  3: { gradient: ["#FDBA74", "#EA8C44", "#9A4E1A"], accent: "#FB923C", blockH: 100 },
 };
 
 function roundRect(
@@ -115,43 +121,6 @@ function drawMedalDot(
   ctx.fill();
 }
 
-function drawPodiumCoin(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  place: 1 | 2 | 3
-) {
-  const style = PLACE_STYLE[place];
-  const grad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
-  grad.addColorStop(0, style.gradient[0]);
-  grad.addColorStop(0.6, style.gradient[1]);
-  grad.addColorStop(1, style.gradient[2]);
-
-  ctx.save();
-  ctx.shadowColor = `${style.accent}66`;
-  ctx.shadowBlur = 26;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255,255,255,0.42)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = "rgba(11,11,14,0.82)";
-  ctx.font = `900 ${Math.round(r * 0.98)}px ${FONT_FAMILY}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(String(place), cx, cy + 1);
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-}
-
 interface PodiumGroup {
   place: 1 | 2 | 3;
   members: OverallStanding[];
@@ -160,7 +129,7 @@ interface PodiumGroup {
 export interface FinalStandingsExportOptions {
   standings: OverallStanding[];
   countedQuestions: number;
-  /** 이름 → 한 줄 총평 (없으면 총평 박스를 그리지 않는다) */
+  /** 이름 → 한 줄 총평 (없으면 총평 줄을 그리지 않는다) */
   summaries?: Record<string, string>;
 }
 
@@ -199,6 +168,7 @@ export async function downloadFinalStandingsImage({
     await Promise.all([
       document.fonts.load(`800 16px ${FONT_FAMILY}`),
       document.fonts.load(`900 30px ${FONT_FAMILY}`),
+      document.fonts.load(`700 23px ${FONT_FAMILY}`),
       document.fonts.load(`900 84px ${FONT_FAMILY}`),
     ]);
     await document.fonts.ready;
@@ -206,8 +176,8 @@ export async function downloadFinalStandingsImage({
     /* 폰트를 못 받아오면 시스템 폰트로 그린다 */
   }
 
-  const WIDTH = 1080;
-  const PAD_X = 64;
+  const WIDTH = 1360;
+  const PAD_X = 56;
   const CONTENT_W = WIDTH - PAD_X * 2;
 
   const measureCanvas = document.createElement("canvas");
@@ -219,100 +189,63 @@ export async function downloadFinalStandingsImage({
     members: standings.filter((s) => s.rank === place),
   }));
 
-  // ---------- 1. 전체 메달 순위표 행별 높이 계산 ----------
-  const ROW_PAD_X = 22;
-  const ROW_PAD_Y = 18;
-  const RANK_BOX = 46;
-  const RANK_NAME_GAP = 16;
-  const CHIP_H = 30;
-  const CHIP_GAP = 8;
-  const CHIP_ROW_GAP = 10;
-  const SUMMARY_GAP_TOP = 10;
-  const SUMMARY_PAD_X = 16;
-  const SUMMARY_PAD_Y = 12;
-  const SUMMARY_LINE_H = 23;
-  const SUMMARY_ICON_W = 18;
+  // ---------- 1. 순위표 카드(2열) 높이 계산 ----------
+  const CARD_GAP_X = 18;
+  const CARD_GAP_Y = 16;
+  const CARD_W = (CONTENT_W - CARD_GAP_X) / 2;
+  const CARD_PAD = 24;
+  const RANK_BOX = 44;
+  const RANK_NAME_GAP = 14;
+  const MEDAL_FONT = `800 21px ${FONT_FAMILY}`;
+  const MEDAL_DOT_R = 9;
+  const MEDAL_DOT_TEXT_GAP = 8;
+  const MEDAL_ITEM_GAP = 20;
+  const SUMMARY_GAP_TOP = 12;
+  const SUMMARY_LINE_H = 33;
 
-  mCtx.font = `800 16px ${FONT_FAMILY}`;
-
-  const rows = standings.map((member) => {
-    const chips = member.details.map((d) => ({
-      medal: d.medal,
-      label: `Q${d.questionNumber}`,
-      width:
-        14 + Math.ceil(mCtx.measureText(`Q${d.questionNumber}`).width) + 12 + 11 + 14,
-    }));
-
-    const chipLines: (typeof chips)[] = [];
-    let line: typeof chips = [];
-    let lineW = 0;
-    const chipMaxW = CONTENT_W - ROW_PAD_X * 2;
-    for (const chip of chips) {
-      const next = lineW === 0 ? chip.width : lineW + CHIP_GAP + chip.width;
-      if (next > chipMaxW && line.length > 0) {
-        chipLines.push(line);
-        line = [chip];
-        lineW = chip.width;
-      } else {
-        line.push(chip);
-        lineW = next;
-      }
-    }
-    if (line.length > 0) chipLines.push(line);
-
-    const chipsH =
-      chipLines.length > 0
-        ? 12 + chipLines.length * CHIP_H + (chipLines.length - 1) * CHIP_ROW_GAP
-        : 0;
-
-    // 한 줄 총평: 카드 폭에 맞춰 최대 2줄까지만 (화면과 같은 규칙)
+  const cards = standings.map((member) => {
     const summaryText = (summaries?.[member.name] || "").trim();
     let summaryLines: string[] = [];
     if (summaryText) {
-      mCtx.font = `700 17px ${FONT_FAMILY}`;
-      summaryLines = wrapText(
-        mCtx,
-        summaryText,
-        CONTENT_W - ROW_PAD_X * 2 - SUMMARY_PAD_X * 2 - SUMMARY_ICON_W,
-        2
-      );
+      mCtx.font = `700 23px ${FONT_FAMILY}`;
+      summaryLines = wrapText(mCtx, summaryText, CARD_W - CARD_PAD * 2, 2);
     }
-    const summaryH =
-      summaryLines.length > 0
-        ? SUMMARY_GAP_TOP +
-          SUMMARY_PAD_Y * 2 +
-          summaryLines.length * SUMMARY_LINE_H
-        : 0;
-
-    return {
-      member,
-      chipLines,
-      chipsH,
-      summaryLines,
-      height: ROW_PAD_Y * 2 + RANK_BOX + chipsH + summaryH,
-    };
+    const height =
+      CARD_PAD * 2 +
+      RANK_BOX +
+      (summaryLines.length > 0
+        ? SUMMARY_GAP_TOP + summaryLines.length * SUMMARY_LINE_H
+        : 0);
+    return { member, summaryLines, height };
   });
 
-  const ROW_GAP = 10;
-  const LEADERBOARD_HEADER_H = 58;
+  // 좌 → 우 순서로 채운다: 1위 김민재(좌) · 1위 원지영(우) · 3위 임굉건(좌) …
+  const gridRows: { left?: (typeof cards)[number]; right?: (typeof cards)[number] }[] =
+    [];
+  for (let i = 0; i < cards.length; i += 2) {
+    gridRows.push({ left: cards[i], right: cards[i + 1] });
+  }
 
   // ---------- 2. 단상 칼럼 높이 계산 ----------
   const COL_GAP = 24;
   const COL_W = (CONTENT_W - COL_GAP * 2) / 3;
   const colX = [PAD_X, PAD_X + COL_W + COL_GAP, PAD_X + (COL_W + COL_GAP) * 2];
-  const COIN_R = 30;
-  const COLUMN_GAP_TO_BLOCK = 24;
+  const COLUMN_GAP_TO_BLOCK = 22;
+  const TIE_BADGE_H = 32;
+  const TIE_BADGE_GAP = 10;
+  const POINTS_GAP = 12;
+  const POINTS_H = 34;
 
   const columns = groups.map((group, i) => {
     const names = group.members.map((m) => m.name);
     const tied = group.members.length > 1;
     const nameFontSize = tied
       ? names.length >= 3
-        ? 24
-        : 28
+        ? 26
+        : 30
       : group.place === 1
-      ? 36
-      : 31;
+      ? 38
+      : 33;
     const lineH = Math.round(nameFontSize * 1.3);
 
     // 이름이 칸을 넘으면 글자를 줄여 한 줄에 맞춘다
@@ -321,21 +254,15 @@ export async function downloadFinalStandingsImage({
     for (const name of names) {
       const w = mCtx.measureText(name).width;
       if (w > COL_W - 16) {
-        fittedNameSize = Math.max(
-          16,
-          Math.floor((nameFontSize * (COL_W - 16)) / w)
-        );
+        fittedNameSize = Math.max(16, Math.floor((nameFontSize * (COL_W - 16)) / w));
         mCtx.font = `900 ${fittedNameSize}px ${FONT_FAMILY}`;
       }
     }
 
     const nameBlockH = Math.max(names.length, 1) * lineH;
-    const contentH =
-      COIN_R * 2 +
-      10 +
-      (tied ? 44 : 0) +
-      nameBlockH +
-      (names.length > 0 ? 46 + (tied ? 0 : 30) : 0);
+    const contentH = names.length
+      ? (tied ? TIE_BADGE_H + TIE_BADGE_GAP : 0) + nameBlockH + POINTS_GAP + POINTS_H
+      : 34 + 30; // 공석(—) + '공석 · 공동 1위 2명' 캡션
 
     return {
       group,
@@ -350,18 +277,22 @@ export async function downloadFinalStandingsImage({
   });
 
   // ---------- 3. 세로 배치 계산 ----------
-  const HEADER_H = 306;
+  const HEADER_H = 300;
   const PODIUM_TOP = HEADER_H + 26;
   const maxStackH = Math.max(
     ...columns.map((c) => c.contentH + COLUMN_GAP_TO_BLOCK + c.blockH)
   );
   const PODIUM_BASELINE = PODIUM_TOP + maxStackH; // 단상 블록 바닥
-  const LEADERBOARD_TOP = PODIUM_BASELINE + 62;
+  const LEADERBOARD_TOP = PODIUM_BASELINE + 58;
+  const LEADERBOARD_HEADER_H = 56;
   const ROWS_TOP = LEADERBOARD_TOP + LEADERBOARD_HEADER_H;
 
-  const rowsTotal =
-    rows.reduce((sum, r) => sum + r.height, 0) + ROW_GAP * Math.max(rows.length - 1, 0);
-  const FOOTER_TOP = ROWS_TOP + rowsTotal + 44;
+  const gridRowsTotal =
+    gridRows.reduce(
+      (sum, row) => sum + Math.max(row.left?.height ?? 0, row.right?.height ?? 0),
+      0
+    ) + CARD_GAP_Y * Math.max(gridRows.length - 1, 0);
+  const FOOTER_TOP = ROWS_TOP + gridRowsTotal + 44;
   const HEIGHT = FOOTER_TOP + 112;
 
   // iOS 사파리 캔버스 면적 한계(약 16.7M px) 아래로 안전하게 맞춘다
@@ -380,7 +311,7 @@ export async function downloadFinalStandingsImage({
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
 
-  // ---------- 3. 다크 옵시디언 배경 ----------
+  // ---------- 4. 다크 옵시디언 배경 ----------
   const bg = ctx.createLinearGradient(0, 0, 0, HEIGHT);
   bg.addColorStop(0, COLORS.surfaceTop);
   bg.addColorStop(0.18, COLORS.surface);
@@ -404,14 +335,7 @@ export async function downloadFinalStandingsImage({
   }
 
   // 골드 스포트라이트
-  const spotlight = ctx.createRadialGradient(
-    WIDTH / 2,
-    -90,
-    40,
-    WIDTH / 2,
-    -90,
-    680
-  );
+  const spotlight = ctx.createRadialGradient(WIDTH / 2, -90, 40, WIDTH / 2, -90, 760);
   spotlight.addColorStop(0, "rgba(255,214,0,0.22)");
   spotlight.addColorStop(1, "rgba(255,214,0,0)");
   ctx.fillStyle = spotlight;
@@ -438,7 +362,7 @@ export async function downloadFinalStandingsImage({
   ctx.fillStyle = strip;
   ctx.fillRect(0, 0, WIDTH, 10);
 
-  // ---------- 4. 헤더 ----------
+  // ---------- 5. 헤더 ----------
   ctx.font = `800 18px ${FONT_FAMILY}`;
   const badgeText = "2026 SPLASH · GRAND FINALE";
   const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 44;
@@ -448,20 +372,20 @@ export async function downloadFinalStandingsImage({
   ctx.fillText(badgeText, PAD_X + 22, 86);
 
   ctx.fillStyle = COLORS.text;
-  ctx.font = `900 80px ${FONT_FAMILY}`;
-  ctx.fillText("종합 메달 순위", PAD_X, 196);
+  ctx.font = `900 84px ${FONT_FAMILY}`;
+  ctx.fillText("종합 메달 순위", PAD_X, 198);
 
   ctx.font = `700 23px ${FONT_FAMILY}`;
   ctx.fillStyle = COLORS.textDim;
   ctx.fillText(
     `Q1–Q${countedQuestions} 종합 집계  ·  금 3점  ·  은 2점  ·  동 1점`,
     PAD_X,
-    240
+    242
   );
 
   // 오른쪽 이벤트 정보
   ctx.textAlign = "right";
-  ctx.font = `800 20px ${FONT_FAMILY}`;
+  ctx.font = `800 21px ${FONT_FAMILY}`;
   ctx.fillStyle = COLORS.cyan;
   ctx.fillText(PARTY_EVENT.venueName, WIDTH - PAD_X, 86);
   ctx.font = `700 18px ${FONT_FAMILY}`;
@@ -478,11 +402,12 @@ export async function downloadFinalStandingsImage({
   ctx.strokeStyle = "rgba(255,255,255,0.12)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(PAD_X, 270);
-  ctx.lineTo(WIDTH - PAD_X, 270);
+  ctx.moveTo(PAD_X, 272);
+  ctx.lineTo(WIDTH - PAD_X, 272);
   ctx.stroke();
 
-  // ---------- 5. 단상 ----------
+  // ---------- 6. 단상 ----------
+  const firstPlaceCount = groups[0].members.length;
   for (const column of columns) {
     const { group, x, names, tied, nameFontSize, lineH, contentH, blockH } = column;
     const place = group.place;
@@ -514,93 +439,73 @@ export async function downloadFinalStandingsImage({
     strokeRoundRect(ctx, x, blockTop, COL_W, style.blockH, 18, "rgba(255,255,255,0.3)", 1.5);
 
     ctx.textAlign = "center";
-    ctx.font = `900 66px ${FONT_FAMILY}`;
+    ctx.font = `900 62px ${FONT_FAMILY}`;
     ctx.fillStyle = "rgba(11,11,14,0.78)";
-    ctx.fillText(String(place), x + COL_W / 2, blockTop + style.blockH / 2 + 18);
-    ctx.font = `900 17px ${FONT_FAMILY}`;
+    ctx.fillText(String(place), x + COL_W / 2, blockTop + style.blockH / 2 + 16);
+    ctx.font = `900 16px ${FONT_FAMILY}`;
     ctx.fillStyle = "rgba(11,11,14,0.55)";
-    ctx.fillText(PLACE_LABEL[place], x + COL_W / 2, blockTop + style.blockH / 2 + 46);
+    ctx.fillText(PLACE_LABEL[place], x + COL_W / 2, blockTop + style.blockH / 2 + 42);
     ctx.textAlign = "left";
 
-    // 블록 위 내용(코인 → 공동 배지 → 이름 → 점수 → 메달)을 위에서 아래로 그린다
+    // 블록 위 내용(공동 배지 → 이름 → 점수)을 위에서 아래로 그린다
     const centerX = x + COL_W / 2;
     let cursor = blockTop - COLUMN_GAP_TO_BLOCK - contentH;
 
-    const single = group.members[0];
-
-    // 코인
-    drawPodiumCoin(ctx, centerX, cursor + COIN_R, COIN_R, place);
-    cursor += COIN_R * 2 + 10;
-
-    // 공동 순위 배지
+    // 공동 순위 배지 (예: 1위 김민재·원지영 → 공동 1위 · 2명, 2위 단상은 공석)
     if (tied) {
       const tieText = `공동 ${place}위 · ${group.members.length}명`;
-      ctx.font = `800 16px ${FONT_FAMILY}`;
-      const tieW = Math.ceil(ctx.measureText(tieText).width) + 26;
-      fillRoundRect(ctx, centerX - tieW / 2, cursor, tieW, 30, 15, `${style.accent}22`);
+      ctx.font = `800 17px ${FONT_FAMILY}`;
+      const tieW = Math.ceil(ctx.measureText(tieText).width) + 30;
+      fillRoundRect(ctx, centerX - tieW / 2, cursor, tieW, TIE_BADGE_H, 16, `${style.accent}22`);
       strokeRoundRect(
         ctx,
         centerX - tieW / 2,
         cursor,
         tieW,
-        30,
-        15,
+        TIE_BADGE_H,
+        16,
         `${style.accent}66`,
-        1.2
+        1.4
       );
       ctx.fillStyle = style.accent;
       ctx.textAlign = "center";
-      ctx.fillText(tieText, centerX, cursor + 20);
+      ctx.fillText(tieText, centerX, cursor + 22);
       ctx.textAlign = "left";
-      cursor += 30 + 14;
+      cursor += TIE_BADGE_H + TIE_BADGE_GAP;
     }
 
-    // 이름
-    ctx.font = `900 ${nameFontSize}px ${FONT_FAMILY}`;
+    // 이름 (공석이면 —) — 공동 1위가 둘이면 2위 단상은 비워 둔다
     ctx.textAlign = "center";
-    ctx.fillStyle = names.length > 0 ? COLORS.text : COLORS.textFaint;
-    const nameLines = names.length > 0 ? names : ["—"];
-    for (const name of nameLines) {
-      ctx.fillText(name, centerX, cursor + Math.round(nameFontSize * 0.94));
-      cursor += lineH;
+    if (names.length > 0) {
+      ctx.font = `900 ${nameFontSize}px ${FONT_FAMILY}`;
+      ctx.fillStyle = COLORS.text;
+      for (const name of names) {
+        ctx.fillText(name, centerX, cursor + Math.round(nameFontSize * 0.92));
+        cursor += lineH;
+      }
+    } else {
+      ctx.font = `900 44px ${FONT_FAMILY}`;
+      ctx.fillStyle = "#A1A1AA";
+      ctx.fillText("—", centerX, cursor + 32);
+      ctx.font = `800 16px ${FONT_FAMILY}`;
+      ctx.fillStyle = "#71717A";
+      ctx.fillText(
+        place === 2 ? `공석 · 공동 1위 ${firstPlaceCount}명` : "공석",
+        centerX,
+        cursor + 58
+      );
+      cursor += 64;
     }
     ctx.textAlign = "left";
 
-    if (single) {
-      // 점수
-      cursor += 2;
-      ctx.font = `900 32px ${FONT_FAMILY}`;
+    // 점수 — 공동 순위는 같은 점수라 대표값 하나만 보여 준다
+    const lead = group.members[0];
+    if (lead) {
+      ctx.font = `900 34px ${FONT_FAMILY}`;
       ctx.fillStyle = style.accent;
       ctx.textAlign = "center";
-      ctx.fillText(`${single.points}점`, centerX, cursor + 30);
+      ctx.fillText(`${lead.points}점`, centerX, cursor + POINTS_GAP + 26);
       ctx.textAlign = "left";
-      cursor += 44;
-
-      // 메달 개수(공동일 때는 이름만 보여 점수와 겹치지 않게 한다)
-      if (!tied) {
-        const stats = ([1, 2, 3] as const).map((medal) => ({
-          medal,
-          count:
-            medal === 1 ? single.gold : medal === 2 ? single.silver : single.bronze,
-        }));
-        ctx.font = `800 18px ${FONT_FAMILY}`;
-        const parts = stats.map((s) => ({
-          ...s,
-          textW: Math.ceil(ctx.measureText(String(s.count)).width),
-        }));
-        const totalW =
-          parts.reduce((sum, p) => sum + 18 + 7 + p.textW, 0) +
-          (parts.length - 1) * 16;
-        let dotX = centerX - totalW / 2 + 9;
-        for (const p of parts) {
-          drawMedalDot(ctx, dotX, cursor + 9, 9, p.medal);
-          ctx.fillStyle = COLORS.textDim;
-          ctx.textAlign = "left";
-          ctx.fillText(String(p.count), dotX + 9 + 7, cursor + 16);
-          dotX += 18 + 7 + p.textW + 16;
-        }
-        ctx.textAlign = "left";
-      }
     }
   }
 
@@ -612,8 +517,8 @@ export async function downloadFinalStandingsImage({
   ctx.lineTo(WIDTH - PAD_X, PODIUM_BASELINE + 2);
   ctx.stroke();
 
-  // ---------- 6. 전체 메달 순위표 ----------
-  ctx.font = `900 22px ${FONT_FAMILY}`;
+  // ---------- 7. 전체 메달 순위표 (2열 카드) ----------
+  ctx.font = `900 24px ${FONT_FAMILY}`;
   ctx.fillStyle = COLORS.textSoft;
   ctx.fillText("전체 메달 순위표", PAD_X, LEADERBOARD_TOP + 26);
 
@@ -624,149 +529,17 @@ export async function downloadFinalStandingsImage({
   ctx.textAlign = "left";
 
   let rowY = ROWS_TOP;
-  for (const row of rows) {
-    const member = row.member;
-    const isTop1 = member.rank === 1;
-    const isTop2 = member.rank === 2;
-    const isTop3 = member.rank === 3;
+  for (const gridRow of gridRows) {
+    const rowH = Math.max(gridRow.left?.height ?? 0, gridRow.right?.height ?? 0);
 
-    const rowFill = isTop1
-      ? "rgba(255,214,0,0.075)"
-      : isTop2
-      ? "rgba(255,255,255,0.05)"
-      : isTop3
-      ? "rgba(251,146,60,0.06)"
-      : "rgba(255,255,255,0.025)";
-    const rowStroke = isTop1
-      ? "rgba(255,214,0,0.3)"
-      : isTop2
-      ? "rgba(255,255,255,0.14)"
-      : isTop3
-      ? "rgba(251,146,60,0.22)"
-      : "rgba(255,255,255,0.06)";
+    gridRow.left && drawCard(ctx, gridRow.left, PAD_X, rowY, CARD_W, rowH);
+    gridRow.right &&
+      drawCard(ctx, gridRow.right, PAD_X + CARD_W + CARD_GAP_X, rowY, CARD_W, rowH);
 
-    fillRoundRect(ctx, PAD_X, rowY, CONTENT_W, row.height, 20, rowFill);
-    strokeRoundRect(ctx, PAD_X, rowY, CONTENT_W, row.height, 20, rowStroke, 1.5);
-
-    // 순위 배지
-    const badgeX = PAD_X + ROW_PAD_X;
-    const badgeY = rowY + ROW_PAD_Y;
-    const badgeFill = isTop1
-      ? COLORS.gold
-      : isTop2
-      ? COLORS.silver
-      : isTop3
-      ? COLORS.bronze
-      : "rgba(255,255,255,0.06)";
-    fillRoundRect(ctx, badgeX, badgeY, RANK_BOX, RANK_BOX, 14, badgeFill);
-    ctx.font = `900 24px ${FONT_FAMILY}`;
-    ctx.fillStyle =
-      isTop1 || isTop2 || isTop3 ? "rgba(11,11,14,0.85)" : COLORS.textDim;
-    ctx.textAlign = "center";
-    ctx.fillText(String(member.rank), badgeX + RANK_BOX / 2, badgeY + 32);
-    ctx.textAlign = "left";
-
-    // 멤버 고유 색 점 + 이름
-    const nameX = badgeX + RANK_BOX + RANK_NAME_GAP;
-    const nameBaseline = badgeY + 32;
-    ctx.beginPath();
-    ctx.arc(nameX + 5, nameBaseline - 9, 5, 0, Math.PI * 2);
-    ctx.fillStyle = memberAccent(member.card_theme);
-    ctx.fill();
-
-    ctx.font = `900 ${isTop1 ? 32 : 29}px ${FONT_FAMILY}`;
-    ctx.fillStyle = isTop1 ? COLORS.text : "#F4F4F5";
-    ctx.fillText(member.name, nameX + 18, nameBaseline);
-
-    // 오른쪽: 점수
-    const rightX = PAD_X + CONTENT_W - ROW_PAD_X;
-    ctx.textAlign = "right";
-    ctx.font = `900 ${isTop1 ? 34 : 30}px ${FONT_FAMILY}`;
-    ctx.fillStyle = isTop1 ? COLORS.gold : COLORS.text;
-    ctx.fillText(`${member.points}점`, rightX, nameBaseline);
-
-    // 메달 개수 (점수 왼쪽)
-    ctx.font = `800 21px ${FONT_FAMILY}`;
-    const medalStats = ([1, 2, 3] as const).map((medal) => ({
-      medal,
-      count: medal === 1 ? member.gold : medal === 2 ? member.silver : member.bronze,
-    }));
-    const medalGroupW = medalStats.map(
-      (s) => 9 + 8 + Math.ceil(ctx.measureText(String(s.count)).width)
-    );
-    const medalTotalW =
-      medalGroupW.reduce((a, b) => a + b, 0) + 22 * (medalStats.length - 1);
-    let medalX = rightX - 78 - medalTotalW; // 점수 폭 자리(78)를 비워 둔다
-    for (let m = 0; m < medalStats.length; m++) {
-      const s = medalStats[m];
-      drawMedalDot(ctx, medalX + 9, nameBaseline - 8, 9, s.medal);
-      ctx.fillStyle = s.count > 0 ? COLORS.textSoft : COLORS.textFaint;
-      ctx.textAlign = "left";
-      ctx.fillText(String(s.count), medalX + 9 + 8, nameBaseline);
-      medalX += medalGroupW[m] + 22;
-    }
-    ctx.textAlign = "left";
-
-    // 부문별 메달 칩
-    let chipY = rowY + ROW_PAD_Y + RANK_BOX + 12;
-    for (const line of row.chipLines) {
-      let chipX = badgeX;
-      for (const chip of line) {
-        fillRoundRect(ctx, chipX, chipY, chip.width, CHIP_H, 15, "rgba(255,255,255,0.045)");
-        strokeRoundRect(
-          ctx,
-          chipX,
-          chipY,
-          chip.width,
-          CHIP_H,
-          15,
-          "rgba(255,255,255,0.08)",
-          1
-        );
-        ctx.font = `800 16px ${FONT_FAMILY}`;
-        ctx.fillStyle = COLORS.textSoft;
-        ctx.fillText(chip.label, chipX + 14, chipY + 21);
-        drawMedalDot(ctx, chipX + chip.width - 14 - 5.5, chipY + CHIP_H / 2, 5.5, chip.medal);
-        chipX += chip.width + CHIP_GAP;
-      }
-      chipY += CHIP_H + CHIP_ROW_GAP;
-    }
-
-    // 한 줄 총평 박스
-    if (row.summaryLines.length > 0) {
-      const boxX = badgeX;
-      const boxW = CONTENT_W - ROW_PAD_X * 2;
-      const boxY = rowY + ROW_PAD_Y + RANK_BOX + row.chipsH;
-      const boxH = SUMMARY_PAD_Y * 2 + row.summaryLines.length * SUMMARY_LINE_H;
-      fillRoundRect(ctx, boxX, boxY, boxW, boxH, 14, "rgba(0,0,0,0.34)");
-      strokeRoundRect(ctx, boxX, boxY, boxW, boxH, 14, "rgba(255,255,255,0.07)", 1);
-
-      ctx.beginPath();
-      ctx.arc(
-        boxX + SUMMARY_PAD_X + 4,
-        boxY + SUMMARY_PAD_Y + SUMMARY_LINE_H / 2,
-        4,
-        0,
-        Math.PI * 2
-      );
-      ctx.fillStyle = memberAccent(member.card_theme);
-      ctx.fill();
-
-      ctx.font = `700 17px ${FONT_FAMILY}`;
-      ctx.fillStyle = COLORS.textSoft;
-      row.summaryLines.forEach((line, idx) => {
-        ctx.fillText(
-          line,
-          boxX + SUMMARY_PAD_X + SUMMARY_ICON_W,
-          boxY + SUMMARY_PAD_Y + SUMMARY_LINE_H * idx + 17
-        );
-      });
-    }
-
-    rowY += row.height + ROW_GAP;
+    rowY += rowH + CARD_GAP_Y;
   }
 
-  // ---------- 7. 푸터 ----------
+  // ---------- 8. 푸터 ----------
   ctx.strokeStyle = "rgba(255,255,255,0.09)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -789,9 +562,115 @@ export async function downloadFinalStandingsImage({
   );
   ctx.textAlign = "left";
 
-  // ---------- 8. PNG 저장 ----------
+  // ---------- 9. PNG 저장 ----------
   const blob = await canvasToPngBlob(canvas);
   savePngBlob(blob, "2026-splash-final-standings.png");
+}
+
+/** 순위표 카드 한 장 — 순위 배지 · 이름 · 메달 개수 · 총점 · 한 줄 총평(칩 박스 없이). */
+function drawCard(
+  ctx: CanvasRenderingContext2D,
+  card: { member: OverallStanding; summaryLines: string[] },
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  const { member, summaryLines } = card;
+  const isTop1 = member.rank === 1;
+  const isTop2 = member.rank === 2;
+  const isTop3 = member.rank === 3;
+
+  const cardFill = isTop1
+    ? "rgba(255,214,0,0.075)"
+    : isTop2
+    ? "rgba(255,255,255,0.05)"
+    : isTop3
+    ? "rgba(251,146,60,0.06)"
+    : "rgba(255,255,255,0.025)";
+  const cardStroke = isTop1
+    ? "rgba(255,214,0,0.3)"
+    : isTop2
+    ? "rgba(255,255,255,0.14)"
+    : isTop3
+    ? "rgba(251,146,60,0.22)"
+    : "rgba(255,255,255,0.06)";
+
+  fillRoundRect(ctx, x, y, w, h, 20, cardFill);
+  strokeRoundRect(ctx, x, y, w, h, 20, cardStroke, 1.5);
+
+  const CARD_PAD = 24;
+  const RANK_BOX = 44;
+
+  // 순위 배지 — 공동 1위는 두 카드 모두 `1` + 골드
+  const badgeX = x + CARD_PAD;
+  const badgeY = y + CARD_PAD;
+  const badgeFill = isTop1
+    ? COLORS.gold
+    : isTop2
+    ? COLORS.silver
+    : isTop3
+    ? COLORS.bronze
+    : "rgba(255,255,255,0.06)";
+  fillRoundRect(ctx, badgeX, badgeY, RANK_BOX, RANK_BOX, 13, badgeFill);
+  ctx.font = `900 23px ${FONT_FAMILY}`;
+  ctx.fillStyle = isTop1 || isTop2 || isTop3 ? "rgba(11,11,14,0.85)" : COLORS.textDim;
+  ctx.textAlign = "center";
+  ctx.fillText(String(member.rank), badgeX + RANK_BOX / 2, badgeY + 30);
+  ctx.textAlign = "left";
+
+  // 멤버 고유 색 점 + 이름
+  const nameX = badgeX + RANK_BOX + 14;
+  const nameBaseline = badgeY + 30;
+  ctx.beginPath();
+  ctx.arc(nameX + 5, nameBaseline - 9, 5, 0, Math.PI * 2);
+  ctx.fillStyle = memberAccent(member.card_theme);
+  ctx.fill();
+
+  ctx.font = `900 ${isTop1 ? 30 : 28}px ${FONT_FAMILY}`;
+  ctx.fillStyle = isTop1 ? COLORS.text : "#F4F4F5";
+  ctx.fillText(member.name, nameX + 18, nameBaseline);
+
+  // 오른쪽: 총점
+  const rightX = x + w - CARD_PAD;
+  const pointsText = `${member.points}점`;
+  ctx.font = `900 30px ${FONT_FAMILY}`;
+  const pointsW = ctx.measureText(pointsText).width;
+  ctx.textAlign = "right";
+  ctx.fillStyle = isTop1 ? COLORS.gold : COLORS.text;
+  ctx.fillText(pointsText, rightX, nameBaseline);
+
+  // 메달 개수 (총점 왼쪽)
+  ctx.font = `800 21px ${FONT_FAMILY}`;
+  const medalStats = ([1, 2, 3] as const).map((medal) => ({
+    medal,
+    count: medal === 1 ? member.gold : medal === 2 ? member.silver : member.bronze,
+  }));
+  const medalItemW = medalStats.map(
+    (s) => 9 + 8 + Math.ceil(ctx.measureText(String(s.count)).width)
+  );
+  const medalTotalW =
+    medalItemW.reduce((a, b) => a + b, 0) + 20 * (medalStats.length - 1);
+  let medalX = rightX - pointsW - 20 - medalTotalW;
+  for (let m = 0; m < medalStats.length; m++) {
+    const s = medalStats[m];
+    drawMedalDot(ctx, medalX + 9, nameBaseline - 8, 9, s.medal);
+    ctx.fillStyle = s.count > 0 ? COLORS.textSoft : COLORS.textFaint;
+    ctx.textAlign = "left";
+    ctx.fillText(String(s.count), medalX + 9 + 8, nameBaseline);
+    medalX += medalItemW[m] + 20;
+  }
+  ctx.textAlign = "left";
+
+  // 한 줄 총평 — 칩 박스 없이 시원하게 (최대 2줄)
+  if (summaryLines.length > 0) {
+    const summaryTop = y + CARD_PAD + RANK_BOX + 12;
+    ctx.font = `700 23px ${FONT_FAMILY}`;
+    ctx.fillStyle = COLORS.textSoft;
+    summaryLines.forEach((line, idx) => {
+      ctx.fillText(line, x + CARD_PAD, summaryTop + 33 * idx + 24);
+    });
+  }
 }
 
 function memberAccent(themeIndex: number): string {
