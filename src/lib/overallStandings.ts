@@ -47,96 +47,374 @@ const MEDAL_POINTS: Record<1 | 2 | 3, number> = {
   3: 1,
 };
 
-/** 질문 태그/순번별 자연스러운 한국어 한 줄 키워드 */
-const TAG_PHRASE_MAP: Record<string, string> = {
-  "FIRST IMPRESSION": "강렬한 첫인상",
-  "PLOT TWIST": "반전 매력",
-  "HOT ISSUE": "유튜브 논란(?) 예약",
-  "TRAVEL MATE": "최고의 여행 메이트",
-  "OTHER LIFE": "살아보고 싶은 인생",
-  "OFF THE LANE": "수영 외 딴짓(?) 만렙",
-  "CASTING CALL": "찰떡 닮은꼴 캐릭터",
-  "BEST SWIM FIT": "넘사벽 수영복 핏",
-  "POOL MANNER": "완벽한 수영장 매너",
-  "GAP CHARM": "연애 온도차 끝판왕",
-  "2027 CLOSER": "내년 더 친해지고 싶은 멤버",
-};
-
-const ORDER_PHRASE_FALLBACK: Record<number, string> = {
-  1: "강렬한 첫인상",
-  2: "반전 매력",
-  3: "유튜브 논란(?) 예약",
-  4: "최고의 여행 메이트",
-  5: "살아보고 싶은 인생",
-  6: "수영 외 딴짓(?) 만렙",
-  7: "찰떡 닮은꼴 캐릭터",
-  8: "넘사벽 수영복 핏",
-  9: "완벽한 수영장 매너",
-  10: "연애 온도차 끝판왕",
-  11: "내년 더 친해지고 싶은 멤버",
-};
-
-function getAwardPhrase(tag: string, questionNumber: number): string {
-  const normalized = (tag || "").trim().toUpperCase();
-  if (normalized && TAG_PHRASE_MAP[normalized]) {
-    return TAG_PHRASE_MAP[normalized];
-  }
-  return ORDER_PHRASE_FALLBACK[questionNumber] || `Q${questionNumber} 부문`;
+interface AwardMeta {
+  /** 명사구 (예: "강렬한 첫인상") */
+  clause: string;
+  /** 관형절 (예: "강렬한 첫인상을 남긴") */
+  modifier: string;
+  /** 대표 칭호 (예: "존재감 확실한 첫인상 강자") */
+  role: string;
 }
 
-function cleanReasonSnippet(raw: string): string {
-  const oneLine = raw.replace(/\s+/g, " ").trim();
-  if (!oneLine) return "";
-  if (oneLine.length <= 34) return oneLine;
-  return `${oneLine.slice(0, 33).trimEnd()}…`;
+const TAG_META_MAP: Record<string, AwardMeta> = {
+  "FIRST IMPRESSION": {
+    clause: "강렬한 첫인상",
+    modifier: "첫 만남부터 확실한 존재감을 남긴",
+    role: "모임 대표 첫인상 강자",
+  },
+  "PLOT TWIST": {
+    clause: "예상 밖 반전 매력",
+    modifier: "알고 지낼수록 새로운 면모가 드러나는",
+    role: "볼수록 빠져드는 반전 매력캐",
+  },
+  "HOT ISSUE": {
+    clause: "유튜브 논란(?) 예약",
+    modifier: "어디로 튈지 모르는 화제성을 지닌",
+    role: "모임 공식 화제 메이커",
+  },
+  "TRAVEL MATE": {
+    clause: "최고의 여행 메이트",
+    modifier: "어디든 믿고 함께 떠나고 싶은",
+    role: "모두가 탐내는 여행 메이트",
+  },
+  "OTHER LIFE": {
+    clause: "부러운 워너비 라이프",
+    modifier: "누구나 한 번쯤 살아보고 싶어 하는",
+    role: "모임 공식 워너비",
+  },
+  "OFF THE LANE": {
+    clause: "수영장 밖 딴짓(?) 매력",
+    modifier: "수영만큼이나 다채로운 관심사를 지닌",
+    role: "자유영혼 매력캐",
+  },
+  "CASTING CALL": {
+    clause: "찰떡 닮은꼴 캐릭터",
+    modifier: "독보적인 캐릭터 싱크로율을 자랑하는",
+    role: "모임 공식 씬스틸러",
+  },
+  "BEST SWIM FIT": {
+    clause: "완벽한 수영복 핏",
+    modifier: "수영복과의 찰떡 조화로움을 뽐내는",
+    role: "수영장 베스트 드레서",
+  },
+  "POOL MANNER": {
+    clause: "모범적인 수영장 매너",
+    modifier: "세심한 배려와 깔끔한 태도로 신뢰받는",
+    role: "수영장 매너 끝판왕",
+  },
+  "GAP CHARM": {
+    clause: "반전 연애 온도차",
+    modifier: "평소와는 또 다른 설레는 반전이 기대되는",
+    role: "심쿵 갭차이 주인공",
+  },
+  "2027 CLOSER": {
+    clause: "내년 더 친해지고 싶은 매력",
+    modifier: "내년 한 해 더 가까워지고 싶은",
+    role: "2027 최애 예약 멤버",
+  },
+};
+
+const ORDER_TAG_FALLBACK: Record<number, string> = {
+  1: "FIRST IMPRESSION",
+  2: "PLOT TWIST",
+  3: "HOT ISSUE",
+  4: "TRAVEL MATE",
+  5: "OTHER LIFE",
+  6: "OFF THE LANE",
+  7: "CASTING CALL",
+  8: "BEST SWIM FIT",
+  9: "POOL MANNER",
+  10: "GAP CHARM",
+  11: "2027 CLOSER",
+};
+
+function getAwardMeta(tag: string, questionNumber: number): AwardMeta {
+  const normalized = (tag || "").trim().toUpperCase();
+  if (normalized && TAG_META_MAP[normalized]) {
+    return TAG_META_MAP[normalized];
+  }
+  const fallbackTag = ORDER_TAG_FALLBACK[questionNumber];
+  if (fallbackTag && TAG_META_MAP[fallbackTag]) {
+    return TAG_META_MAP[fallbackTag];
+  }
+  return {
+    clause: `Q${questionNumber} 수상`,
+    modifier: "모임원들의 뜨거운 지지를 받은",
+    role: "2026 SPLASH 핵심 멤버",
+  };
+}
+
+/** 한글 마지막 글자의 받침 여부 판별 (괄호/기호 제외) */
+function hasBatchim(word: string): boolean {
+  const cleaned = word.replace(/[^가-힣]/g, "");
+  if (!cleaned) return false;
+  const code = cleaned.charCodeAt(cleaned.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+
+function josa(word: string, withBatchim: string, withoutBatchim: string): string {
+  return `${word}${hasBatchim(word) ? withBatchim : withoutBatchim}`;
+}
+
+interface ReasonVibe {
+  /** 문장 앞머리에 붙는 부사구 (예: "유쾌한 에너지로") */
+  lead: string;
+  /** 명사 앞 수식구 (예: "유쾌한 에너지의") */
+  adj: string;
+  keywords: string[];
+}
+
+/** 투표 이유들 속에 반복되는 분위기·키워드를 종합해 자연스러운 색깔을 입힌다 */
+const REASON_VIBES: readonly ReasonVibe[] = [
+  {
+    lead: "유쾌한 입담과 에너지로",
+    adj: "유쾌한 에너지의",
+    keywords: [
+      "웃",
+      "재밌",
+      "재미",
+      "유쾌",
+      "드립",
+      "개그",
+      "예능",
+      "텐션",
+      "입담",
+      "유머",
+      "장난",
+      "ㅋㅋ",
+      "빵",
+    ],
+  },
+  {
+    lead: "따뜻한 배려와 친근함으로",
+    adj: "다정하고 배려 깊은",
+    keywords: [
+      "친절",
+      "배려",
+      "다정",
+      "따뜻",
+      "착",
+      "매너",
+      "잘 챙",
+      "챙겨",
+      "편하",
+      "편안",
+      "스윗",
+      "상냥",
+      "부드",
+    ],
+  },
+  {
+    lead: "눈길을 끄는 비주얼과 센스로",
+    adj: "센스 넘치는",
+    keywords: [
+      "잘생",
+      "예쁘",
+      "이쁘",
+      "미남",
+      "미녀",
+      "비주얼",
+      "모델",
+      "피지컬",
+      "어깨",
+      "몸매",
+      "핏",
+      "스타일",
+      "멋",
+      "훈훈",
+      "찰떡",
+      "닮",
+    ],
+  },
+  {
+    lead: "거침없고 솔직한 매력으로",
+    adj: "솔직하고 화끈한",
+    keywords: [
+      "솔직",
+      "거침",
+      "직설",
+      "화끈",
+      "논란",
+      "폭탄",
+      "필터",
+      "돌직구",
+      "파격",
+      "자유",
+      "독특",
+      "엉뚱",
+    ],
+  },
+  {
+    lead: "차분하면서도 은근한 반전으로",
+    adj: "차분하지만 매력 넘치는",
+    keywords: [
+      "조용",
+      "차분",
+      "과묵",
+      "반전",
+      "시크",
+      "도도",
+      "츤데레",
+      "의외",
+      "신비",
+      "미스터리",
+      "말수",
+      "온도차",
+    ],
+  },
+  {
+    lead: "든든한 리더십과 존재감으로",
+    adj: "든든하고 믿음직한",
+    keywords: [
+      "든든",
+      "리더",
+      "믿음",
+      "책임",
+      "운영",
+      "성실",
+      "꾸준",
+      "열정",
+      "진심",
+      "실력",
+      "잘하",
+      "에이스",
+      "고수",
+      "갓생",
+    ],
+  },
+  {
+    lead: "기분 좋은 친화력과 밝은 분위기로",
+    adj: "밝고 친근한",
+    keywords: [
+      "친해",
+      "친화",
+      "분위기",
+      "밝",
+      "인싸",
+      "잘 어울",
+      "호감",
+      "귀엽",
+      "귀여",
+      "사랑",
+      "해피",
+      "긍정",
+    ],
+  },
+];
+
+function detectDominantVibe(allReasons: MemberVoteReason[]): ReasonVibe | null {
+  if (allReasons.length === 0) return null;
+  let bestVibe: ReasonVibe | null = null;
+  let bestScore = 0;
+
+  for (const vibe of REASON_VIBES) {
+    let score = 0;
+    for (const item of allReasons) {
+      const text = item.reason;
+      const weight = item.medal ? 2 : 1;
+      for (const kw of vibe.keywords) {
+        if (text.includes(kw)) {
+          score += weight;
+        }
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestVibe = vibe;
+    }
+  }
+
+  return bestScore > 0 ? bestVibe : null;
+}
+
+function stableHash(str: string): number {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (h * 31 + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
 }
 
 /**
- * 멤버의 메달 부문과 실제 투표 이유를 조합해 자연스러운 한 줄 총평을 만든다.
+ * 수상 부문(Q1~Q11)과 투표 이유들의 전반적인 키워드·분위기를 종합해
+ * 원문을 그대로 복붙하지 않고 자연스러운 하나의 한국어 문장으로 생성한다.
  */
 function buildAutoSummary(
+  name: string,
   details: MemberMedalDetail[],
   allReasons: MemberVoteReason[]
 ): string {
-  // 메달 순위(금→은→동) -> 득표수 높은 순으로 대표 부문 선정
   const sortedDetails = details.slice().sort((a, b) => {
     if (a.medal !== b.medal) return a.medal - b.medal;
     if (b.votes !== a.votes) return b.votes - a.votes;
     return a.questionNumber - b.questionNumber;
   });
 
-  const phrases = Array.from(
-    new Set(
-      sortedDetails.map((d) => getAwardPhrase(d.tag, d.questionNumber))
-    )
-  );
-
-  // 너무 짧거나 너무 긴 문장보다 한 줄에 깔끔하게 읽히는 대표 이유 선택
-  const medaledReasons = allReasons
-    .filter((r) => r.medal !== undefined && r.reason.trim().length > 0)
-    .map((r) => r.reason.replace(/\s+/g, " ").trim());
-  const pool =
-    medaledReasons.length > 0
-      ? medaledReasons
-      : allReasons.map((r) => r.reason.replace(/\s+/g, " ").trim()).filter(Boolean);
-
-  const bestReasonRaw =
-    pool.find((r) => r.length >= 6 && r.length <= 30) ||
-    pool.find((r) => r.length >= 4) ||
-    pool[0] ||
-    "";
-  const highlight = cleanReasonSnippet(bestReasonRaw);
-
-  if (phrases.length >= 2) {
-    const headline = `${phrases[0]} · ${phrases[1]}`;
-    return highlight ? `${headline} — “${highlight}”` : `${headline} 부문 모두 접수`;
+  const uniqueMetas: AwardMeta[] = [];
+  const seenClauses = new Set<string>();
+  for (const d of sortedDetails) {
+    const meta = getAwardMeta(d.tag, d.questionNumber);
+    if (!seenClauses.has(meta.clause)) {
+      seenClauses.add(meta.clause);
+      uniqueMetas.push(meta);
+    }
   }
-  if (phrases.length === 1) {
-    return highlight
-      ? `${phrases[0]} — “${highlight}”`
-      : `${phrases[0]} 부문에서 돋보인 멤버`;
+
+  const vibe = detectDominantVibe(allReasons);
+  const variant = stableHash(name) % 2;
+
+  // 3개 이상 부문 석권 — 종합 올라운더 톤
+  if (uniqueMetas.length >= 3) {
+    const [m1, m2, m3] = uniqueMetas;
+    const prefix = vibe ? `${vibe.lead} ` : "";
+    if (variant === 0) {
+      return `${prefix}${m1.clause}부터 ${m2.clause}, ${m3.clause}까지 고루 휩쓴 모임 대표 올라운더`;
+    }
+    return `${josa(m1.clause, "과", "와")} ${m2.clause}, ${m3.clause}까지 모두 인정받은 ${
+      vibe ? `${vibe.adj} ` : ""
+    }다관왕 에이스`;
   }
-  return highlight ? `“${highlight}”` : "2026 SPLASH를 빛낸 멤버";
+
+  // 2개 부문 수상 — 두 매력을 하나의 서사로 연결
+  if (uniqueMetas.length === 2) {
+    const [m1, m2] = uniqueMetas;
+    if (vibe) {
+      return variant === 0
+        ? `${vibe.lead} ${josa(m1.clause, "과", "와")} ${josa(
+            m2.clause,
+            "을",
+            "를"
+          )} 동시에 사로잡은 ${m1.role}`
+        : `${josa(m1.clause, "과", "와")} ${josa(
+            m2.clause,
+            "을",
+            "를"
+          )} 모두 갖춘 ${vibe.adj} ${m1.role}`;
+    }
+    return variant === 0
+      ? `${josa(m1.clause, "과", "와")} ${josa(
+          m2.clause,
+          "을",
+          "를"
+        )} 동시에 인정받은 ${m1.role}`
+      : `${m2.modifier} 동시에 ${josa(m1.clause, "을", "를")} 뽐낸 ${m1.role}`;
+  }
+
+  // 1개 부문 수상 — 해당 부문 색깔 + 이유 분위기 융합
+  if (uniqueMetas.length === 1) {
+    const [m1] = uniqueMetas;
+    if (vibe) {
+      return variant === 0
+        ? `${vibe.lead} ${m1.modifier} ${m1.role}`
+        : `${m1.modifier} ${vibe.adj} ${m1.role}`;
+    }
+    return `${m1.modifier} ${m1.role}`;
+  }
+
+  return vibe
+    ? `${vibe.lead} 2026 SPLASH를 빛낸 멤버`
+    : "2026 SPLASH를 함께 빛낸 소중한 멤버";
 }
 
 /**
@@ -249,7 +527,7 @@ export function computeOverallStandings(
       return a.questionNumber - b.questionNumber;
     });
 
-    const autoSummary = buildAutoSummary(info.details, allReasons);
+    const autoSummary = buildAutoSummary(name, info.details, allReasons);
     const custom =
       customSummaries && typeof customSummaries[name] === "string"
         ? customSummaries[name].trim()
