@@ -387,12 +387,7 @@ export async function downloadFinalStandingsImage({
     242
   );
 
-  // 오른쪽 이벤트 정보 — 날짜만 (장소명은 불필요 정보라 넣지 않는다)
-  ctx.textAlign = "right";
-  ctx.font = `800 21px ${FONT_FAMILY}`;
-  ctx.fillStyle = COLORS.cyan;
-  ctx.fillText(eventDate, WIDTH - PAD_X, 86);
-  ctx.textAlign = "left";
+  // 상단 우측은 비워 둔다 (날짜는 하단 푸터에만 표기)
 
   ctx.strokeStyle = "rgba(255,255,255,0.12)";
   ctx.lineWidth = 1.5;
@@ -546,8 +541,9 @@ export async function downloadFinalStandingsImage({
   ctx.fillStyle = COLORS.textFaint;
   ctx.fillText("2026 SPLASH · 수영모임 송년회 어워즈", PAD_X, FOOTER_TOP + 48);
 
+  // 우측 날짜 — 좌측 문구와 같은 회색(textFaint)
   ctx.textAlign = "right";
-  ctx.fillStyle = COLORS.cyan;
+  ctx.fillStyle = COLORS.textFaint;
   ctx.fillText(eventDate, WIDTH - PAD_X, FOOTER_TOP + 48);
   ctx.textAlign = "left";
 
