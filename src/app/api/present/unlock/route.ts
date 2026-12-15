@@ -2,8 +2,25 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { buildStandingsSummaryPayload } from "@/lib/standingsSummaries";
 
 const PRESENT_PASSCODE = "2026";
+
+async function buildPresentPayload() {
+  const [results, manitoAssignments, storedSummaries] = await Promise.all([
+    db.computeResults(),
+    db.getAllManitoAssignments(),
+    db.getStandingsSummaries(),
+  ]);
+  const standings = buildStandingsSummaryPayload(results, storedSummaries);
+  return {
+    unlocked: true,
+    results,
+    manitoAssignments,
+    standingsSummaries: standings.summaries,
+    standingsSummaryMeta: standings.meta,
+  };
+}
 
 export async function GET() {
   try {
@@ -18,11 +35,7 @@ export async function GET() {
     if (!isOrganizer) {
       return NextResponse.json({ unlocked: false, results: [] });
     }
-    const [results, manitoAssignments] = await Promise.all([
-      db.computeResults(),
-      db.getAllManitoAssignments(),
-    ]);
-    return NextResponse.json({ unlocked: true, results, manitoAssignments });
+    return NextResponse.json(await buildPresentPayload());
   } catch (err) {
     console.error("GET /api/present/unlock error:", err);
     return NextResponse.json({ unlocked: false, results: [] });
@@ -44,11 +57,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const [results, manitoAssignments] = await Promise.all([
-      db.computeResults(),
-      db.getAllManitoAssignments(),
-    ]);
-    return NextResponse.json({ unlocked: true, results, manitoAssignments });
+    return NextResponse.json(await buildPresentPayload());
   } catch (err) {
     console.error("POST /api/present/unlock error:", err);
     return NextResponse.json(

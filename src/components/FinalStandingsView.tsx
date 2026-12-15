@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Crown, Download, Trophy } from "lucide-react";
 import { getPalette } from "@/lib/constants";
 import { downloadFinalStandingsImage } from "@/lib/finalStandingsExport";
+import { resolveStandingsSummaries } from "@/lib/standingsSummaries";
 import {
   computeOverallStandings,
   type OverallStanding,
@@ -13,6 +14,8 @@ import type { QuestionResult } from "@/lib/types";
 
 interface FinalStandingsViewProps {
   results: QuestionResult[];
+  /** 이름 → 한 줄 총평. 없으면 코드 기본값 13명 총평이 바로 뜬다. */
+  summaries?: Record<string, string>;
   /** 0: hidden pedestals, 3: revealed podium + full medal leaderboard */
   revealStage?: number;
   large?: boolean;
@@ -271,11 +274,16 @@ function FinalPodiumColumn({
 
 export function FinalStandingsView({
   results,
+  summaries,
   revealStage = 3,
   large = false,
 }: FinalStandingsViewProps) {
   const summary = useMemo(() => computeOverallStandings(results), [results]);
   const { standings, countedQuestions } = summary;
+  const resolvedSummaries = useMemo(
+    () => resolveStandingsSummaries(summaries || {}),
+    [summaries]
+  );
   const [exportingImage, setExportingImage] = useState(false);
   const [exportError, setExportError] = useState("");
 
@@ -284,7 +292,11 @@ export function FinalStandingsView({
     setExportingImage(true);
     setExportError("");
     try {
-      await downloadFinalStandingsImage({ standings, countedQuestions });
+      await downloadFinalStandingsImage({
+        standings,
+        countedQuestions,
+        summaries: resolvedSummaries,
+      });
     } catch (err) {
       console.error("final standings export failed:", err);
       setExportError("이미지 저장에 실패했어요. 잠시 뒤 다시 눌러 주세요.");
@@ -397,6 +409,7 @@ export function FinalStandingsView({
           <div className="space-y-2">
             {standings.map((member) => {
               const p = getPalette(member.card_theme);
+              const memberSummary = resolvedSummaries[member.name] || "";
               const isTop1 = member.rank === 1;
               const isTop2 = member.rank === 2;
               const isTop3 = member.rank === 3;
@@ -502,6 +515,22 @@ export function FinalStandingsView({
                           <span>{MEDAL_EMOJI[d.medal]}</span>
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {/* 한 줄 총평 — 이름·점수 아래에 2줄까지만 */}
+                  {memberSummary && (
+                    <div className="mt-2 flex items-start gap-1.5 rounded-xl bg-black/35 border border-white/[0.06] px-2.5 py-1.5">
+                      <span
+                        className="text-[10px] leading-[1.5] shrink-0"
+                        style={{ color: p.accent }}
+                        aria-hidden
+                      >
+                        💬
+                      </span>
+                      <p className="min-w-0 text-[11px] leading-[1.5] font-semibold text-zinc-300 break-keep line-clamp-2">
+                        {memberSummary}
+                      </p>
                     </div>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { buildStandingsSummaryPayload } from "@/lib/standingsSummaries";
 
 export async function GET() {
   try {
@@ -24,12 +25,18 @@ export async function GET() {
       });
     }
 
-    const results = await db.computeResults();
+    const [results, storedSummaries] = await Promise.all([
+      db.computeResults(),
+      db.getStandingsSummaries(),
+    ]);
+    const standings = buildStandingsSummaryPayload(results, storedSummaries);
     return NextResponse.json({
       revealed: settings.results_revealed,
       previewAsAdmin: !settings.results_revealed && canPreview,
       voting_closed: settings.voting_closed,
       results,
+      standingsSummaries: standings.summaries,
+      standingsSummaryMeta: standings.meta,
     });
   } catch (err) {
     console.error("GET /api/results error:", err);

@@ -72,6 +72,9 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
 
   // Results state
   const [results, setResults] = useState<QuestionResult[]>([]);
+  const [standingsSummaries, setStandingsSummaries] = useState<
+    Record<string, string>
+  >({});
   const [resultsRevealed, setResultsRevealed] = useState(false);
   const [previewAsAdmin, setPreviewAsAdmin] = useState(false);
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
@@ -110,6 +113,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
         setResultsRevealed(Boolean(rData.revealed));
         setPreviewAsAdmin(Boolean(rData.previewAsAdmin));
         setResults(rData.results || []);
+        setStandingsSummaries(rData.standingsSummaries || {});
       }
     } finally {
       setLoading(false);
@@ -810,7 +814,11 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
                     </div>
                   </div>
 
-                  <FinalStandingsView results={results} revealStage={3} />
+                  <FinalStandingsView
+                    results={results}
+                    summaries={standingsSummaries}
+                    revealStage={3}
+                  />
 
                   <div className="flex items-center gap-2.5 pt-2">
                     <button

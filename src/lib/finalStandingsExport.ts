@@ -160,11 +160,37 @@ interface PodiumGroup {
 export interface FinalStandingsExportOptions {
   standings: OverallStanding[];
   countedQuestions: number;
+  /** 이름 → 한 줄 총평 (없으면 총평 박스를 그리지 않는다) */
+  summaries?: Record<string, string>;
+}
+
+/** 캔버스에서 한글을 글자 단위로 줄바꿔 최대 maxLines 줄까지 담는다. */
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const char of Array.from(text)) {
+    const next = line + char;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line.trim());
+      line = char === " " ? "" : char;
+      if (lines.length === maxLines) break;
+    } else {
+      line = next;
+    }
+  }
+  if (lines.length < maxLines && line.trim()) lines.push(line.trim());
+  return lines.slice(0, maxLines);
 }
 
 export async function downloadFinalStandingsImage({
   standings,
   countedQuestions,
+  summaries,
 }: FinalStandingsExportOptions): Promise<void> {
   if (standings.length === 0) return;
 
@@ -201,6 +227,11 @@ export async function downloadFinalStandingsImage({
   const CHIP_H = 30;
   const CHIP_GAP = 8;
   const CHIP_ROW_GAP = 10;
+  const SUMMARY_GAP_TOP = 10;
+  const SUMMARY_PAD_X = 16;
+  const SUMMARY_PAD_Y = 12;
+  const SUMMARY_LINE_H = 23;
+  const SUMMARY_ICON_W = 18;
 
   mCtx.font = `800 16px ${FONT_FAMILY}`;
 
@@ -234,10 +265,31 @@ export async function downloadFinalStandingsImage({
         ? 12 + chipLines.length * CHIP_H + (chipLines.length - 1) * CHIP_ROW_GAP
         : 0;
 
+    // 한 줄 총평: 카드 폭에 맞춰 최대 2줄까지만 (화면과 같은 규칙)
+    const summaryText = (summaries?.[member.name] || "").trim();
+    let summaryLines: string[] = [];
+    if (summaryText) {
+      mCtx.font = `700 17px ${FONT_FAMILY}`;
+      summaryLines = wrapText(
+        mCtx,
+        summaryText,
+        CONTENT_W - ROW_PAD_X * 2 - SUMMARY_PAD_X * 2 - SUMMARY_ICON_W,
+        2
+      );
+    }
+    const summaryH =
+      summaryLines.length > 0
+        ? SUMMARY_GAP_TOP +
+          SUMMARY_PAD_Y * 2 +
+          summaryLines.length * SUMMARY_LINE_H
+        : 0;
+
     return {
       member,
       chipLines,
-      height: ROW_PAD_Y * 2 + RANK_BOX + chipsH,
+      chipsH,
+      summaryLines,
+      height: ROW_PAD_Y * 2 + RANK_BOX + chipsH + summaryH,
     };
   });
 
@@ -678,6 +730,37 @@ export async function downloadFinalStandingsImage({
         chipX += chip.width + CHIP_GAP;
       }
       chipY += CHIP_H + CHIP_ROW_GAP;
+    }
+
+    // 한 줄 총평 박스
+    if (row.summaryLines.length > 0) {
+      const boxX = badgeX;
+      const boxW = CONTENT_W - ROW_PAD_X * 2;
+      const boxY = rowY + ROW_PAD_Y + RANK_BOX + row.chipsH;
+      const boxH = SUMMARY_PAD_Y * 2 + row.summaryLines.length * SUMMARY_LINE_H;
+      fillRoundRect(ctx, boxX, boxY, boxW, boxH, 14, "rgba(0,0,0,0.34)");
+      strokeRoundRect(ctx, boxX, boxY, boxW, boxH, 14, "rgba(255,255,255,0.07)", 1);
+
+      ctx.beginPath();
+      ctx.arc(
+        boxX + SUMMARY_PAD_X + 4,
+        boxY + SUMMARY_PAD_Y + SUMMARY_LINE_H / 2,
+        4,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = memberAccent(member.card_theme);
+      ctx.fill();
+
+      ctx.font = `700 17px ${FONT_FAMILY}`;
+      ctx.fillStyle = COLORS.textSoft;
+      row.summaryLines.forEach((line, idx) => {
+        ctx.fillText(
+          line,
+          boxX + SUMMARY_PAD_X + SUMMARY_ICON_W,
+          boxY + SUMMARY_PAD_Y + SUMMARY_LINE_H * idx + 17
+        );
+      });
     }
 
     rowY += row.height + ROW_GAP;

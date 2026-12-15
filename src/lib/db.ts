@@ -19,6 +19,11 @@ import {
   DEFAULT_MINIGAME_CONFIG,
   type MiniGameConfig,
 } from "./minigameDefaults";
+import {
+  STANDINGS_SUMMARIES_TITLE,
+  parseStandingsSummaries,
+  type StandingsSummaryMeta,
+} from "./standingsSummaries";
 import type {
   AdminNotice,
   AppSettings,
@@ -352,6 +357,10 @@ function isBugReportsRow(raw: { title?: string | null }): boolean {
   return raw.title === BUG_REPORTS_TITLE;
 }
 
+function isStandingsSummariesRow(raw: { title?: string | null }): boolean {
+  return raw.title === STANDINGS_SUMMARIES_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
@@ -361,7 +370,8 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isExtraFlagsRow(raw) ||
     isCastingMetaRow(raw) ||
     isAdminNoticesRow(raw) ||
-    isBugReportsRow(raw)
+    isBugReportsRow(raw) ||
+    isStandingsSummariesRow(raw)
   );
 }
 
@@ -1100,6 +1110,107 @@ export const db = {
     }
     writeLocalStore(store);
     return next;
+  },
+
+  // ---------------- STANDINGS SUMMARIES (종합 순위 한 줄 총평) ----------------
+  /**
+   * 종합 최종 순위 한 줄 총평. posts 테이블의 숨김 행(JSON)에 보관한다.
+   * 행이 없으면 빈 값 — 화면은 코드의 13명 기본 총평으로 바로 그려진다.
+   */
+  async getStandingsSummaries(): Promise<{
+    summaries: Record<string, string>;
+    meta: StandingsSummaryMeta | null;
+  }> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", STANDINGS_SUMMARIES_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parseStandingsSummaries((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isStandingsSummariesRow(p));
+    return parseStandingsSummaries(row?.content);
+  },
+
+  /** 넘겨받은 이름의 총평만 갈아끼우고, 코멘트 스냅샷·갱신 시각을 함께 남긴다. */
+  async updateStandingsSummaries(
+    adminUserId: string,
+    entries: {
+      summaries?: Record<string, string>;
+      commentCount?: number;
+      commentCountByMember?: Record<string, number>;
+      source?: string;
+    }
+  ): Promise<{ summaries: Record<string, string>; meta: StandingsSummaryMeta | null }> {
+    const current = await this.getStandingsSummaries();
+    const nextSummaries: Record<string, string> = { ...current.summaries };
+    for (const [name, text] of Object.entries(entries.summaries || {})) {
+      const cleaned = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+      if (!name || !cleaned) continue;
+      nextSummaries[name] = cleaned;
+    }
+
+    const now = new Date().toISOString();
+    const payload = {
+      version: 1,
+      updatedAt: now,
+      source: (entries.source || "manual").slice(0, 40),
+      commentCount:
+        typeof entries.commentCount === "number" && entries.commentCount >= 0
+          ? Math.floor(entries.commentCount)
+          : current.meta?.commentCount || 0,
+      commentCountByMember:
+        entries.commentCountByMember || current.meta?.commentCountByMember || {},
+      summaries: nextSummaries,
+    };
+    const serialized = JSON.stringify(payload);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", STANDINGS_SUMMARIES_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: adminUserId,
+          author_nickname: "관리자",
+          author_emoji: "🔒",
+          title: STANDINGS_SUMMARIES_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return parseStandingsSummaries(serialized);
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isStandingsSummariesRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: adminUserId,
+        author_nickname: "관리자",
+        author_emoji: "🔒",
+        title: STANDINGS_SUMMARIES_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: now,
+      });
+    }
+    writeLocalStore(store);
+    return parseStandingsSummaries(serialized);
   },
 
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------
