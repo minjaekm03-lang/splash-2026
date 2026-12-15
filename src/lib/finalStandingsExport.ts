@@ -179,6 +179,10 @@ export async function downloadFinalStandingsImage({
   const WIDTH = 1360;
   const PAD_X = 56;
   const CONTENT_W = WIDTH - PAD_X * 2;
+  const eventDate = `${PARTY_EVENT.year}.${String(PARTY_EVENT.month).padStart(
+    2,
+    "0"
+  )}.${String(PARTY_EVENT.day).padStart(2, "0")}`;
 
   const measureCanvas = document.createElement("canvas");
   const mCtx = measureCanvas.getContext("2d");
@@ -383,20 +387,11 @@ export async function downloadFinalStandingsImage({
     242
   );
 
-  // 오른쪽 이벤트 정보
+  // 오른쪽 이벤트 정보 — 날짜만 (장소명은 불필요 정보라 넣지 않는다)
   ctx.textAlign = "right";
   ctx.font = `800 21px ${FONT_FAMILY}`;
   ctx.fillStyle = COLORS.cyan;
-  ctx.fillText(PARTY_EVENT.venueName, WIDTH - PAD_X, 86);
-  ctx.font = `700 18px ${FONT_FAMILY}`;
-  ctx.fillStyle = COLORS.textFaint;
-  ctx.fillText(
-    `${PARTY_EVENT.year}.${String(PARTY_EVENT.month).padStart(2, "0")}.${String(
-      PARTY_EVENT.day
-    ).padStart(2, "0")}`,
-    WIDTH - PAD_X,
-    114
-  );
+  ctx.fillText(eventDate, WIDTH - PAD_X, 86);
   ctx.textAlign = "left";
 
   ctx.strokeStyle = "rgba(255,255,255,0.12)";
@@ -553,13 +548,7 @@ export async function downloadFinalStandingsImage({
 
   ctx.textAlign = "right";
   ctx.fillStyle = COLORS.cyan;
-  ctx.fillText(
-    `${PARTY_EVENT.year}.${String(PARTY_EVENT.month).padStart(2, "0")}.${String(
-      PARTY_EVENT.day
-    ).padStart(2, "0")} ${PARTY_EVENT.venueName}`,
-    WIDTH - PAD_X,
-    FOOTER_TOP + 48
-  );
+  ctx.fillText(eventDate, WIDTH - PAD_X, FOOTER_TOP + 48);
   ctx.textAlign = "left";
 
   // ---------- 9. PNG 저장 ----------
