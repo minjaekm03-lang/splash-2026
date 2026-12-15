@@ -13,8 +13,6 @@ import type { QuestionResult } from "@/lib/types";
 
 interface FinalStandingsViewProps {
   results: QuestionResult[];
-  /** 관리자 커스텀 한 줄 총평 (멤버 이름 -> 한 줄 문구) */
-  customSummaries?: Record<string, string>;
   /** 0: hidden pedestals, 3: revealed podium + full medal leaderboard */
   revealStage?: number;
   large?: boolean;
@@ -273,14 +271,10 @@ function FinalPodiumColumn({
 
 export function FinalStandingsView({
   results,
-  customSummaries,
   revealStage = 3,
   large = false,
 }: FinalStandingsViewProps) {
-  const summary = useMemo(
-    () => computeOverallStandings(results, customSummaries),
-    [results, customSummaries]
-  );
+  const summary = useMemo(() => computeOverallStandings(results), [results]);
   const { standings, countedQuestions } = summary;
   const [exportingImage, setExportingImage] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -428,14 +422,14 @@ export function FinalStandingsView({
                       : "bg-white/[0.025] border-white/[0.06]"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-xl font-display text-xs font-black flex items-center justify-center shrink-0 tabular-nums mt-0.5 ${rankBadgeClass}`}
+                        className={`w-7 h-7 rounded-xl font-display text-xs font-black flex items-center justify-center shrink-0 tabular-nums ${rankBadgeClass}`}
                       >
                         {member.rank}
                       </span>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
@@ -451,21 +445,10 @@ export function FinalStandingsView({
                             {member.name}
                           </span>
                         </div>
-                        {member.summary && (
-                          <p
-                            className={`mt-1 leading-snug break-keep ${
-                              isTop1
-                                ? "text-xs sm:text-[13.5px] font-semibold text-[#FFF2B2]/95"
-                                : "text-[11.5px] sm:text-[13px] font-medium text-zinc-300"
-                            }`}
-                          >
-                            {member.summary}
-                          </p>
-                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 tabular-nums pt-0.5">
+                    <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0 tabular-nums">
                       <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-zinc-300">
                         <span
                           className={

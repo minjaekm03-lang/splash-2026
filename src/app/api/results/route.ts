@@ -24,16 +24,12 @@ export async function GET() {
       });
     }
 
-    const [results, finaleSummaries] = await Promise.all([
-      db.computeResults(),
-      db.getFinaleSummaries(),
-    ]);
+    const results = await db.computeResults();
     return NextResponse.json({
       revealed: settings.results_revealed,
       previewAsAdmin: !settings.results_revealed && canPreview,
       voting_closed: settings.voting_closed,
       results,
-      finaleSummaries,
     });
   } catch (err) {
     console.error("GET /api/results error:", err);

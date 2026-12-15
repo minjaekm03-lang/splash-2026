@@ -42,9 +42,6 @@ export default function PresentPage() {
   const [unlocking, setUnlocking] = useState(false);
 
   const [results, setResults] = useState<QuestionResult[]>([]);
-  const [finaleSummaries, setFinaleSummaries] = useState<Record<string, string>>(
-    {}
-  );
   const [manitoAssignments, setManitoAssignments] = useState<
     ManitoAssignmentRecord[]
   >([]);
@@ -63,7 +60,6 @@ export default function PresentPage() {
       .then((data) => {
         if (data?.unlocked) {
           setResults(data.results || []);
-          setFinaleSummaries(data.finaleSummaries || {});
           setManitoAssignments(data.manitoAssignments || []);
           setUnlocked(true);
         }
@@ -105,7 +101,6 @@ export default function PresentPage() {
           return;
         }
         setResults(data.results || []);
-        setFinaleSummaries(data.finaleSummaries || {});
         setManitoAssignments(data.manitoAssignments || []);
         setUnlocked(true);
         scrollToTopClean();
@@ -702,7 +697,6 @@ export default function PresentPage() {
             <FinalStandingsView
               key="final-standings-view"
               results={results}
-              customSummaries={finaleSummaries}
               revealStage={revealStage}
               large={true}
             />

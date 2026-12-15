@@ -317,7 +317,6 @@ const MINIGAME_TITLE = "__MINIGAME_DATA__";
 const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
-const FINALE_SUMMARIES_TITLE = "__FINALE_SUMMARIES__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
@@ -345,10 +344,6 @@ function isCastingMetaRow(raw: { title?: string | null }): boolean {
   return raw.title === CASTING_META_TITLE;
 }
 
-function isFinaleSummariesRow(raw: { title?: string | null }): boolean {
-  return raw.title === FINALE_SUMMARIES_TITLE;
-}
-
 function isAdminNoticesRow(raw: { title?: string | null }): boolean {
   return raw.title === ADMIN_NOTICES_TITLE;
 }
@@ -365,7 +360,6 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isRollingRevealRow(raw) ||
     isExtraFlagsRow(raw) ||
     isCastingMetaRow(raw) ||
-    isFinaleSummariesRow(raw) ||
     isAdminNoticesRow(raw) ||
     isBugReportsRow(raw)
   );
@@ -1099,104 +1093,6 @@ export const db = {
         author_nickname: "관리자",
         author_emoji: "🔒",
         title: CASTING_META_TITLE,
-        content: serialized,
-        likes: [],
-        created_at: new Date().toISOString(),
-      });
-    }
-    writeLocalStore(store);
-    return next;
-  },
-
-  // ---------------- FINALE ONE-LINE SUMMARIES (최종 순위 한 줄 총평) ----------------
-  async getFinaleSummaries(): Promise<Record<string, string>> {
-    const parse = (raw?: string | null): Record<string, string> => {
-      if (!raw) return {};
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          return {};
-        }
-        const out: Record<string, string> = {};
-        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-          if (typeof k === "string" && typeof v === "string") {
-            const trimmed = v.trim().slice(0, 140);
-            if (trimmed) out[k] = trimmed;
-          }
-        }
-        return out;
-      } catch {
-        return {};
-      }
-    };
-
-    if (isSupabaseConfigured()) {
-      const { data } = await getSupabase()
-        .from("posts")
-        .select("content")
-        .eq("title", FINALE_SUMMARIES_TITLE)
-        .limit(1)
-        .maybeSingle();
-      return parse((data as { content?: string } | null)?.content);
-    }
-    const row = readLocalStore().posts.find((p) => isFinaleSummariesRow(p));
-    return parse(row?.content);
-  },
-
-  async updateFinaleSummaries(
-    adminUserId: string,
-    entries: Record<string, string>
-  ): Promise<Record<string, string>> {
-    const current = await this.getFinaleSummaries();
-    const next: Record<string, string> = { ...current };
-    for (const [name, text] of Object.entries(entries || {})) {
-      if (!name || name.length > 40) continue;
-      const cleaned = typeof text === "string" ? text.trim().slice(0, 140) : "";
-      if (cleaned) {
-        next[name] = cleaned;
-      } else {
-        delete next[name];
-      }
-    }
-    const serialized = JSON.stringify(next);
-
-    if (isSupabaseConfigured()) {
-      const sb = getSupabase();
-      const { data: existing } = await sb
-        .from("posts")
-        .select("id")
-        .eq("title", FINALE_SUMMARIES_TITLE)
-        .limit(1)
-        .maybeSingle();
-      if (existing && (existing as { id: string }).id) {
-        await sb
-          .from("posts")
-          .update({ content: serialized })
-          .eq("id", (existing as { id: string }).id);
-      } else {
-        await sb.from("posts").insert({
-          author_id: adminUserId,
-          author_nickname: "관리자",
-          author_emoji: "🔒",
-          title: FINALE_SUMMARIES_TITLE,
-          content: serialized,
-          likes: [],
-        });
-      }
-      return next;
-    }
-
-    const store = readLocalStore();
-    const existing = store.posts.find((p) => isFinaleSummariesRow(p));
-    if (existing) {
-      existing.content = serialized;
-    } else {
-      store.posts.push({
-        id: crypto.randomUUID(),
-        author_id: adminUserId,
-        author_nickname: "관리자",
-        author_emoji: "🔒",
-        title: FINALE_SUMMARIES_TITLE,
         content: serialized,
         likes: [],
         created_at: new Date().toISOString(),

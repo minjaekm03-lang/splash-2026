@@ -27,7 +27,6 @@ import {
 import { ALLOWED_MEMBERS, APP_URL, PARTY_EVENT } from "@/lib/constants";
 import { scrollAppToTop } from "@/lib/appScroll";
 import type { AdminNotice, AppSettings, BugReport, CastingCard, CastingMetaEntry, QuestionRecord } from "@/lib/types";
-import type { OverallStanding } from "@/lib/overallStandings";
 
 interface AdminMemberStatus {
   name: string;
@@ -115,12 +114,6 @@ export default function AdminPage() {
   const [castingDraft, setCastingDraft] = useState<Record<string, CastingMetaEntry>>({});
   const [castingLoaded, setCastingLoaded] = useState(false);
 
-  // Final overall standings (after Q12) custom one-line summaries
-  const [finaleStandings, setFinaleStandings] = useState<OverallStanding[]>([]);
-  const [finaleSummarySaved, setFinaleSummarySaved] = useState<Record<string, string>>({});
-  const [finaleSummaryDraft, setFinaleSummaryDraft] = useState<Record<string, string>>({});
-  const [finaleLoaded, setFinaleLoaded] = useState(false);
-
   // 모임원 공지 — 올리면 모든 모임원의 홈 상단 종(🔔) 알림으로 간다
   const [notices, setNotices] = useState<AdminNotice[]>([]);
   const [noticeTitle, setNoticeTitle] = useState("");
@@ -148,24 +141,6 @@ export default function AdminPage() {
       // 캐스팅 카드가 없어도 관리자 화면의 다른 기능은 그대로 쓸 수 있다.
     } finally {
       setCastingLoaded(true);
-    }
-  }, []);
-
-  const loadFinaleSummaries = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/finale-summaries", {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setFinaleStandings((data.standings || []) as OverallStanding[]);
-        setFinaleSummarySaved((data.summaries || {}) as Record<string, string>);
-        setFinaleSummaryDraft({});
-      }
-    } catch {
-      // 한 줄 총평을 못 불러와도 관리자 화면의 다른 기능은 그대로 쓸 수 있다.
-    } finally {
-      setFinaleLoaded(true);
     }
   }, []);
 
@@ -309,13 +284,12 @@ export default function AdminPage() {
         setSavedPool(currentParticipants);
       }
       await loadCastingCards();
-      await loadFinaleSummaries();
       await loadNotices();
       await loadBugReports();
     } finally {
       setLoading(false);
     }
-  }, [router, loadCastingCards, loadFinaleSummaries, loadNotices, loadBugReports]);
+  }, [router, loadCastingCards, loadNotices, loadBugReports]);
 
   useEffect(() => {
     loadOverview();
@@ -380,34 +354,6 @@ export default function AdminPage() {
       }
       showToast("🎬 캐스팅 보드에 저장했어요! 발표화면 카드에 바로 반영됩니다.");
       await loadCastingCards();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const finaleSummaryValue = (name: string) =>
-    finaleSummaryDraft[name] ?? finaleSummarySaved[name] ?? "";
-
-  const handleSaveFinaleSummaries = async () => {
-    if (finaleStandings.length === 0) return;
-    setBusy(true);
-    try {
-      const entries: Record<string, string> = {};
-      for (const member of finaleStandings) {
-        entries[member.name] = finaleSummaryValue(member.name);
-      }
-      const res = await fetch("/api/admin/finale-summaries", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast(data.error || "한 줄 총평을 저장하지 못했습니다.");
-        return;
-      }
-      showToast("✨ 최종 순위 한 줄 총평을 저장했어요! 발표화면·결과 탭에 바로 반영됩니다.");
-      await loadFinaleSummaries();
     } finally {
       setBusy(false);
     }
@@ -1787,118 +1733,6 @@ export default function AdminPage() {
                 className="w-full h-11 rounded-full bg-[#A3E635] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
               >
                 캐스팅 매칭 정보 저장
-              </button>
-            </>
-          )}
-        </section>
-
-        {/* ================= 3-2. FINAL OVERALL STANDINGS ONE-LINE SUMMARIES ================= */}
-        <section className="rounded-[30px] bg-[#14141A] border border-white/12 p-5 sm:p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-lg font-black text-white">
-                ✨ 종합 최종 순위 한 줄 총평 (FINAL)
-              </h2>
-              <p className="mt-1 text-[11px] leading-relaxed text-zinc-400 break-keep">
-                최종 순위표의 각 멤버 이름 밑에 들어가는 한 줄 총평입니다. 비워 두면 수상 부문과 투표 이유를 종합한 자동 총평이 들어가고, 직접 적어 저장하면 그 문구가 우선 표시돼요.
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-[#FFD600]/15 border border-[#FFD600]/35 px-2.5 py-1 text-[10px] font-black text-[#FFE875]">
-              {finaleStandings.length}명
-            </span>
-          </div>
-
-          {!finaleLoaded ? (
-            <p className="text-xs text-zinc-500">불러오는 중…</p>
-          ) : finaleStandings.length === 0 ? (
-            <p className="rounded-2xl bg-white/[0.03] border border-white/10 px-4 py-4 text-xs font-semibold text-zinc-400">
-              아직 집계된 수상 멤버가 없어요. 투표가 들어오면 여기에 순위별로 표시됩니다.
-            </p>
-          ) : (
-            <>
-              <div className="space-y-3">
-                {finaleStandings.map((member) => {
-                  const val = finaleSummaryValue(member.name);
-                  const isCustom = val.trim().length > 0;
-                  return (
-                    <div
-                      key={member.name}
-                      className="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-3.5 space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#FFD600]/15 border border-[#FFD600]/35 font-display text-[11px] font-black text-[#FFE875] shrink-0">
-                            {member.rank}
-                          </span>
-                          <span className="text-sm font-black text-white truncate">
-                            {member.name}
-                          </span>
-                          <span className="text-[11px] font-bold text-zinc-400 tabular-nums shrink-0">
-                            {member.points}점 · 🥇{member.gold} 🥈{member.silver} 🥉{member.bronze}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            isCustom
-                              ? "bg-[#1EC8FF]/15 text-[#7CEBFF] border border-[#1EC8FF]/35"
-                              : "bg-white/[0.05] text-zinc-400 border border-white/10"
-                          }`}
-                        >
-                          {isCustom ? "직접 작성" : "자동 요약"}
-                        </span>
-                      </div>
-
-                      {member.allReasons.length > 0 && (
-                        <div className="rounded-xl bg-black/30 border border-white/[0.05] px-3 py-2 space-y-1 max-h-28 overflow-y-auto">
-                          <div className="text-[10px] font-extrabold text-zinc-500">
-                            모인 투표 이유 ({member.allReasons.length}건 · 익명)
-                          </div>
-                          {member.allReasons.slice(0, 8).map((r, rIdx) => (
-                            <p
-                              key={`${member.name}-reason-${rIdx}`}
-                              className="text-[11px] text-zinc-300 leading-snug break-keep"
-                            >
-                              <span className="font-display text-zinc-500 mr-1">
-                                Q{r.questionNumber}
-                                {r.medal === 1
-                                  ? "🥇"
-                                  : r.medal === 2
-                                  ? "🥈"
-                                  : r.medal === 3
-                                  ? "🥉"
-                                  : ""}
-                              </span>
-                              “{r.reason}”
-                            </p>
-                          ))}
-                        </div>
-                      )}
-
-                      <input
-                        type="text"
-                        maxLength={140}
-                        value={val}
-                        onChange={(e) =>
-                          setFinaleSummaryDraft((prev) => ({
-                            ...prev,
-                            [member.name]: e.target.value,
-                          }))
-                        }
-                        placeholder={`자동: ${member.autoSummary}`}
-                        className="w-full rounded-xl bg-black/40 border border-white/12 px-3 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-[#FFD600]/60 focus:outline-none"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveFinaleSummaries}
-                disabled={busy}
-                className="w-full h-11 rounded-full bg-[#FFD600] text-black font-black text-sm hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
-              >
-                한 줄 총평 저장
               </button>
             </>
           )}

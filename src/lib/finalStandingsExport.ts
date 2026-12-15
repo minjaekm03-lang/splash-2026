@@ -202,34 +202,9 @@ export async function downloadFinalStandingsImage({
   const CHIP_GAP = 8;
   const CHIP_ROW_GAP = 10;
 
-  const SUMMARY_FONT_SIZE = 19;
-  const SUMMARY_LINE_H = 26;
-  const summaryMaxW = CONTENT_W - ROW_PAD_X * 2 - RANK_BOX - RANK_NAME_GAP;
-
-  const wrapSummaryLines = (text: string): string[] => {
-    const cleaned = (text || "").replace(/\s+/g, " ").trim();
-    if (!cleaned) return [];
-    mCtx.font = `600 ${SUMMARY_FONT_SIZE}px ${FONT_FAMILY}`;
-    const lines: string[] = [];
-    let current = "";
-    for (const ch of cleaned) {
-      const candidate = current + ch;
-      if (mCtx.measureText(candidate).width > summaryMaxW && current.length > 0) {
-        lines.push(current.trimEnd());
-        current = ch === " " ? "" : ch;
-        if (lines.length >= 2) break;
-      } else {
-        current = candidate;
-      }
-    }
-    if (lines.length < 2 && current.trim()) {
-      lines.push(current.trim());
-    }
-    return lines;
-  };
+  mCtx.font = `800 16px ${FONT_FAMILY}`;
 
   const rows = standings.map((member) => {
-    mCtx.font = `800 16px ${FONT_FAMILY}`;
     const chips = member.details.map((d) => ({
       medal: d.medal,
       label: `Q${d.questionNumber}`,
@@ -254,10 +229,6 @@ export async function downloadFinalStandingsImage({
     }
     if (line.length > 0) chipLines.push(line);
 
-    const summaryLines = wrapSummaryLines(member.summary || "");
-    const summaryH =
-      summaryLines.length > 0 ? 8 + summaryLines.length * SUMMARY_LINE_H : 0;
-
     const chipsH =
       chipLines.length > 0
         ? 12 + chipLines.length * CHIP_H + (chipLines.length - 1) * CHIP_ROW_GAP
@@ -265,10 +236,8 @@ export async function downloadFinalStandingsImage({
 
     return {
       member,
-      summaryLines,
-      summaryH,
       chipLines,
-      height: ROW_PAD_Y * 2 + RANK_BOX + summaryH + chipsH,
+      height: ROW_PAD_Y * 2 + RANK_BOX + chipsH,
     };
   });
 
@@ -686,19 +655,8 @@ export async function downloadFinalStandingsImage({
     }
     ctx.textAlign = "left";
 
-    // 이름 밑 한 줄 총평
-    if (row.summaryLines.length > 0) {
-      ctx.font = `600 ${SUMMARY_FONT_SIZE}px ${FONT_FAMILY}`;
-      ctx.fillStyle = isTop1 ? "rgba(255,242,178,0.94)" : COLORS.textSoft;
-      let summaryY = rowY + ROW_PAD_Y + RANK_BOX + 24;
-      for (const sLine of row.summaryLines) {
-        ctx.fillText(sLine, nameX, summaryY);
-        summaryY += SUMMARY_LINE_H;
-      }
-    }
-
     // 부문별 메달 칩
-    let chipY = rowY + ROW_PAD_Y + RANK_BOX + row.summaryH + 12;
+    let chipY = rowY + ROW_PAD_Y + RANK_BOX + 12;
     for (const line of row.chipLines) {
       let chipX = badgeX;
       for (const chip of line) {
