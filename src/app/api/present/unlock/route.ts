@@ -18,11 +18,17 @@ export async function GET() {
     if (!isOrganizer) {
       return NextResponse.json({ unlocked: false, results: [] });
     }
-    const [results, manitoAssignments] = await Promise.all([
+    const [results, manitoAssignments, finaleSummaries] = await Promise.all([
       db.computeResults(),
       db.getAllManitoAssignments(),
+      db.getFinaleSummaries(),
     ]);
-    return NextResponse.json({ unlocked: true, results, manitoAssignments });
+    return NextResponse.json({
+      unlocked: true,
+      results,
+      manitoAssignments,
+      finaleSummaries,
+    });
   } catch (err) {
     console.error("GET /api/present/unlock error:", err);
     return NextResponse.json({ unlocked: false, results: [] });
@@ -44,11 +50,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const [results, manitoAssignments] = await Promise.all([
+    const [results, manitoAssignments, finaleSummaries] = await Promise.all([
       db.computeResults(),
       db.getAllManitoAssignments(),
+      db.getFinaleSummaries(),
     ]);
-    return NextResponse.json({ unlocked: true, results, manitoAssignments });
+    return NextResponse.json({
+      unlocked: true,
+      results,
+      manitoAssignments,
+      finaleSummaries,
+    });
   } catch (err) {
     console.error("POST /api/present/unlock error:", err);
     return NextResponse.json(
