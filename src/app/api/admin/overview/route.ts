@@ -19,12 +19,13 @@ export async function GET() {
       );
     }
 
-    const [users, settings, questions, votes, posts] = await Promise.all([
+    const [users, settings, questions, votes, posts, rollingPapers] = await Promise.all([
       db.getAllUsers(),
       db.getSettings(),
       db.getQuestions(),
       db.getAllVotes(),
       db.getPosts(),
+      db.getRollingPapers(),
     ]);
 
     const userByName = new Map(users.map((u) => [u.name, u]));
@@ -33,6 +34,19 @@ export async function GET() {
     const votesByUser = new Map<string, number>();
     for (const v of votes) {
       votesByUser.set(v.voter_id, (votesByUser.get(v.voter_id) || 0) + 1);
+    }
+
+    // 롤링페이퍼: 본인에게는 쓸 수 없으므로 한 사람이 쓸 수 있는 대상은 (모임원 수 - 1)명.
+    // 작성 건수는 홈 카드와 같은 기준(중복 제거한 대상 인원)으로 세어 `n/12`가 그대로 완료율이 된다.
+    const totalRollingTargets = Math.max(ALLOWED_MEMBERS.length - 1, 0);
+    const memberNameSet = new Set<string>(ALLOWED_MEMBERS);
+    const rollingTargetsByAuthor = new Map<string, Set<string>>();
+    for (const p of rollingPapers) {
+      // 명단 밖(숨김 테스트 계정 등) 대상 롤링페이퍼는 집계에서 뺀다 — GET /api/rolling-papers와 같은 규칙.
+      if (!memberNameSet.has(p.target_name)) continue;
+      const targets = rollingTargetsByAuthor.get(p.author_id) || new Set<string>();
+      targets.add(p.target_name);
+      rollingTargetsByAuthor.set(p.author_id, targets);
     }
 
     // 익명성 보장: 실명과 익명 닉네임을 이어 줄 수 있는 값은 응답에 담지 않는다.
@@ -47,6 +61,8 @@ export async function GET() {
         profile_completed: Boolean(u?.profile_completed),
         votes_completed: u ? votesByUser.get(u.id) || 0 : 0,
         total_questions: questions.length,
+        rolling_written: u ? rollingTargetsByAuthor.get(u.id)?.size || 0 : 0,
+        total_rolling_targets: totalRollingTargets,
         created_at: u?.created_at || null,
       };
     });

@@ -36,6 +36,10 @@ interface AdminMemberStatus {
   profile_completed: boolean;
   votes_completed: number;
   total_questions: number;
+  /** 본인이 롤링페이퍼를 쓴 모임원 수 (같은 사람에게 두 번 써도 1명으로 센다) */
+  rolling_written: number;
+  /** 롤링페이퍼를 쓸 수 있는 대상 인원 (모임원 수 - 본인) */
+  total_rolling_targets: number;
 }
 
 interface AdminPostItem {
@@ -1538,6 +1542,22 @@ export default function AdminPage() {
                         <CheckCircle2 className="w-3 h-3" />
                       )}
                     투표 {m.votes_completed}/{m.total_questions}
+                  </span>
+
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
+                      m.total_rolling_targets > 0 &&
+                      m.rolling_written >= m.total_rolling_targets
+                        ? "bg-[#A78BFA]/20 text-[#C4B5FD]"
+                        : "bg-white/[0.06] text-zinc-400"
+                    }`}
+                    title="롤링페이퍼를 쓴 모임원 수 (같은 사람에게 여러 장 써도 1명)"
+                  >
+                    {m.total_rolling_targets > 0 &&
+                      m.rolling_written >= m.total_rolling_targets && (
+                        <CheckCircle2 className="w-3 h-3" />
+                      )}
+                    롤링페이퍼 {m.rolling_written}/{m.total_rolling_targets}
                   </span>
 
                   {m.registered && (
