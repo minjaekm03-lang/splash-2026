@@ -98,3 +98,13 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    저작권: © 2026 Paramount / Nickelodeon. All Rights Reserved.
    용도: 사설 모임 앱(2026 SPLASH)의 캐스팅 카드(비영리, 외부 공개·판매 없음)
    변형: 가로 3:4 크롭 (125,0)-(875,1000) → 600x800 축소. 워터마크 없음
+
+13) frodo.jpg — 프로도 (Frodo, 카카오프렌즈 '카톡개', '신성찬#f193ffb1' 카드, 2026-12-17 추가)
+   원본: 카카오프렌즈 비즈니스 공식 캐릭터 소개 페이지 'Jay-G, Neo, Frodo' 프로도 요약 이미지
+         페이지: https://kakaofriends-business.com/kakaoFriends/jaygNeoFrodo
+         이미지: https://t1.kakaocdn.net/kakaofriend_ip/static/images/kakaoFriends/frodo-summary-img-1.png
+         (원본 710x710, 투명 PNG, 워터마크 없음)
+   저작권: © Kakao Corp. All rights reserved. (카카오프렌즈, 디자인 호조)
+   용도: 사설 모임 앱(2026 SPLASH)의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+   변형: 투명 여백을 잘라낸 캐릭터(557x708)를 어두운 바탕(#0B0B10) 가운데에 놓고
+         600x800(3:4)으로 축소. 자른 PNG 원본과 합성 스크립트는 work-splash-2026-qa/casting/frodo/ 참고
