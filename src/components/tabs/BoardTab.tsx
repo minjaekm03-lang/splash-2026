@@ -24,6 +24,10 @@ const BOARD_EMOJIS = [
 
 interface BoardTabProps {
   currentUser: PublicUser;
+  /** 사진 확대(라이트박스)가 열리고 닫힐 때 홈에 알려 뒤로 가기 히스토리와 맞춘다 */
+  onDetailOpenChange?: (open: boolean) => void;
+  /** 뒤로 가기 때 홈이 직접 불러 사진 확대만 닫게, 닫기 함수를 등록해 둔다 */
+  registerDetailClose?: (close: (() => void) | null) => void;
 }
 
 function formatTimeAgo(iso: string): string {
@@ -92,7 +96,11 @@ async function compressImageFile(file: File): Promise<File> {
   });
 }
 
-export function BoardTab({ currentUser }: BoardTabProps) {
+export function BoardTab({
+  currentUser,
+  onDetailOpenChange,
+  registerDetailClose,
+}: BoardTabProps) {
   const [posts, setPosts] = useState<PublicPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [newContent, setNewContent] = useState("");
@@ -129,6 +137,25 @@ export function BoardTab({ currentUser }: BoardTabProps) {
   useEffect(() => {
     loadPosts();
   }, [loadPosts]);
+
+  // ---- 뒤로 가기: 사진 확대는 게시판 위에 한 칸으로 얹는다 ----
+  // 사진을 열 때 히스토리에 한 칸을 쌓아 두면 뒤로 가기가 그 칸만 걷어내며 사진을
+  // 닫고, 보던 게시판 자리(스크롤) 그대로 남는다. X로 닫을 때도 그 칸을 걷어내
+  // 다음 뒤로 가기가 두 번 먹지 않고 바로 홈으로 이어진다.
+  const closeLightbox = useCallback(() => setLightboxUrl(null), []);
+  const reportedLightboxOpenRef = useRef(false);
+
+  useEffect(() => {
+    const open = lightboxUrl !== null;
+    if (reportedLightboxOpenRef.current === open) return;
+    reportedLightboxOpenRef.current = open;
+    onDetailOpenChange?.(open);
+  }, [lightboxUrl, onDetailOpenChange]);
+
+  useEffect(() => {
+    registerDetailClose?.(closeLightbox);
+    return () => registerDetailClose?.(null);
+  }, [registerDetailClose, closeLightbox]);
 
   const handleSelectPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
@@ -442,7 +469,7 @@ export function BoardTab({ currentUser }: BoardTabProps) {
                       </div>
                     </div>
 
-                    {(post.is_mine || currentUser.is_admin) && (
+                    {post.is_mine && (
                       <button
                         type="button"
                         onClick={() => handleDeletePost(post.id)}

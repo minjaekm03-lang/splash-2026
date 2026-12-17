@@ -1616,7 +1616,13 @@ export default function HomePage() {
             registerDetailClose={registerDetailClose}
           />
         )}
-        {activeTab === "board" && <BoardTab currentUser={user} />}
+        {activeTab === "board" && (
+          <BoardTab
+            currentUser={user}
+            onDetailOpenChange={handleDetailOpenChange}
+            registerDetailClose={registerDetailClose}
+          />
+        )}
         {activeTab === "messages" && (
           <MessagesTab
             currentUser={user}
