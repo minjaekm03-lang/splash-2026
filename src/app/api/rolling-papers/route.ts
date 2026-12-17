@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { orderRollingPapersForBoard } from "@/lib/rollingPaperOrder";
 import type { PublicRollingPaper } from "@/lib/types";
 import { isTestAccountName, testModeWriteBlocked } from "@/lib/testMode";
 
@@ -37,7 +38,19 @@ export async function GET(req: Request) {
       ? allPapers.filter((p) => p.target_name === target)
       : allPapers.filter((p) => ALLOWED_MEMBERS.includes(p.target_name));
 
-    const papers: PublicRollingPaper[] = filtered.map((p) => {
+    // 받는 사람(보드)마다 완전히 다른 순서로 섞는다 — 작성 시각 순서를 그대로 쓰면
+    // 한 사람이 여러 보드에 남긴 메모가 모든 보드에서 같은 자리에 고정된다.
+    // (같은 보드는 새로고침해도 순서가 유지되는 결정적 해시 정렬)
+    const ordered = target
+      ? orderRollingPapersForBoard(filtered, target)
+      : ALLOWED_MEMBERS.flatMap((member) =>
+          orderRollingPapersForBoard(
+            filtered.filter((p) => p.target_name === member),
+            member
+          )
+        );
+
+    const papers: PublicRollingPaper[] = ordered.map((p) => {
       const isMine = p.author_id === session.userId;
       const locked = !rollingRevealed && !isMine;
       return {
