@@ -110,9 +110,12 @@ export async function DELETE(
       return NextResponse.json({ error: "게시글을 찾을 수 없습니다." }, { status: 404 });
     }
 
-    const user = await db.getUserById(session.userId);
-    if (post.author_id !== session.userId && !user?.is_admin) {
-      return NextResponse.json({ error: "삭제 권한이 없습니다." }, { status: 403 });
+    // 글 삭제는 글쓴이 본인만 한다. 관리자도 남의 글은 지울 수 없다.
+    if (post.author_id !== session.userId) {
+      return NextResponse.json(
+        { error: "본인이 쓴 글만 삭제할 수 있습니다." },
+        { status: 403 }
+      );
     }
 
     await db.deletePost(id);

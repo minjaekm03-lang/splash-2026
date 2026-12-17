@@ -49,6 +49,7 @@ interface AdminPostItem {
   author_emoji: string;
   like_count: number;
   created_at: string;
+  is_mine: boolean;
 }
 
 interface AdminOverview {
@@ -1972,13 +1973,15 @@ export default function AdminPage() {
                       {p.title}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeletePost(p.id)}
-                    className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {p.is_mine && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePost(p.id)}
+                      className="p-2 rounded-xl text-zinc-500 hover:text-[#FF2E93] hover:bg-[#FF2E93]/10 shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

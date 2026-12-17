@@ -89,6 +89,8 @@ export async function GET() {
         author_emoji: p.author_emoji,
         like_count: p.likes.length,
         created_at: p.created_at,
+        // 글 삭제는 글쓴이 본인만 하므로, 관리자 화면도 본인 글에만 삭제 버튼을 둔다
+        is_mine: p.author_id === session.userId,
       })),
     });
   } catch (err) {
