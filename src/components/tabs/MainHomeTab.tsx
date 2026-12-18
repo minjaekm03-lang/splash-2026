@@ -193,9 +193,25 @@ export function MainHomeTab({
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
 
-  // 운영진(김민재·원지영) 홈에만 보이는 참여 현황 카드 — 누가 프로필·롤페·투표를 했는지
+  // 운영진(김민재·원지영) 홈에만 보이는 운영 카드 — 참여 현황 + 참석자·마니또 관리
   const canViewParticipation = MANITO_VIEWERS.includes(currentUser.name);
   const [participation, setParticipation] = useState<ParticipationData | null>(null);
+
+  // 같은 카드의 두 번째 탭(`참석·마니또`) 상태 — 스포일러 데이터라 탭을 열 때 처음 불러온다
+  const [operatorTab, setOperatorTab] = useState<"participation" | "manito">(
+    "participation"
+  );
+  const [opLoading, setOpLoading] = useState(false);
+  const [opRevealed, setOpRevealed] = useState<boolean | null>(null);
+  const [opParticipants, setOpParticipants] = useState<string[]>([]);
+  const [opSavedParticipants, setOpSavedParticipants] = useState<string[]>([]);
+  const [opBusy, setOpBusy] = useState(false);
+  const [opMessage, setOpMessage] = useState("");
+  const [opReport, setOpReport] = useState<{
+    added: string[];
+    removed: string[];
+    changed: string[];
+  } | null>(null);
 
   // 첫 로딩이 끝나기 전에는 카드 그리드를 그리지 않는다 (어워즈·롤페가 위에 있다가
   // 응답과 함께 자리를 옮기는 "슈슉" 깜빡임 방지)
@@ -358,6 +374,105 @@ export function MainHomeTab({
       }
     }
     setManitoVisible(true);
+  };
+
+  /**
+   * 운영 카드 `참석·마니또` 탭 — 스포일러 데이터라 탭을 처음 열 때만 불러온다.
+   * 실패해도 홈의 다른 카드는 그대로 보이고, 탭 안에서만 안내한다.
+   */
+  const loadOperatorManito = useCallback(async () => {
+    if (!canViewParticipation) return;
+    setOpLoading(true);
+    try {
+      const res = await fetch("/api/manito/all", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const ps: string[] = Array.isArray(data.participants) ? data.participants : [];
+        setOpParticipants(ps);
+        setOpSavedParticipants(ps);
+        setOpRevealed(Boolean(data.manito_revealed));
+        if (Array.isArray(data.assignments)) setAllManitoList(data.assignments);
+      } else {
+        setOpMessage("마니또 정보를 불러오지 못했어요.");
+      }
+    } catch {
+      setOpMessage("마니또 정보를 불러오지 못했어요.");
+    } finally {
+      setOpLoading(false);
+    }
+  }, [canViewParticipation]);
+
+  const openOperatorManitoTab = useCallback(() => {
+    setOperatorTab("manito");
+    if (opRevealed === null && !opLoading) void loadOperatorManito();
+  }, [opRevealed, opLoading, loadOperatorManito]);
+
+  /** 참석자 명단을 스마트 최소 변경으로 반영 — 기존 배정은 최대한 그대로 둔다 */
+  const applyOperatorPool = async () => {
+    if (opParticipants.length < 2) return;
+    if (
+      !window.confirm(
+        `참석자 ${opParticipants.length}명으로 스마트 반영할까요?\n\n기존 참석자의 마니또는 최대한 그대로 유지하고, 필요한 최소 인원만 바뀝니다.`
+      )
+    ) {
+      return;
+    }
+    setOpBusy(true);
+    setOpMessage("");
+    try {
+      const res = await fetch("/api/manito/all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participants: opParticipants, mode: "smart" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setOpMessage(data?.error || "참석자를 반영하지 못했어요.");
+        return;
+      }
+      const ps: string[] = Array.isArray(data.participants)
+        ? data.participants
+        : opParticipants;
+      setOpParticipants(ps);
+      setOpSavedParticipants(ps);
+      setOpReport({
+        added: data.addedMembers || [],
+        removed: data.removedMembers || [],
+        changed: data.changedExisting || [],
+      });
+      setOpMessage(data.message || "반영 완료했어요.");
+    } catch {
+      setOpMessage("참석자를 반영하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setOpBusy(false);
+    }
+  };
+
+  /** 마니또 공개/비공개 전환 — 배정표는 그대로 두고 전역 설정만 바꾼다 */
+  const toggleOperatorReveal = async () => {
+    if (opRevealed === null) return;
+    setOpBusy(true);
+    setOpMessage("");
+    try {
+      const res = await fetch("/api/manito/all", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ manito_revealed: !opRevealed }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setOpMessage(data?.error || "공개 상태를 바꾸지 못했어요.");
+        return;
+      }
+      setOpRevealed(Boolean(data.manito_revealed));
+      setOpMessage(data.message || "");
+      // 마니또 카드 문구도 바뀔 수 있으니 홈 숫자를 조용히 다시 읽는다
+      void loadStats();
+    } catch {
+      setOpMessage("공개 상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setOpBusy(false);
+    }
   };
 
   // ── 퀵카드 정렬: 다 끝낸 카드(어워즈·롤링페이퍼)는 맨 아래로 내린다 ──
@@ -651,11 +766,15 @@ export function MainHomeTab({
     </motion.button>
   );
 
-  // 운영진(김민재·원지영) 홈에만 — 누가 프로필·롤링페이퍼·투표를 했는지 한눈에
-  const participationCard = participation ? (
+  // 운영진(김민재·원지영) 홈에만 — 참여 현황 + 참석자·마니또 운영을 한 카드 안 두 탭으로
+  const opPoolChanged =
+    opParticipants.length !== opSavedParticipants.length ||
+    opParticipants.some((n) => !opSavedParticipants.includes(n));
+
+  const operatorCard = canViewParticipation ? (
     <motion.div
       variants={homeItem}
-      data-testid="participation-card"
+      data-testid="operator-card"
       className="rounded-[24px] border border-[#1EC8FF]/25 bg-gradient-to-br from-[#1EC8FF]/10 via-white/[0.02] to-[#14141C] p-4"
     >
       <div className="flex items-start justify-between gap-2">
@@ -665,10 +784,10 @@ export function MainHomeTab({
           </div>
           <div className="min-w-0">
             <p className="text-sm font-black text-white leading-tight">
-              참여 현황
+              운영 현황
             </p>
             <p className="text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5">
-              누가 프로필·롤링페이퍼·투표를 했는지
+              김민재·원지영만 볼 수 있어요
             </p>
           </div>
         </div>
@@ -677,96 +796,262 @@ export function MainHomeTab({
         </span>
       </div>
 
-      {/* 상단 요약 — 프로필 / 롤링페이퍼 / 투표 완료 인원 */}
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
-        {[
-          {
-            label: "프로필",
-            done: participation.totals.profile,
-            cls: "border-[#00E5FF]/30 bg-[#00E5FF]/12 text-[#7CEEFF]",
-          },
-          {
-            label: "롤링페이퍼",
-            done: participation.totals.rolling,
-            cls: "border-[#A78BFA]/30 bg-[#A78BFA]/12 text-[#C4B5FD]",
-          },
-          {
-            label: "투표 완료",
-            done: participation.totals.voted,
-            cls: "border-[#FFD600]/30 bg-[#FFD600]/12 text-[#FFE875]",
-          },
-        ].map((s) => (
-          <div
-            key={s.label}
-            className={`rounded-xl border px-1.5 py-1.5 text-center ${s.cls}`}
-          >
-            <p className="text-[9.5px] font-extrabold opacity-80 truncate">
-              {s.label}
-            </p>
-            <p className="text-[14px] font-black leading-tight mt-0.5">
-              {s.done}
-              <span className="text-[10px] font-bold opacity-60">
-                /{participation.totals.members}
-              </span>
-            </p>
-          </div>
-        ))}
+      {/* 탭 — 참여 현황 / 참석·마니또 */}
+      <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-full bg-black/35 border border-white/10">
+        <button
+          type="button"
+          onClick={() => setOperatorTab("participation")}
+          aria-pressed={operatorTab === "participation"}
+          className={`py-1.5 rounded-full text-[11.5px] font-black transition-all ${
+            operatorTab === "participation"
+              ? "bg-white text-black shadow-[0_2px_10px_rgba(0,0,0,0.4)]"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          참여 현황
+        </button>
+        <button
+          type="button"
+          onClick={openOperatorManitoTab}
+          aria-pressed={operatorTab === "manito"}
+          className={`py-1.5 rounded-full text-[11.5px] font-black transition-all ${
+            operatorTab === "manito"
+              ? "bg-white text-black shadow-[0_2px_10px_rgba(0,0,0,0.4)]"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          참석·마니또
+        </button>
       </div>
 
-      {/* 모임원별 했는지/안 했는지 */}
-      <div className="mt-3 rounded-2xl overflow-hidden border border-white/[0.08]">
-        <div className="grid grid-cols-[1fr_46px_46px_46px] items-center bg-white/[0.06] px-3 py-1.5">
-          <span className="text-[10px] font-black text-zinc-500">모임원</span>
-          <span className="text-[10px] font-black text-zinc-400 text-center">
-            프로필
-          </span>
-          <span className="text-[10px] font-black text-zinc-400 text-center">
-            롤페
-          </span>
-          <span className="text-[10px] font-black text-zinc-400 text-center">
-            투표
-          </span>
-        </div>
-        {participation.members.map((m) => (
-          <div
-            key={m.name}
-            role="group"
-            aria-label={`${m.name}: 프로필 ${m.profile ? "완료" : "안 함"}, 롤링페이퍼 ${m.rolling ? "참여" : "안 함"}, 투표 ${m.voted ? "완료" : "안 함"}`}
-            className={`grid grid-cols-[1fr_46px_46px_46px] items-center px-3 py-1.5 border-t border-white/[0.06] ${
-              m.name === currentUser.name ? "bg-[#1EC8FF]/[0.08]" : ""
-            }`}
-          >
-            <span className="flex items-center gap-1.5 min-w-0 pr-1">
-              <span
-                className={`text-[13px] font-extrabold truncate ${
-                  m.name === currentUser.name ? "text-[#7CEEFF]" : "text-white"
-                }`}
-              >
-                {m.name}
-              </span>
-              {!m.registered && (
-                <span className="shrink-0 text-[9px] font-black text-zinc-500 px-1 py-px rounded bg-white/[0.07]">
-                  미가입
+      {operatorTab === "participation" ? (
+        participation ? (
+          <>
+            {/* 상단 요약 — 프로필 / 롤링페이퍼 / 투표 완료 인원 */}
+            <div className="mt-3 grid grid-cols-3 gap-1.5">
+              {[
+                {
+                  label: "프로필",
+                  done: participation.totals.profile,
+                  cls: "border-[#00E5FF]/30 bg-[#00E5FF]/12 text-[#7CEEFF]",
+                },
+                {
+                  label: "롤링페이퍼",
+                  done: participation.totals.rolling,
+                  cls: "border-[#A78BFA]/30 bg-[#A78BFA]/12 text-[#C4B5FD]",
+                },
+                {
+                  label: "투표 완료",
+                  done: participation.totals.voted,
+                  cls: "border-[#FFD600]/30 bg-[#FFD600]/12 text-[#FFE875]",
+                },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  className={`rounded-xl border px-1.5 py-1.5 text-center ${s.cls}`}
+                >
+                  <p className="text-[9.5px] font-extrabold opacity-80 truncate">
+                    {s.label}
+                  </p>
+                  <p className="text-[14px] font-black leading-tight mt-0.5">
+                    {s.done}
+                    <span className="text-[10px] font-bold opacity-60">
+                      /{participation.totals.members}
+                    </span>
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* 모임원별 했는지/안 했는지 */}
+            <div className="mt-3 rounded-2xl overflow-hidden border border-white/[0.08]">
+              <div className="grid grid-cols-[1fr_46px_46px_46px] items-center bg-white/[0.06] px-3 py-1.5">
+                <span className="text-[10px] font-black text-zinc-500">모임원</span>
+                <span className="text-[10px] font-black text-zinc-400 text-center">
+                  프로필
                 </span>
-              )}
-            </span>
-            {[m.profile, m.rolling, m.voted].map((done, i) => (
-              <span key={i} className="flex items-center justify-center">
-                {done ? (
-                  <CheckCircle2 className="w-[15px] h-[15px] text-[#1EC8FF]" />
-                ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
-                )}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
+                <span className="text-[10px] font-black text-zinc-400 text-center">
+                  롤페
+                </span>
+                <span className="text-[10px] font-black text-zinc-400 text-center">
+                  투표
+                </span>
+              </div>
+              {participation.members.map((m) => (
+                <div
+                  key={m.name}
+                  role="group"
+                  aria-label={`${m.name}: 프로필 ${m.profile ? "완료" : "안 함"}, 롤링페이퍼 ${m.rolling ? "참여" : "안 함"}, 투표 ${m.voted ? "완료" : "안 함"}`}
+                  className={`grid grid-cols-[1fr_46px_46px_46px] items-center px-3 py-1.5 border-t border-white/[0.06] ${
+                    m.name === currentUser.name ? "bg-[#1EC8FF]/[0.08]" : ""
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0 pr-1">
+                    <span
+                      className={`text-[13px] font-extrabold truncate ${
+                        m.name === currentUser.name ? "text-[#7CEEFF]" : "text-white"
+                      }`}
+                    >
+                      {m.name}
+                    </span>
+                    {!m.registered && (
+                      <span className="shrink-0 text-[9px] font-black text-zinc-500 px-1 py-px rounded bg-white/[0.07]">
+                        미가입
+                      </span>
+                    )}
+                  </span>
+                  {[m.profile, m.rolling, m.voted].map((done, i) => (
+                    <span key={i} className="flex items-center justify-center">
+                      {done ? (
+                        <CheckCircle2 className="w-[15px] h-[15px] text-[#1EC8FF]" />
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
+                      )}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
 
-      <p className="mt-2 text-[10px] font-semibold text-zinc-500 leading-relaxed">
-        롤페 = 모임원에게 한 장이라도 씀 · 투표 = {participation.total_questions}
-        문항 모두 완료
-      </p>
+            <p className="mt-2 text-[10px] font-semibold text-zinc-500 leading-relaxed">
+              롤페 = 모임원에게 한 장이라도 씀 · 투표 = {participation.total_questions}
+              문항 모두 완료
+            </p>
+          </>
+        ) : (
+          <p className="mt-4 text-center text-[11px] font-semibold text-zinc-500">
+            참여 현황을 불러오는 중...
+          </p>
+        )
+      ) : (
+        <div className="mt-3 space-y-2.5">
+          {/* 마니또 공개 상태 — 배정표는 건드리지 않고 전역 설정만 바뀐다 */}
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold text-white">
+                  마니또 공개 상태
+                </p>
+                <p className="text-[10px] font-semibold text-zinc-500 mt-0.5 leading-snug">
+                  {opRevealed === null
+                    ? "불러오는 중..."
+                    : opRevealed
+                    ? "지금은 모두 자기 마니또를 볼 수 있어요"
+                    : "지금은 모임원 화면에서 볼 수 없어요"}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap ${
+                    opRevealed
+                      ? "bg-[#1EC8FF]/20 text-[#7CEEFF]"
+                      : "bg-white/[0.08] text-zinc-400"
+                  }`}
+                >
+                  {opRevealed ? "🔓 공개 중" : "🔒 비공개"}
+                </span>
+                <button
+                  type="button"
+                  disabled={opBusy || opRevealed === null}
+                  onClick={toggleOperatorReveal}
+                  className="px-2.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-[10.5px] font-black text-white whitespace-nowrap active:scale-95 transition-all disabled:opacity-50"
+                >
+                  {opRevealed ? "비공개로" : "공개하기"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 송년회 참석자 토글 — 파랑 참석 / 회색 취소선 불참 */}
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-extrabold text-white">
+                송년회 참석자
+              </p>
+              <span className="text-[10px] font-black text-[#7CEEFF]">
+                {opParticipants.length}/{ALLOWED_MEMBERS.length}명
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {ALLOWED_MEMBERS.map((name) => {
+                const on = opParticipants.includes(name);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={opBusy || opRevealed === null}
+                    aria-pressed={on}
+                    aria-label={`${name} ${on ? "참석" : "불참"}`}
+                    onClick={() =>
+                      setOpParticipants((prev) =>
+                        on ? prev.filter((n) => n !== name) : [...prev, name]
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all active:scale-95 disabled:opacity-60 ${
+                      on
+                        ? "bg-[#1EC8FF] text-black border-[#1EC8FF] shadow-[0_2px_10px_rgba(30,200,255,0.35)]"
+                        : "bg-white/[0.04] text-zinc-500 border-white/10 line-through decoration-zinc-500 decoration-[1.5px]"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[9.5px] font-semibold text-zinc-500">
+              불참으로 둔 사람은 마니또 배정에서 빠져요
+            </p>
+
+            {opPoolChanged && (
+              <button
+                type="button"
+                disabled={opBusy || opParticipants.length < 2}
+                onClick={applyOperatorPool}
+                className="mt-2 w-full py-2 rounded-full bg-[#FFD600] text-black text-[11.5px] font-black active:scale-[0.98] transition-all disabled:opacity-50"
+              >
+                {opBusy
+                  ? "반영 중..."
+                  : `참석자 ${opParticipants.length}명 스마트 반영 (최소 인원만 변경)`}
+              </button>
+            )}
+
+            {opReport && (
+              <div className="mt-2 rounded-xl bg-black/35 border border-white/[0.08] px-2.5 py-2 space-y-0.5">
+                {opReport.added.length > 0 && (
+                  <p className="text-[10px] font-bold text-[#7CEEFF]">
+                    추가: {opReport.added.join(", ")}
+                  </p>
+                )}
+                {opReport.removed.length > 0 && (
+                  <p className="text-[10px] font-bold text-[#FF9B80]">
+                    제외: {opReport.removed.join(", ")}
+                  </p>
+                )}
+                <p className="text-[10px] font-bold text-zinc-400">
+                  기존 배정 변경:{" "}
+                  {opReport.changed.length > 0 ? opReport.changed.join(", ") : "없음"}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {opMessage && (
+            <p className="px-1 text-[10px] font-bold text-[#FFE875] leading-snug">
+              {opMessage}
+            </p>
+          )}
+
+          {/* 전체 배정표 — 스포일러 방지로 기본 숨김 */}
+          <button
+            type="button"
+            onClick={handleOpenAllManito}
+            className="w-full py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10.5px] font-black text-zinc-300 flex items-center justify-center gap-1.5 transition-all"
+          >
+            <ListChecks className="w-3.5 h-3.5 text-[#1EC8FF]" />
+            전체 마니또 배정표 보기 (스포일러)
+          </button>
+        </div>
+      )}
     </motion.div>
   ) : null;
 
@@ -1046,8 +1331,8 @@ export function MainHomeTab({
           </motion.div>
         )}
 
-        {/* ================= 2-B. 운영진 참여 현황 (김민재·원지영 홈에만) ================= */}
-        {canViewParticipation && participationCard}
+        {/* ================= 2-B. 운영진 전용 카드 (김민재·원지영 홈에만) ================= */}
+        {operatorCard}
 
         {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
         <div className="grid grid-cols-2 gap-3">
