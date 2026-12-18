@@ -1554,30 +1554,72 @@ export const db = {
     }
   },
 
-  /** 실시간 라이브 입장 인원 집계 (최근 15초 내 하트비트 보낸 기기 수) */
+  /** 실시간 라이브 입장 인원 및 실명 목록 집계 (최근 15초 내 하트비트 보낸 기기 기준) */
   async touchLivePresence(
     cid: string | null,
+    viewerName: string | null,
     shouldWrite: boolean,
     demo = false
-  ): Promise<number> {
+  ): Promise<{ count: number; viewers: string[] }> {
     const targetTitle = demo ? LIVE_PRESENCE_DEMO_TITLE : LIVE_PRESENCE_TITLE;
     const now = Date.now();
     const cutoff = now - 15_000;
 
-    const parseMap = (raw?: string | null): Record<string, number> => {
+    type PresenceEntry = { ts: number; name: string };
+    const cleanName =
+      viewerName && viewerName.trim() ? viewerName.trim().slice(0, 20) : "익명 접속";
+
+    const parseMap = (raw?: string | null): Record<string, PresenceEntry> => {
       if (!raw) return {};
       try {
         const parsed = JSON.parse(raw) as Record<string, unknown>;
-        const out: Record<string, number> = {};
+        const out: Record<string, PresenceEntry> = {};
         for (const [k, v] of Object.entries(parsed || {})) {
           if (typeof v === "number" && v >= cutoff) {
-            out[k] = v;
+            out[k] = { ts: v, name: "익명 접속" };
+          } else if (
+            v &&
+            typeof v === "object" &&
+            typeof (v as { ts?: unknown }).ts === "number" &&
+            (v as { ts: number }).ts >= cutoff
+          ) {
+            const rawName = (v as { name?: unknown }).name;
+            out[k] = {
+              ts: (v as { ts: number }).ts,
+              name:
+                typeof rawName === "string" && rawName.trim()
+                  ? rawName.trim().slice(0, 20)
+                  : "익명 접속",
+            };
           }
         }
         return out;
       } catch {
         return {};
       }
+    };
+
+    const buildSummary = (map: Record<string, PresenceEntry>) => {
+      const entries = Object.values(map);
+      const namedSet = new Set<string>();
+      let guestCount = 0;
+      for (const e of entries) {
+        if (e.name && e.name !== "익명 접속") {
+          namedSet.add(e.name);
+        } else {
+          guestCount += 1;
+        }
+      }
+      const viewers = Array.from(namedSet).sort((a, b) =>
+        a.localeCompare(b, "ko")
+      );
+      if (guestCount > 0) {
+        viewers.push(guestCount === 1 ? "외부 접속" : `외부 접속 ${guestCount}명`);
+      }
+      return {
+        count: Math.max(namedSet.size + guestCount, entries.length > 0 ? 1 : 0),
+        viewers,
+      };
     };
 
     const cleanCid =
@@ -1596,7 +1638,7 @@ export const db = {
         (existing as { content?: string } | null)?.content
       );
       if (cleanCid && shouldWrite) {
-        map[cleanCid] = now;
+        map[cleanCid] = { ts: now, name: cleanName };
         const serialized = JSON.stringify(map);
         if (existing && (existing as { id: string }).id) {
           await sb
@@ -1622,17 +1664,16 @@ export const db = {
           }
         }
       } else if (cleanCid && !map[cleanCid]) {
-        // 아직 첫 하트비트 반영 전이라도 본인은 카운트에 포함
-        map[cleanCid] = now;
+        map[cleanCid] = { ts: now, name: cleanName };
       }
-      return Object.keys(map).length;
+      return buildSummary(map);
     }
 
     const store = readLocalStore();
     const existing = store.posts.find((p) => p.title === targetTitle);
     const map = parseMap(existing?.content);
     if (cleanCid && shouldWrite) {
-      map[cleanCid] = now;
+      map[cleanCid] = { ts: now, name: cleanName };
       const serialized = JSON.stringify(map);
       if (existing) {
         existing.content = serialized;
@@ -1650,9 +1691,9 @@ export const db = {
       }
       writeLocalStore(store);
     } else if (cleanCid && !map[cleanCid]) {
-      map[cleanCid] = now;
+      map[cleanCid] = { ts: now, name: cleanName };
     }
-    return Object.keys(map).length;
+    return buildSummary(map);
   },
 
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------

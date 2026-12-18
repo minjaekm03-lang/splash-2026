@@ -641,6 +641,8 @@ export default function PresentMobileLivePage() {
   const [controllerChatOpen, setControllerChatOpen] = useState(false);
   const [heartCount, setHeartCount] = useState(0);
   const [viewerCount, setViewerCount] = useState(1);
+  const [viewers, setViewers] = useState<string[]>([]);
+  const [showViewersModal, setShowViewersModal] = useState(false);
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
   const [heartPulse, setHeartPulse] = useState(false);
 
@@ -842,6 +844,9 @@ export default function PresentMobileLivePage() {
 
         if (typeof data.viewerCount === "number" && data.viewerCount >= 1) {
           setViewerCount(data.viewerCount);
+        }
+        if (Array.isArray(data.viewers)) {
+          setViewers(data.viewers as string[]);
         }
 
         // Always sync chat & hearts even during controller slide hold!
@@ -1074,6 +1079,55 @@ export default function PresentMobileLivePage() {
     }
   }, [isDemo]);
 
+  /** 눈동자 아이콘 클릭 시 현재 시청 중인 멤버 목록 팝업 */
+  const viewersPopover = showViewersModal ? (
+    <div
+      onClick={() => setShowViewersModal(false)}
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-start justify-center pt-16 px-4"
+    >
+      <motion.div
+        onClick={(e) => e.stopPropagation()}
+        initial={{ opacity: 0, y: -12, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.18 }}
+        className="w-full max-w-xs rounded-[24px] bg-[#141622]/98 border border-white/15 p-4 space-y-3 shadow-[0_20px_60px_rgba(0,0,0,0.8)]"
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+          <div className="flex items-center gap-1.5 text-sm font-black text-white">
+            <Eye className="w-4 h-4 text-[#1EC8FF]" />
+            <span>현재 보고 있는 멤버</span>
+            <span className="text-[#1EC8FF] tabular-nums">{viewerCount}명</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowViewersModal(false)}
+            className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-zinc-300"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {viewers.length === 0 ? (
+          <p className="text-xs font-semibold text-zinc-400 text-center py-3">
+            입장 정보를 불러오는 중…
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto">
+            {viewers.map((name) => (
+              <span
+                key={name}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] border border-white/12 text-xs font-extrabold text-white"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#1EC8FF]" />
+                {name}
+              </span>
+            ))}
+          </div>
+        )}
+      </motion.div>
+    </div>
+  ) : null;
+
   /** 하단 시청자 채팅 + 하트 바 (대기 화면·진행 화면 공통 사용) */
   const viewerChatBar = (
     <form
@@ -1138,10 +1192,14 @@ export default function PresentMobileLivePage() {
             홈으로
           </Link>
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-black text-white tabular-nums">
+            <button
+              type="button"
+              onClick={() => setShowViewersModal(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] active:scale-95 border border-white/15 text-[11px] font-black text-white tabular-nums transition-all"
+            >
               <Eye className="w-3.5 h-3.5 text-[#1EC8FF]" />
               {viewerCount}명 입장
-            </span>
+            </button>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 text-[11px] font-black text-[#7CEBFF]">
               <Radio className="w-3.5 h-3.5 animate-pulse text-[#1EC8FF]" />
               {isDemo ? "🧪 테스트 대기" : "대기 중"}
@@ -1222,6 +1280,7 @@ export default function PresentMobileLivePage() {
         <LiveChatDock messages={chatMessages} visible={true} />
         <FloatingHeartsLayer hearts={floatingHearts} />
         {viewerChatBar}
+        {viewersPopover}
       </div>
     );
   }
@@ -1313,10 +1372,14 @@ export default function PresentMobileLivePage() {
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF2E54] animate-pulse" />
               {isDemo ? "TEST" : "LIVE"}
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.08] border border-white/12 text-[10px] font-black text-white shrink-0 tabular-nums">
+            <button
+              type="button"
+              onClick={() => setShowViewersModal(true)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] active:scale-95 border border-white/12 text-[10px] font-black text-white shrink-0 tabular-nums transition-all"
+            >
               <Eye className="w-3 h-3 text-[#1EC8FF]" />
               {viewerCount}
-            </span>
+            </button>
             {isDemo && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFD600]/20 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875] shrink-0">
                 🧪 가상
@@ -2235,6 +2298,7 @@ export default function PresentMobileLivePage() {
       {/* ================= DEDICATED LIVE CHAT DOCK & FLOATING HEARTS ================= */}
       <LiveChatDock messages={chatMessages} visible={true} />
       <FloatingHeartsLayer hearts={floatingHearts} />
+      {viewersPopover}
 
       {/* ================= BOTTOM BAR ================= */}
       {canControl ? (
