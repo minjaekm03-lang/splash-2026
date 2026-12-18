@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowUpRight,
   Download,
   Lock,
-  PenLine,
-  X,
 } from "lucide-react";
 import {
   ALLOWED_MEMBERS,
@@ -132,13 +130,7 @@ export function RollingPaperTab({
   const [loading, setLoading] = useState(true);
   const [wallLoading, setWallLoading] = useState(false);
 
-  // Compose modal (작성 전용 — 롤링페이퍼는 마감되어 수정·삭제는 막혀 있다)
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [content, setContent] = useState("");
-  const [colorIndex, setColorIndex] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
   const [exportingImage, setExportingImage] = useState(false);
-  const [error, setError] = useState("");
 
   const loadCounts = useCallback(async () => {
     try {
@@ -181,18 +173,13 @@ export function RollingPaperTab({
 
   const openMemberWall = (name: string) => {
     setSelectedMember(name);
-    setComposeOpen(false);
-    setError("");
     scrollAppToTop();
     loadMemberWall(name);
   };
 
   // 목록으로 돌아가기 — 뒤로 가기(폰·브라우저)와 `← 전체 목록` 버튼이 함께 쓴다.
-  // 작성 창이 열려 있었어도 같이 닫아, 목록 위에 창이 남지 않게 한다.
   const closeMemberWall = useCallback(() => {
     setSelectedMember(null);
-    setComposeOpen(false);
-    setError("");
     scrollAppToTop();
     loadCounts();
   }, [loadCounts]);
@@ -213,54 +200,9 @@ export function RollingPaperTab({
     return () => registerDetailClose?.(null);
   }, [registerDetailClose, closeMemberWall]);
 
-  const openCompose = (initialColor?: number) => {
-    setContent("");
-    setColorIndex(
-      typeof initialColor === "number"
-        ? initialColor
-        : Math.floor(Math.random() * SPOTIFY_SLIPS.length)
-    );
-    setError("");
-    setComposeOpen(true);
-  };
-
-  const closeCompose = () => {
-    setComposeOpen(false);
-    setError("");
-  };
-
-  const handleSubmitNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedMember || !content.trim()) return;
-    setSubmitting(true);
-    setError("");
-    try {
-      const res = await fetch("/api/rolling-papers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          target_name: selectedMember,
-          content: content.trim(),
-          color_index: colorIndex,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "작성에 실패했습니다.");
-        return;
-      }
-      setContent("");
-      setComposeOpen(false);
-      await loadMemberWall(selectedMember);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   // ================= SPOTIFY DARK ROLLING PAPER WALL VIEW =================
   if (selectedMember) {
     const isMe = selectedMember === currentUser.name;
-    const activeTheme = getSlipTheme(colorIndex);
     const memberPalette = getPalette(getMemberThemeIndex(selectedMember));
     const memberIdx = String(ALLOWED_MEMBERS.indexOf(selectedMember) + 1).padStart(
       2,
@@ -305,16 +247,6 @@ export function RollingPaperTab({
               </button>
             )}
 
-            {!isMe && (
-              <button
-                type="button"
-                onClick={() => openCompose()}
-                className="px-4 py-2.5 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_6px_22px_rgba(30,200,255,0.35)] hover:brightness-110 active:scale-95 transition-all"
-              >
-                <PenLine className="w-4 h-4" />
-                메모 붙이기
-              </button>
-            )}
           </div>
         </div>
 
@@ -377,19 +309,8 @@ export function RollingPaperTab({
                 아직 붙어 있는 메모가 없습니다
               </p>
               <p className="text-xs sm:text-sm font-medium text-zinc-400">
-                {isMe
-                  ? "모임원들이 남긴 익명 메모가 이 보드에 하나씩 붙어요."
-                  : `${selectedMember}님의 롤링페이퍼에 첫 메모를 붙여보세요.`}
+                모임원들이 남긴 익명 메모가 이 보드에 하나씩 붙어요.
               </p>
-              {!isMe && (
-                <button
-                  type="button"
-                  onClick={() => openCompose(0)}
-                  className="mt-2 px-6 py-3 rounded-full bg-[#1EC8FF] text-black font-black text-xs sm:text-sm hover:brightness-110 transition-all"
-                >
-                  첫 메모 붙이기
-                </button>
-              )}
             </div>
           ) : (
             <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-6 pb-4">
@@ -505,139 +426,6 @@ export function RollingPaperTab({
           )}
         </div>
 
-        {/* ================= WRITE DIRECTLY ON SPOTIFY SLIP MODAL ================= */}
-        <AnimatePresence>
-          {composeOpen && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={closeCompose}
-              className="fixed inset-0 z-[60] bg-black/82 backdrop-blur-md flex items-center justify-center p-4"
-            >
-              <motion.form
-                initial={{ opacity: 0, y: 20, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 16, scale: 0.96 }}
-                onClick={(e) => e.stopPropagation()}
-                onSubmit={handleSubmitNote}
-                className="w-full max-w-md space-y-4"
-              >
-                {/* Compose Title */}
-                <div className="flex items-center justify-between px-2">
-                  <span className="font-display text-[11px] font-extrabold tracking-[0.16em] uppercase text-zinc-400">
-                    NEW NOTE
-                  </span>
-                  <span className="text-[11px] font-extrabold text-zinc-300">
-                    롤링페이퍼 작성
-                  </span>
-                </div>
-
-                {/* Color Swatch Bar */}
-                <div className="flex items-center justify-between px-4 py-3 rounded-full bg-[#16161E] border border-white/15 shadow-xl">
-                  <div className="flex items-center gap-2">
-                    {SPOTIFY_SLIPS.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setColorIndex(t.id)}
-                        title={t.name}
-                        className={`w-7 h-7 rounded-full border border-white/25 transition-transform ${
-                          colorIndex === t.id
-                            ? "scale-120 ring-2 ring-white ring-offset-2 ring-offset-[#16161E]"
-                            : "opacity-75 hover:opacity-100"
-                        }`}
-                        style={{ backgroundColor: t.swatch }}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={closeCompose}
-                    className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 hover:text-white"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Live Slip Editor */}
-                <div
-                  className={`relative p-6 pt-8 shadow-[0_24px_60px_rgba(0,0,0,0.75)] transition-colors duration-200 ${
-                    activeTheme.isGrid ? "editorial-grid-note" : ""
-                  }`}
-                  style={{
-                    backgroundColor: activeTheme.bg,
-                    color: activeTheme.ink,
-                    border: `1px solid ${activeTheme.border}`,
-                    borderRadius: "4px",
-                  }}
-                >
-                  <div
-                    className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-20 h-6"
-                    style={{
-                      backgroundColor: activeTheme.tapeBg,
-                      transform: "rotate(-1.5deg)",
-                    }}
-                  />
-
-                  <div
-                    className="flex items-center justify-between mb-4 pb-3 border-b"
-                    style={{ borderColor: activeTheme.border }}
-                  >
-                    <span className="text-xl font-black tracking-tight">
-                      TO. {selectedMember}
-                    </span>
-                    <span
-                      className="text-[11px] font-extrabold px-2 py-1 rounded-full"
-                      style={{
-                        color: activeTheme.subInk,
-                        border: `1px solid ${activeTheme.border}`,
-                      }}
-                    >
-                      완전 익명
-                    </span>
-                  </div>
-
-                  <textarea
-                    rows={5}
-                    maxLength={350}
-                    autoFocus
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder={`${selectedMember}님에게 남길 2026년 한마디를 적어주세요.`}
-                    className="w-full bg-transparent text-base font-bold leading-relaxed placeholder:opacity-45 focus:outline-none resize-none"
-                    style={{ color: activeTheme.ink }}
-                  />
-
-                  <div
-                    className="flex items-center justify-between pt-3 mt-2 border-t text-xs font-bold"
-                    style={{
-                      borderColor: activeTheme.border,
-                      color: activeTheme.subInk,
-                    }}
-                  >
-                    <span className="font-display">{content.length} / 350</span>
-                    <span>From. 익명</span>
-                  </div>
-                </div>
-
-                {error && (
-                  <p className="text-center text-xs font-bold text-[#FF7AB8]">
-                    ⚠️ {error}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting || !content.trim()}
-                  className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base shadow-[0_10px_30px_rgba(30,200,255,0.4)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
-                >
-                  {submitting ? "붙이는 중..." : "롤링페이퍼에 붙이기"}
-                </button>
-              </motion.form>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     );
   }
