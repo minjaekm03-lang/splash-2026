@@ -1554,72 +1554,38 @@ export const db = {
     }
   },
 
-  /** 실시간 라이브 입장 인원 및 실명 목록 집계 (최근 15초 내 하트비트 보낸 기기 기준) */
+  /** 실시간 라이브 입장 인원 집계 (최근 15초 내 하트비트 보낸 기기 수, 이름은 저장하지 않음) */
   async touchLivePresence(
     cid: string | null,
-    viewerName: string | null,
     shouldWrite: boolean,
     demo = false
-  ): Promise<{ count: number; viewers: string[] }> {
+  ): Promise<number> {
     const targetTitle = demo ? LIVE_PRESENCE_DEMO_TITLE : LIVE_PRESENCE_TITLE;
     const now = Date.now();
     const cutoff = now - 15_000;
 
-    type PresenceEntry = { ts: number; name: string };
-    const cleanName =
-      viewerName && viewerName.trim() ? viewerName.trim().slice(0, 20) : "익명 접속";
-
-    const parseMap = (raw?: string | null): Record<string, PresenceEntry> => {
+    // 이전 버전이 { ts, name } 객체로 저장한 값도 기기 수만 세어 호환 처리한다.
+    const parseMap = (raw?: string | null): Record<string, number> => {
       if (!raw) return {};
       try {
         const parsed = JSON.parse(raw) as Record<string, unknown>;
-        const out: Record<string, PresenceEntry> = {};
+        const out: Record<string, number> = {};
         for (const [k, v] of Object.entries(parsed || {})) {
           if (typeof v === "number" && v >= cutoff) {
-            out[k] = { ts: v, name: "익명 접속" };
+            out[k] = v;
           } else if (
             v &&
             typeof v === "object" &&
             typeof (v as { ts?: unknown }).ts === "number" &&
             (v as { ts: number }).ts >= cutoff
           ) {
-            const rawName = (v as { name?: unknown }).name;
-            out[k] = {
-              ts: (v as { ts: number }).ts,
-              name:
-                typeof rawName === "string" && rawName.trim()
-                  ? rawName.trim().slice(0, 20)
-                  : "익명 접속",
-            };
+            out[k] = (v as { ts: number }).ts;
           }
         }
         return out;
       } catch {
         return {};
       }
-    };
-
-    const buildSummary = (map: Record<string, PresenceEntry>) => {
-      const entries = Object.values(map);
-      const namedSet = new Set<string>();
-      let guestCount = 0;
-      for (const e of entries) {
-        if (e.name && e.name !== "익명 접속") {
-          namedSet.add(e.name);
-        } else {
-          guestCount += 1;
-        }
-      }
-      const viewers = Array.from(namedSet).sort((a, b) =>
-        a.localeCompare(b, "ko")
-      );
-      if (guestCount > 0) {
-        viewers.push(guestCount === 1 ? "외부 접속" : `외부 접속 ${guestCount}명`);
-      }
-      return {
-        count: Math.max(namedSet.size + guestCount, entries.length > 0 ? 1 : 0),
-        viewers,
-      };
     };
 
     const cleanCid =
@@ -1638,7 +1604,7 @@ export const db = {
         (existing as { content?: string } | null)?.content
       );
       if (cleanCid && shouldWrite) {
-        map[cleanCid] = { ts: now, name: cleanName };
+        map[cleanCid] = now;
         const serialized = JSON.stringify(map);
         if (existing && (existing as { id: string }).id) {
           await sb
@@ -1664,16 +1630,16 @@ export const db = {
           }
         }
       } else if (cleanCid && !map[cleanCid]) {
-        map[cleanCid] = { ts: now, name: cleanName };
+        map[cleanCid] = now;
       }
-      return buildSummary(map);
+      return Object.keys(map).length;
     }
 
     const store = readLocalStore();
     const existing = store.posts.find((p) => p.title === targetTitle);
     const map = parseMap(existing?.content);
     if (cleanCid && shouldWrite) {
-      map[cleanCid] = { ts: now, name: cleanName };
+      map[cleanCid] = now;
       const serialized = JSON.stringify(map);
       if (existing) {
         existing.content = serialized;
@@ -1691,9 +1657,9 @@ export const db = {
       }
       writeLocalStore(store);
     } else if (cleanCid && !map[cleanCid]) {
-      map[cleanCid] = { ts: now, name: cleanName };
+      map[cleanCid] = now;
     }
-    return buildSummary(map);
+    return Object.keys(map).length;
   },
 
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------
