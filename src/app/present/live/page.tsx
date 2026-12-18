@@ -86,7 +86,7 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_52px_rgba(255,214,0,0.45)]",
     popupBg: "from-[#231E0E]/98 via-[#14131B]/98 to-[#0C0D14]/98",
     popupBorder: "border-[#FFD600]/60",
-    blockHeight: "h-[30vh] min-h-[138px] max-h-[245px]",
+    blockHeight: "h-[24vh] min-h-[106px] max-h-[190px]",
   },
   2: {
     label: "2ND",
@@ -99,7 +99,7 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_38px_rgba(185,200,228,0.3)]",
     popupBg: "from-[#0E1B26]/98 via-[#12141E]/98 to-[#0B0C13]/98",
     popupBorder: "border-[#1EC8FF]/55",
-    blockHeight: "h-[22vh] min-h-[104px] max-h-[185px]",
+    blockHeight: "h-[18vh] min-h-[80px] max-h-[146px]",
   },
   3: {
     label: "3RD",
@@ -112,7 +112,7 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_32px_rgba(234,140,68,0.32)]",
     popupBg: "from-[#24160E]/98 via-[#14131B]/98 to-[#0C0C14]/98",
     popupBorder: "border-[#FB923C]/55",
-    blockHeight: "h-[17vh] min-h-[82px] max-h-[148px]",
+    blockHeight: "h-[14vh] min-h-[64px] max-h-[116px]",
   },
 };
 
@@ -356,7 +356,7 @@ function MobileReasonPopup({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-md px-3.5 pt-16 pb-28"
+      className="absolute inset-0 z-30 flex items-center justify-center bg-black/82 backdrop-blur-md px-3 py-3"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 28 }}
@@ -544,48 +544,63 @@ function FloatingHeartsLayer({ hearts }: { hearts: FloatingHeart[] }) {
   );
 }
 
-/** 좌측 하단 반투명 실시간 라이브 채팅 오버레이 */
-function LiveChatOverlay({
+/** 전용 실시간 라이브 채팅창 — 실제 채팅처럼 아래에서 위로 쓱쓱 올라가는 독립 패널 */
+function LiveChatDock({
   messages,
   visible,
 }: {
   messages: LiveChatMessage[];
   visible: boolean;
 }) {
-  if (!visible || messages.length === 0) return null;
-  const recent = messages.slice(-4);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages.length, messages[messages.length - 1]?.id, visible]);
+
+  if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed left-3 right-20 bottom-[76px] z-40 max-w-sm space-y-1.5">
-      <AnimatePresence initial={false}>
-        {recent.map((m, idx) => {
-          const opacityClass =
-            recent.length >= 4 && idx === 0
-              ? "opacity-55"
-              : recent.length >= 3 && idx === 0
-              ? "opacity-75"
-              : "opacity-100";
-          return (
-            <motion.div
-              key={m.id}
-              initial={{ opacity: 0, y: 14, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className={`inline-flex max-w-full items-baseline gap-1.5 rounded-2xl bg-black/62 backdrop-blur-md border border-white/[0.12] px-3 py-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.45)] ${opacityClass}`}
-            >
-              <span className="text-xs shrink-0">{m.emoji}</span>
-              <span className="text-[11px] font-black text-[#7CEBFF] shrink-0">
-                {m.sender}
-              </span>
-              <span className="text-xs font-bold text-white break-words">
-                {m.text}
-              </span>
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
-    </div>
+    <section
+      aria-label="실시간 라이브 채팅"
+      className="relative z-30 shrink-0 h-[120px] sm:h-[136px] border-t border-white/[0.1] bg-[#0B0C14]/92 backdrop-blur-xl flex flex-col"
+    >
+      {/* Top Soft Fade Mask so older chats glide away cleanly */}
+      <div className="pointer-events-none absolute top-0 inset-x-0 h-5 bg-gradient-to-b from-[#0B0C14] to-transparent z-10" />
+
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto px-3.5 py-2 flex flex-col"
+      >
+        {messages.length === 0 ? (
+          <p className="text-center text-[11px] font-semibold text-zinc-500 my-auto">
+            💬 실시간 응원·리액션 채팅이 여기에 올라와요!
+          </p>
+        ) : (
+          <div className="mt-auto space-y-1.5">
+            {messages.map((m) => (
+              <motion.div
+                key={m.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="flex items-baseline gap-1.5 text-[13px] leading-[1.4]"
+              >
+                <span className="shrink-0 text-xs">{m.emoji}</span>
+                <span className="shrink-0 font-black text-[#7CEBFF] text-xs">
+                  {m.sender}
+                </span>
+                <span className="font-semibold text-zinc-100 break-words min-w-0">
+                  {m.text}
+                </span>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -1089,7 +1104,7 @@ export default function PresentMobileLivePage() {
           </span>
         </header>
 
-        <main className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-6 space-y-6 pb-20">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center px-6 py-4 space-y-5">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-xs font-black text-[#7CEBFF]">
             <Sparkles className="w-3.5 h-3.5" />
             2026 수영모임 송년회 어워즈 LIVE
@@ -1175,7 +1190,7 @@ export default function PresentMobileLivePage() {
           )}
         </main>
 
-        <LiveChatOverlay messages={chatMessages} visible={showChatOverlay} />
+        <LiveChatDock messages={chatMessages} visible={showChatOverlay} />
         <FloatingHeartsLayer hearts={floatingHearts} />
         {viewerChatBar}
       </div>
@@ -1407,7 +1422,7 @@ export default function PresentMobileLivePage() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.25 }}
-            className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-6 pb-14"
+            className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-5"
           >
             <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-xs font-extrabold text-[#1EC8FF]">
               <Sparkles className="w-3.5 h-3.5" />
@@ -1472,7 +1487,7 @@ export default function PresentMobileLivePage() {
                 {String(slideIndex + 1).padStart(2, "0")}
               </span>
 
-              <div className="relative z-10 space-y-5 pb-12">
+              <div className="relative z-10 space-y-4">
                 <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/20 font-display text-sm font-black tracking-[0.16em] uppercase text-white">
                   AWARD {String(slideIndex + 1).padStart(2, "0")} /{" "}
                   {String(results.length).padStart(2, "0")}
@@ -1615,7 +1630,7 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-24">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
               {restCandidates.map((cand) => {
                 const p = getPalette(cand.card_theme);
                 return (
@@ -1677,7 +1692,7 @@ export default function PresentMobileLivePage() {
                 initial={{ opacity: 0, scale: 0.94, y: 18 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ type: "spring", stiffness: 230, damping: 22 }}
-                className="flex-1 min-h-0 flex items-center justify-center p-4 pb-20"
+                className="flex-1 min-h-0 flex items-center justify-center p-3.5"
               >
                 <div
                   className="relative w-full max-w-md max-h-full rounded-[32px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 p-6 flex flex-col items-center gap-5 text-center shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-y-auto"
@@ -1762,7 +1777,7 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-24">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-3">
               {castingCards.map((card, idx) => {
                 const p = getPalette(idx);
                 const img = safeImageUrl(card.imageUrl);
@@ -1897,7 +1912,7 @@ export default function PresentMobileLivePage() {
                 initial={{ opacity: 0, scale: 0.94, y: 18 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ type: "spring", stiffness: 230, damping: 22 }}
-                className="flex-1 min-h-0 flex items-center justify-center p-4 pb-20"
+                className="flex-1 min-h-0 flex items-center justify-center p-3.5"
               >
                 <div
                   className="relative w-full max-w-lg max-h-full overflow-y-auto rounded-[32px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 px-7 py-8 flex flex-col justify-between gap-6 shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
@@ -1959,7 +1974,7 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-24">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-3">
               {freeMessages.map((msg, idx) => {
                 const accent = FINALE_ACCENTS[idx % FINALE_ACCENTS.length];
                 return (
@@ -2117,7 +2132,7 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-24">
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-3">
               {overallSummary.standings.map((member: OverallStanding) => {
                 const p = getPalette(member.card_theme);
                 const isTop1 = member.rank === 1;
@@ -2203,8 +2218,8 @@ export default function PresentMobileLivePage() {
         )}
       </main>
 
-      {/* ================= FLOATING LIVE CHAT & HEARTS ================= */}
-      <LiveChatOverlay messages={chatMessages} visible={showChatOverlay} />
+      {/* ================= DEDICATED LIVE CHAT DOCK & FLOATING HEARTS ================= */}
+      <LiveChatDock messages={chatMessages} visible={showChatOverlay} />
       <FloatingHeartsLayer hearts={floatingHearts} />
 
       {/* ================= BOTTOM BAR ================= */}
