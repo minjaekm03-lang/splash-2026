@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clapperboard,
   Crown,
+  Eye,
   Heart,
   MessageCircle,
   PartyPopper,
@@ -639,8 +640,12 @@ export default function PresentMobileLivePage() {
   const [chatSending, setChatSending] = useState(false);
   const [controllerChatOpen, setControllerChatOpen] = useState(false);
   const [heartCount, setHeartCount] = useState(0);
+  const [viewerCount, setViewerCount] = useState(1);
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
   const [heartPulse, setHeartPulse] = useState(false);
+
+  const clientIdRef = useRef<string>("");
+  const lastPresenceHbRef = useRef<number>(0);
 
   const localHoldUntilRef = useRef<number>(0);
   const lastConfettiSeqRef = useRef<number>(0);
@@ -654,6 +659,15 @@ export default function PresentMobileLivePage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       setIsDemo(params.get("demo") === "1");
+      // 기기/탭별 고유 ID 생성 (입장 인원 실시간 집계용)
+      const stored = window.sessionStorage.getItem("splash_live_cid");
+      if (stored && /^[a-zA-Z0-9_-]{4,36}$/.test(stored)) {
+        clientIdRef.current = stored;
+      } else {
+        const fresh = `v_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+        window.sessionStorage.setItem("splash_live_cid", fresh);
+        clientIdRef.current = fresh;
+      }
     }
     setDemoReady(true);
   }, []);
@@ -812,12 +826,23 @@ export default function PresentMobileLivePage() {
 
       inFlight = true;
       try {
-        const res = await fetch(`/api/present/live/state${apiSuffix}`, {
+        const now = Date.now();
+        const sendHb = now - lastPresenceHbRef.current >= 5000;
+        if (sendHb) lastPresenceHbRef.current = now;
+        const qs = new URLSearchParams();
+        if (isDemo) qs.set("demo", "1");
+        if (clientIdRef.current) qs.set("cid", clientIdRef.current);
+        if (sendHb) qs.set("hb", "1");
+        const res = await fetch(`/api/present/live/state?${qs.toString()}`, {
           cache: "no-store",
         });
         if (!res.ok) return;
         const data = await res.json();
         if (!active) return;
+
+        if (typeof data.viewerCount === "number" && data.viewerCount >= 1) {
+          setViewerCount(data.viewerCount);
+        }
 
         // Always sync chat & hearts even during controller slide hold!
         if (Array.isArray(data.chatMessages)) {
@@ -875,7 +900,7 @@ export default function PresentMobileLivePage() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [demoReady, apiSuffix, results.length, loadFullLivePayload, spawnFloatingHearts]);
+  }, [demoReady, isDemo, results.length, loadFullLivePayload, spawnFloatingHearts]);
 
   const pushStatePatch = useCallback(
     async (patch: Partial<LiveStageState>) => {
@@ -1112,10 +1137,16 @@ export default function PresentMobileLivePage() {
             <ArrowLeft className="w-3.5 h-3.5" />
             홈으로
           </Link>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 text-[11px] font-black text-[#7CEBFF]">
-            <Radio className="w-3.5 h-3.5 animate-pulse text-[#1EC8FF]" />
-            {isDemo ? "🧪 테스트 대기 중" : "실시간 연동 대기 중"}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-black text-white tabular-nums">
+              <Eye className="w-3.5 h-3.5 text-[#1EC8FF]" />
+              {viewerCount}명 입장
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 text-[11px] font-black text-[#7CEBFF]">
+              <Radio className="w-3.5 h-3.5 animate-pulse text-[#1EC8FF]" />
+              {isDemo ? "🧪 테스트 대기" : "대기 중"}
+            </span>
+          </div>
         </header>
 
         <main className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center px-6 py-4 space-y-5">
@@ -1297,6 +1328,10 @@ export default function PresentMobileLivePage() {
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/20 border border-[#FF2E54]/45 text-[10px] font-black tracking-wider text-[#FF7A93] shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF2E54] animate-pulse" />
               {isDemo ? "TEST" : "LIVE"}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.08] border border-white/12 text-[10px] font-black text-white shrink-0 tabular-nums">
+              <Eye className="w-3 h-3 text-[#1EC8FF]" />
+              {viewerCount}
             </span>
             {isDemo && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFD600]/20 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875] shrink-0">

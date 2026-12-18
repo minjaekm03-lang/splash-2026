@@ -5,19 +5,25 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** 초경량 실시간 동기화 폴링 엔드포인트 (슬라이드 상태 + 최근 라이브 채팅 + 하트 수) — ?demo=1 지원 */
+/** 초경량 실시간 동기화 폴링 엔드포인트 (슬라이드 상태 + 최근 라이브 채팅 + 하트 수 + 입장 인원) — ?demo=1 지원 */
 export async function GET(req: Request) {
   try {
-    const demo = new URL(req.url).searchParams.get("demo") === "1";
-    const [state, feed] = await Promise.all([
+    const params = new URL(req.url).searchParams;
+    const demo = params.get("demo") === "1";
+    const cid = params.get("cid");
+    const shouldWritePresence = params.get("hb") === "1";
+
+    const [state, feed, viewerCount] = await Promise.all([
       db.getLiveStageState(demo),
       db.getLiveFeed(demo),
+      db.touchLivePresence(cid, shouldWritePresence, demo),
     ]);
     return NextResponse.json(
       {
         state,
         chatMessages: feed.messages.slice(-18),
         heartCount: feed.heartCount,
+        viewerCount,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

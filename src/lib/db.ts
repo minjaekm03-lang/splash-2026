@@ -330,6 +330,8 @@ const LIVE_STAGE_TITLE = "__LIVE_STAGE_STATE__";
 const LIVE_STAGE_DEMO_TITLE = "__LIVE_STAGE_DEMO__";
 const LIVE_CHAT_TITLE = "__LIVE_STAGE_CHAT__";
 const LIVE_CHAT_DEMO_TITLE = "__LIVE_STAGE_CHAT_DEMO__";
+const LIVE_PRESENCE_TITLE = "__LIVE_STAGE_PRESENCE__";
+const LIVE_PRESENCE_DEMO_TITLE = "__LIVE_STAGE_PRESENCE_DEMO__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
@@ -374,7 +376,9 @@ function isLiveStageRow(raw: { title?: string | null }): boolean {
     raw.title === LIVE_STAGE_TITLE ||
     raw.title === LIVE_STAGE_DEMO_TITLE ||
     raw.title === LIVE_CHAT_TITLE ||
-    raw.title === LIVE_CHAT_DEMO_TITLE
+    raw.title === LIVE_CHAT_DEMO_TITLE ||
+    raw.title === LIVE_PRESENCE_TITLE ||
+    raw.title === LIVE_PRESENCE_DEMO_TITLE
   );
 }
 
@@ -1548,6 +1552,107 @@ export const db = {
       existing.content = serialized;
       writeLocalStore(store);
     }
+  },
+
+  /** 실시간 라이브 입장 인원 집계 (최근 15초 내 하트비트 보낸 기기 수) */
+  async touchLivePresence(
+    cid: string | null,
+    shouldWrite: boolean,
+    demo = false
+  ): Promise<number> {
+    const targetTitle = demo ? LIVE_PRESENCE_DEMO_TITLE : LIVE_PRESENCE_TITLE;
+    const now = Date.now();
+    const cutoff = now - 15_000;
+
+    const parseMap = (raw?: string | null): Record<string, number> => {
+      if (!raw) return {};
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const out: Record<string, number> = {};
+        for (const [k, v] of Object.entries(parsed || {})) {
+          if (typeof v === "number" && v >= cutoff) {
+            out[k] = v;
+          }
+        }
+        return out;
+      } catch {
+        return {};
+      }
+    };
+
+    const cleanCid =
+      cid && /^[a-zA-Z0-9_-]{4,36}$/.test(cid) ? cid : null;
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id, content")
+        .eq("title", targetTitle)
+        .limit(1)
+        .maybeSingle();
+
+      const map = parseMap(
+        (existing as { content?: string } | null)?.content
+      );
+      if (cleanCid && shouldWrite) {
+        map[cleanCid] = now;
+        const serialized = JSON.stringify(map);
+        if (existing && (existing as { id: string }).id) {
+          await sb
+            .from("posts")
+            .update({ content: serialized })
+            .eq("id", (existing as { id: string }).id);
+        } else {
+          const { data: anyUser } = await sb
+            .from("users")
+            .select("id")
+            .limit(1)
+            .maybeSingle();
+          const authorId = (anyUser as { id?: string } | null)?.id;
+          if (authorId) {
+            await sb.from("posts").insert({
+              author_id: authorId,
+              author_nickname: "라이브",
+              author_emoji: "👁️",
+              title: targetTitle,
+              content: serialized,
+              likes: [],
+            });
+          }
+        }
+      } else if (cleanCid && !map[cleanCid]) {
+        // 아직 첫 하트비트 반영 전이라도 본인은 카운트에 포함
+        map[cleanCid] = now;
+      }
+      return Object.keys(map).length;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => p.title === targetTitle);
+    const map = parseMap(existing?.content);
+    if (cleanCid && shouldWrite) {
+      map[cleanCid] = now;
+      const serialized = JSON.stringify(map);
+      if (existing) {
+        existing.content = serialized;
+      } else {
+        store.posts.push({
+          id: crypto.randomUUID(),
+          author_id: "live-system",
+          author_nickname: "라이브",
+          author_emoji: "👁️",
+          title: targetTitle,
+          content: serialized,
+          likes: [],
+          created_at: new Date().toISOString(),
+        });
+      }
+      writeLocalStore(store);
+    } else if (cleanCid && !map[cleanCid]) {
+      map[cleanCid] = now;
+    }
+    return Object.keys(map).length;
   },
 
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------
