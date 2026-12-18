@@ -108,3 +108,12 @@ CASTING CALL 포스터 이미지 출처 (2026 SPLASH)
    용도: 사설 모임 앱(2026 SPLASH)의 캐스팅 카드(비영리, 외부 공개·판매 없음)
    변형: 투명 여백을 잘라낸 캐릭터(557x708)를 어두운 바탕(#0B0B10) 가운데에 놓고
          600x800(3:4)으로 축소. 자른 PNG 원본과 합성 스크립트는 work-splash-2026-qa/casting/frodo/ 참고
+
+14) nick-wilde.jpg — 닉 와일드 (Nick Wilde, 디즈니 '주토피아' 여우, '옹효석#3ed6f430' 카드, 2026-12-18 추가)
+   원본: 디즈니 공식 '주토피아' 캐릭터 소개 페이지(일본 디즈니) 닉 와일드 프로필 이미지
+         페이지: https://www.disney.co.jp/fc/zootopia/character/nick
+         이미지: https://lumiere-a.akamaihd.net/v1/images/12473_12441_12540_12488_12498_12442_12450_12491_12483_1_545fc566.jpeg
+         (원본 800x800)
+   저작권: © Disney. All Rights Reserved. (Walt Disney Animation Studios 'Zootopia')
+   용도: 사설 모임 앱(2026 SPLASH)의 캐스팅 카드(비영리, 외부 공개·판매 없음)
+   변형: 3:4 세로 크롭 (120,0)-(720,800) → 600x800 (축소만). 워터마크 없음
