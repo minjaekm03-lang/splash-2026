@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   Lock,
   PartyPopper,
+  PlayCircle,
   Sparkles,
   Trophy,
 } from "lucide-react";
@@ -346,6 +348,29 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
           </button>
         </div>
       </div>
+
+      {/* ================= LIVE REPLAY BANNER ================= */}
+      <Link
+        href="/present/live"
+        className="group relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1EC8FF]/[0.16] via-[#2B8CFF]/[0.10] to-[#7B61FF]/[0.12] border border-[#1EC8FF]/[0.32] px-3.5 py-3 flex items-center gap-3 active:scale-[0.985] transition-all shadow-[0_10px_30px_rgba(30,200,255,0.14)]"
+      >
+        <span className="pointer-events-none absolute -top-12 right-4 w-36 h-36 rounded-full bg-[#1EC8FF]/[0.18] blur-[46px]" />
+        <span className="relative z-10 w-10 h-10 rounded-[14px] bg-gradient-to-br from-[#1EC8FF] to-[#2B8CFF] text-black flex items-center justify-center shrink-0 shadow-[0_6px_20px_rgba(30,200,255,0.42)]">
+          <PlayCircle className="w-[22px] h-[22px]" strokeWidth={2.4} />
+        </span>
+        <span className="relative z-10 flex-1 min-w-0 text-left">
+          <span className="flex items-center gap-1.5 text-[13px] font-black text-white leading-tight">
+            라이브 다시보기
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#1EC8FF]/16 border border-[#1EC8FF]/35 text-[9px] font-black tracking-wider text-[#7CEBFF] leading-none">
+              REPLAY
+            </span>
+          </span>
+          <span className="block text-[11px] font-semibold text-zinc-400 leading-snug mt-1 break-keep">
+            어워즈 발표 슬라이드와 라이브 채팅 보기
+          </span>
+        </span>
+        <ChevronRight className="relative z-10 w-4 h-4 text-[#7CEBFF] shrink-0 group-active:translate-x-0.5 transition-transform" />
+      </Link>
 
       {/* ================= SUB-TAB 1: VOTING STORY FLOW ================= */}
       {subTab === "vote" && currentQuestion && (
