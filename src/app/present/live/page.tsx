@@ -387,10 +387,7 @@ function MobileReasonPopup({
 
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight break-keep">
-              {[
-                ...visibleCandidates.map((c) => c.name),
-                ...Array.from({ length: remainingCount }, () => "?"),
-              ].join(" · ")}
+              {candidates.map((c) => c.name).join(" · ")}
             </h3>
             {first && (
               <span
@@ -479,11 +476,6 @@ function MobileReasonPopup({
                   </motion.section>
                 );
               })}
-              {remainingCount > 0 && (
-                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-3 text-center text-xs font-bold text-zinc-400">
-                  다음 공동 {place}위 이유 공개 대기 중 ({remainingCount}명 남음) 👀
-                </div>
-              )}
             </>
           ) : (
             items.map((item, idx) => (

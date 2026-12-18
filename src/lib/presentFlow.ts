@@ -103,35 +103,14 @@ export function getStepsForSlide(
 
   if (slideIndex === results.length) {
     const { standings } = computeOverallStandings(results);
-    const c3 = standings.filter((s) => s.rank === 3).length;
-    const c2 = standings.filter((s) => s.rank === 2).length;
-    const c1 = standings.filter((s) => s.rank === 1).length;
+    const has3 = standings.some((s) => s.rank === 3);
+    const has2 = standings.some((s) => s.rank === 2);
+    const has1 = standings.some((s) => s.rank === 1);
 
     const steps: StepSpec[] = [{ kind: "final-intro", label: "최종 안내" }];
-    for (let k = 1; k <= c3; k++) {
-      steps.push({
-        kind: "final-podium-3",
-        label: c3 > 1 ? `최종 3위 (${k}/${c3})` : "최종 3위",
-        revealCount: k,
-        totalTied: c3,
-      });
-    }
-    for (let k = 1; k <= c2; k++) {
-      steps.push({
-        kind: "final-podium-2",
-        label: c2 > 1 ? `최종 2위 (${k}/${c2})` : "최종 2위",
-        revealCount: k,
-        totalTied: c2,
-      });
-    }
-    for (let k = 1; k <= c1; k++) {
-      steps.push({
-        kind: "final-podium-1",
-        label: c1 > 1 ? `최종 1위 (${k}/${c1})` : "최종 1위",
-        revealCount: k,
-        totalTied: c1,
-      });
-    }
+    if (has3) steps.push({ kind: "final-podium-3", label: "최종 3위" });
+    if (has2) steps.push({ kind: "final-podium-2", label: "최종 2위" });
+    if (has1) steps.push({ kind: "final-podium-1", label: "최종 1위" });
     steps.push({ kind: "final-board", label: "전체 순위표" });
     return steps;
   }
@@ -180,14 +159,12 @@ export function getStepsForSlide(
     if (count <= 0) return;
     const podiumKind = `podium-${place}` as "podium-1" | "podium-2" | "podium-3";
     const reasonKind = `reason-${place}` as "reason-1" | "reason-2" | "reason-3";
-    for (let k = 1; k <= count; k++) {
-      steps.push({
-        kind: podiumKind,
-        label: count > 1 ? `${place}등 (${k}/${count})` : `${place}등 발표`,
-        revealCount: k,
-        totalTied: count,
-      });
-    }
+    // 시상대에서는 공동 순위도 한 번에 다 같이 공개
+    steps.push({
+      kind: podiumKind,
+      label: `${place}등 발표`,
+    });
+    // 이유 팝업에서는 공동 수상자 한 사람씩 순차적으로 같은 화면에 누적 공개
     for (let k = 1; k <= count; k++) {
       steps.push({
         kind: reasonKind,
@@ -286,7 +263,6 @@ export function getRevealedPlacesForStep(step: StepSpec | null | undefined): {
   justRevealed: 1 | 2 | 3 | null;
   justRevealedFirstOfRank: boolean;
 } {
-  const k = step?.revealCount ?? 99;
   switch (step?.kind) {
     case "podium-3":
     case "final-podium-3":
@@ -294,11 +270,11 @@ export function getRevealedPlacesForStep(step: StepSpec | null | undefined): {
         show3: true,
         show2: false,
         show1: false,
-        count3: k,
+        count3: 99,
         count2: 0,
         count1: 0,
         justRevealed: 3,
-        justRevealedFirstOfRank: k === 1,
+        justRevealedFirstOfRank: true,
       };
     case "reason-3":
       return {
@@ -318,10 +294,10 @@ export function getRevealedPlacesForStep(step: StepSpec | null | undefined): {
         show2: true,
         show1: false,
         count3: 99,
-        count2: k,
+        count2: 99,
         count1: 0,
         justRevealed: 2,
-        justRevealedFirstOfRank: k === 1,
+        justRevealedFirstOfRank: true,
       };
     case "reason-2":
       return {
@@ -342,9 +318,9 @@ export function getRevealedPlacesForStep(step: StepSpec | null | undefined): {
         show1: true,
         count3: 99,
         count2: 99,
-        count1: k,
+        count1: 99,
         justRevealed: 1,
-        justRevealedFirstOfRank: k === 1,
+        justRevealedFirstOfRank: true,
       };
     case "reason-1":
       return {

@@ -449,10 +449,7 @@ function ReasonPopupModal({
 
             <div className="flex flex-wrap items-baseline gap-4 pt-1">
               <h3 className="text-4xl lg:text-5xl xl:text-6xl font-black text-white tracking-tight">
-                {[
-                  ...visibleCandidates.map((c) => c.name),
-                  ...Array.from({ length: remainingCount }, () => "?"),
-                ].join(" · ")}
+                {candidates.map((c) => c.name).join(" · ")}
               </h3>
               {first && (
                 <span
@@ -551,19 +548,6 @@ function ReasonPopupModal({
                   </motion.section>
                 );
               })}
-              {Array.from({ length: remainingCount }).map((_, idx) => (
-                <div
-                  key={`v1-hidden-cand-${idx}`}
-                  className="rounded-[28px] border-2 border-dashed border-white/15 bg-white/[0.02] p-8 flex flex-col items-center justify-center gap-3 text-center min-h-[220px]"
-                >
-                  <span className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white/[0.06] border border-white/15 font-display text-3xl font-black text-zinc-400">
-                    ?
-                  </span>
-                  <span className="text-base font-bold text-zinc-400">
-                    다음 공동 {place}위 이유 공개 대기 중
-                  </span>
-                </div>
-              ))}
             </div>
           ) : (
             <div className={`grid ${layout.grid} gap-5`}>
