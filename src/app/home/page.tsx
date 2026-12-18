@@ -72,7 +72,18 @@ type TabId =
 /** 지금 화면이 게시판 탭인지 (ref 값 비교를 헬퍼로 분리해 타입 좁힘 간섭을 피한다) */
 const isBoardTab = (tab: TabId) => tab === "board";
 
-/** 내 글에 달린 다른 사람의 댓글 하나 — 종 알림 목록에 쓰인다 */
+/**
+ * 종 알림에 뜨는 댓글 알림의 종류
+ * - post_comment: 내가 쓴 글에 다른 사람이 단 댓글(기존)
+ * - reply_to_my_comment: 내가 쓴 댓글에 다른 사람이 단 대댓글
+ * - comment_after_mine: 내가 댓글을 단 글에서 내 댓글보다 뒤에 다른 사람이 단 새 댓글
+ */
+type CommentAlertReason =
+  | "post_comment"
+  | "reply_to_my_comment"
+  | "comment_after_mine";
+
+/** 댓글 알림 하나 — 종 알림 목록에 쓰인다 */
 interface CommentAlert {
   id: string;
   postId: string;
@@ -82,6 +93,16 @@ interface CommentAlert {
   content: string;
   createdAt: string;
   isNew: boolean;
+  reason: CommentAlertReason;
+  /** 알림을 눌렀을 때 게시판에서 바로 스크롤할 댓글 id (그 댓글이 달린 위치) */
+  commentId: string;
+}
+
+/** 댓글 알림 종류별 상단 배너 문구 */
+function commentBannerTitle(reason: CommentAlertReason): string {
+  if (reason === "reply_to_my_comment") return "💬 내 댓글에 대댓글이 달렸어요";
+  if (reason === "comment_after_mine") return "💬 내 댓글 아래에 새 댓글이 달렸어요";
+  return "💬 내 글에 새 댓글이 달렸어요";
 }
 
 /** 종 알림 목록에 보이는 공지 하나 */
@@ -124,10 +145,18 @@ interface BugAlertItem {
   isNew: boolean;
 }
 
-/** 상단 새 소식 배너 — 공지를 먼저, 그다음 내 글 댓글, 관리자면 오류 신고 */
+/** 상단 새 소식 배너 — 공지를 먼저, 그다음 댓글(내 글·내 댓글), 관리자면 오류 신고 */
 type AlertBanner =
   | { kind: "notice"; sig: string; title: string; content: string }
-  | { kind: "comment"; sig: string; count: number; author: string }
+  | {
+      kind: "comment";
+      sig: string;
+      count: number;
+      author: string;
+      title: string;
+      postId: string;
+      commentId: string;
+    }
   | { kind: "bug"; sig: string; count: number; screen: string; preview: string };
 
 /** 저장된 "마지막으로 본 시각"을 ms로 읽는다. 없거나 깨졌으면 null. */
@@ -159,7 +188,14 @@ function excerpt(text: string, max = 46): string {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 }
 
-/** 내 글에 달린 다른 사람의 댓글을 최근 것부터 모은다 (최대 8개) */
+/**
+ * 내 댓글에 달린 다른 사람의 소식을 최근 것부터 모은다.
+ * - 내가 쓴 글에 달린 댓글 → `내 글 댓글`
+ * - 내가 쓴 댓글에 달린 대댓글 → `내 댓글에 대댓글`
+ * - 내가 댓글을 단 글(남의 글)에서 내 댓글보다 뒤에 달린 다른 사람의 새 댓글 → `내 댓글 아래 새 댓글`
+ * 본인이 쓴 댓글·대댓글은 알림에서 빠지고, 같은 댓글은 한 종류로만 알린다.
+ * 각 종류별 최대 8개.
+ */
 function collectCommentAlerts(
   posts: PublicPost[],
   seenAt: number,
@@ -167,9 +203,27 @@ function collectCommentAlerts(
 ): CommentAlert[] {
   const alerts: CommentAlert[] = [];
   for (const post of posts) {
-    if (!post.is_mine) continue;
-    for (const comment of post.comments || []) {
+    const comments = post.comments || [];
+    const myComments = comments.filter((c) => c.is_mine);
+    // 내가 쓴 최상위 댓글 id — 대댓글은 여기에 연결된다
+    const myTopLevelIds = new Set(
+      myComments.filter((c) => !c.parent_id).map((c) => c.id)
+    );
+    for (const comment of comments) {
       if (comment.is_mine) continue;
+      const createdMs = Date.parse(comment.created_at);
+      let reason: CommentAlertReason | null = null;
+      if (post.is_mine) {
+        // 기존: 내 글에 달린 댓글·대댓글 (다른 알림과 겹치지 않게 여기서만 알린다)
+        reason = "post_comment";
+      } else if (comment.parent_id && myTopLevelIds.has(comment.parent_id)) {
+        // 내 댓글에 대댓글이 달린 경우
+        reason = "reply_to_my_comment";
+      } else if (myComments.some((m) => createdMs > Date.parse(m.created_at))) {
+        // 내가 댓글 단 글에서 내 댓글보다 뒤에 달린 새 댓글
+        reason = "comment_after_mine";
+      }
+      if (!reason) continue;
       alerts.push({
         id: comment.id,
         postId: post.id,
@@ -178,12 +232,16 @@ function collectCommentAlerts(
         authorEmoji: comment.author_emoji,
         content: comment.content,
         createdAt: comment.created_at,
-        isNew: !onBoard && Date.parse(comment.created_at) > seenAt,
+        isNew: !onBoard && createdMs > seenAt,
+        reason,
+        commentId: comment.id,
       });
     }
   }
   alerts.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  return alerts.slice(0, 8);
+  const postAlerts = alerts.filter((a) => a.reason === "post_comment").slice(0, 8);
+  const myCommentAlerts = alerts.filter((a) => a.reason !== "post_comment").slice(0, 8);
+  return [...postAlerts, ...myCommentAlerts];
 }
 
 /** 알림 목록의 시간 표시 */
@@ -228,6 +286,12 @@ export default function HomePage() {
   const seenBugIdsRef = useRef<Set<string> | null>(null);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  // 종·배너의 댓글 알림을 누르면 게시판에서 그 글·댓글 위치로 바로 내려간다
+  const [boardJump, setBoardJump] = useState<{
+    postId: string;
+    commentId: string | null;
+    nonce: number;
+  } | null>(null);
   // 원지영 님 전용 — `운영 현황` 팝업이 생겼다는 종 안내 (읽으면 다시 안 뜬다)
   // 읽음 여부는 기기 localStorage에 있고, 이번에 연 종에서만 "새 기능" 강조를 유지한다
   const [operatorGuideJustRead, setOperatorGuideJustRead] = useState(false);
@@ -748,11 +812,17 @@ export default function HomePage() {
 
       // 4) 새로 달린 댓글만 상단 배너로 알린다 (첫 조회는 기준만 잡는다)
       if (freshComments.length > 0 && !onBoard) {
+        const newest = [...freshComments].sort(
+          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+        )[0];
         showAlertBanner({
           kind: "comment",
           sig: freshComments.map((a) => a.id).join("|"),
           count: freshComments.length,
-          author: freshComments[0].authorNickname,
+          author: newest.authorNickname,
+          title: commentBannerTitle(newest.reason),
+          postId: newest.postId,
+          commentId: newest.commentId,
         });
       }
     }
@@ -946,12 +1016,25 @@ export default function HomePage() {
     handleDetailOpenChange(false);
   }, [handleDetailOpenChange, registerDetailClose]);
 
-  const openBoardFromBell = useCallback(() => {
-    markBoardSeen();
-    markCommentsSeen();
-    setBellOpen(false);
-    navigateTab("board");
-  }, [markBoardSeen, markCommentsSeen, navigateTab]);
+  const openBoardFromBell = useCallback(
+    (alert?: CommentAlert | null) => {
+      markBoardSeen();
+      markCommentsSeen();
+      setBellOpen(false);
+      // 알림을 누른 그 글·댓글로 바로 이동한다 (위치 스크롤은 게시판 탭이 맡는다)
+      setBoardJump(
+        alert
+          ? {
+              postId: alert.postId,
+              commentId: alert.commentId,
+              nonce: Date.now(),
+            }
+          : null
+      );
+      navigateTab("board");
+    },
+    [markBoardSeen, markCommentsSeen, navigateTab]
+  );
 
   // 종의 `운영 현황` 안내를 누르면 홈으로 가서 팝업을 바로 연다 (다른 탭에 있었어도)
   const openOperatorGuideFromBell = useCallback(() => {
@@ -985,6 +1068,11 @@ export default function HomePage() {
     markCommentsSeen();
     markBoardSeen();
     closeAlertBanner();
+    setBoardJump({
+      postId: alertBanner.postId,
+      commentId: alertBanner.commentId,
+      nonce: Date.now(),
+    });
     navigateTab("board");
   }, [alertBanner, markNoticesSeen, markCommentsSeen, markBoardSeen, markBugsSeen, closeAlertBanner, navigateTab, router]);
 
@@ -1123,6 +1211,9 @@ export default function HomePage() {
     commentUnreadCount +
     bugUnreadCount +
     (operatorGuideUnread ? 1 : 0);
+  // 종 목록에서 기존 `내 글 댓글`과 `내 댓글`(내 댓글에 대댓글·내 댓글 아래 새 댓글) 알림을 나눠 보여 준다
+  const postCommentAlerts = commentAlerts.filter((a) => a.reason === "post_comment");
+  const myCommentAlerts = commentAlerts.filter((a) => a.reason !== "post_comment");
 
   // 상단 새 소식 베너의 문구·색 — 공지 / 내 글 댓글 / (관리자) 오류 신고
   const alertBannerMeta = alertBanner
@@ -1140,8 +1231,8 @@ export default function HomePage() {
       : alertBanner.kind === "comment"
       ? {
           emoji: "💬",
-          aria: `내 글에 새 댓글 ${alertBanner.count}개. 눌러서 확인하기`,
-          title: "💬 내 글에 새 댓글이 달렸어요",
+          aria: `${alertBanner.title.replace(/^💬\s*/, "")} ${alertBanner.count}개. 눌러서 확인하기`,
+          title: alertBanner.title,
           sub: `${alertBanner.author} · 눌러서 확인하기`,
           border: "border-[#1EC8FF]/50",
           gradient: "from-[#1EC8FF]/16 to-[#FF2E93]/10",
@@ -1448,16 +1539,17 @@ export default function HomePage() {
                             <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#1EC8FF]">
                               💬 내 글 댓글
                             </p>
-                            {commentAlerts.length === 0 ? (
+                            {postCommentAlerts.length === 0 ? (
                               <p className="px-2 pb-1 text-[11px] font-semibold text-zinc-500">
                                 새로운 댓글 알림이 없어요
                               </p>
                             ) : (
-                              commentAlerts.map((a) => (
+                              postCommentAlerts.map((a) => (
                                 <button
                                   key={a.id}
                                   type="button"
-                                  onClick={openBoardFromBell}
+                                  data-testid="bell-post-comment-alert"
+                                  onClick={() => openBoardFromBell(a)}
                                   className={`w-full text-left rounded-2xl px-3 py-2.5 border transition-colors ${
                                     a.isNew
                                       ? "bg-[#1EC8FF]/10 border-[#1EC8FF]/35"
@@ -1473,6 +1565,63 @@ export default function HomePage() {
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <p className="text-[10.5px] text-zinc-400 truncate">
+                                        {a.authorNickname} · {a.postExcerpt}
+                                      </p>
+                                      <p className="text-[12px] font-bold text-white leading-snug break-words line-clamp-2">
+                                        {a.content}
+                                      </p>
+                                      <p className="text-[9.5px] text-zinc-500 mt-1">
+                                        {formatAlertTimeAgo(a.createdAt)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </button>
+                              ))
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#1EC8FF]">
+                              💬 내 댓글 알림
+                            </p>
+                            {myCommentAlerts.length === 0 ? (
+                              <p className="px-2 pb-1 text-[11px] font-semibold text-zinc-500">
+                                내 댓글에 달린 새 소식이 없어요
+                              </p>
+                            ) : (
+                              myCommentAlerts.map((a) => (
+                                <button
+                                  key={a.id}
+                                  type="button"
+                                  data-testid="bell-my-comment-alert"
+                                  data-reason={a.reason}
+                                  onClick={() => openBoardFromBell(a)}
+                                  className={`w-full text-left rounded-2xl px-3 py-2.5 border transition-colors ${
+                                    a.isNew
+                                      ? "bg-[#1EC8FF]/10 border-[#1EC8FF]/35"
+                                      : "bg-white/[0.04] border-white/[0.07]"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    {a.isNew && (
+                                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#1EC8FF] shrink-0" />
+                                    )}
+                                    <span className="text-sm leading-none shrink-0" aria-hidden>
+                                      {a.authorEmoji}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p
+                                        className={`text-[9.5px] font-black tracking-wide ${
+                                          a.reason === "reply_to_my_comment"
+                                            ? "text-[#C4B5FD]"
+                                            : "text-[#7CEEFF]"
+                                        }`}
+                                      >
+                                        {a.reason === "reply_to_my_comment"
+                                          ? "↳ 내 댓글에 대댓글"
+                                          : "↳ 내 댓글 아래 새 댓글"}
+                                      </p>
+                                      <p className="text-[10.5px] text-zinc-400 truncate mt-0.5">
                                         {a.authorNickname} · {a.postExcerpt}
                                       </p>
                                       <p className="text-[12px] font-bold text-white leading-snug break-words line-clamp-2">
@@ -1766,6 +1915,8 @@ export default function HomePage() {
             currentUser={user}
             onDetailOpenChange={handleDetailOpenChange}
             registerDetailClose={registerDetailClose}
+            jumpTarget={boardJump}
+            onJumpConsumed={() => setBoardJump(null)}
           />
         )}
         {activeTab === "messages" && (

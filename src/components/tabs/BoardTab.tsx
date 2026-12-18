@@ -28,6 +28,10 @@ interface BoardTabProps {
   onDetailOpenChange?: (open: boolean) => void;
   /** 뒤로 가기 때 홈이 직접 불러 사진 확대만 닫게, 닫기 함수를 등록해 둔다 */
   registerDetailClose?: (close: (() => void) | null) => void;
+  /** 종·배너 알림을 누르면 바로 내려갈 글·댓글 위치 */
+  jumpTarget?: { postId: string; commentId: string | null; nonce: number } | null;
+  /** 위치로 내려간 뒤 홈이 요청을 비우도록 알린다 */
+  onJumpConsumed?: () => void;
 }
 
 function formatTimeAgo(iso: string): string {
@@ -100,9 +104,18 @@ export function BoardTab({
   currentUser,
   onDetailOpenChange,
   registerDetailClose,
+  jumpTarget,
+  onJumpConsumed,
 }: BoardTabProps) {
   const [posts, setPosts] = useState<PublicPost[]>([]);
   const [loading, setLoading] = useState(true);
+  // 알림에서 내려온 댓글을 잠깐 네온 테두리로 표시한다
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onJumpConsumedRef = useRef(onJumpConsumed);
+  useEffect(() => {
+    onJumpConsumedRef.current = onJumpConsumed;
+  }, [onJumpConsumed]);
   const [newContent, setNewContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -137,6 +150,46 @@ export function BoardTab({
   useEffect(() => {
     loadPosts();
   }, [loadPosts]);
+
+  // 알림에서 누른 글이 로드되면 그 댓글(없으면 글) 위치로 부드럽게 내려간다
+  useEffect(() => {
+    if (!jumpTarget) return;
+    if (loading) return;
+    const post = posts.find((p) => p.id === jumpTarget.postId);
+    if (!post) {
+      onJumpConsumedRef.current?.();
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      const findNode = (attr: "commentId" | "postId", id: string) => {
+        const nodes = document.querySelectorAll<HTMLElement>(`[data-${attr === "commentId" ? "comment-id" : "post-id"}]`);
+        for (const node of nodes) {
+          if (node.dataset[attr] === id) return node;
+        }
+        return null;
+      };
+      const target =
+        (jumpTarget.commentId ? findNode("commentId", jumpTarget.commentId) : null) ||
+        findNode("postId", jumpTarget.postId);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightId(jumpTarget.commentId || jumpTarget.postId);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => setHighlightId(null), 2600);
+      onJumpConsumedRef.current?.();
+    }, 140);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [jumpTarget, loading, posts]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
 
   // ---- 뒤로 가기: 사진 확대는 게시판 위에 한 칸으로 얹는다 ----
   // 사진을 열 때 히스토리에 한 칸을 쌓아 두면 뒤로 가기가 그 칸만 걷어내며 사진을
@@ -441,9 +494,14 @@ export function BoardTab({
             return (
               <motion.article
                 key={post.id}
+                data-post-id={post.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-[26px] bg-[#14141A] border border-white/12 overflow-hidden"
+                className={`rounded-[26px] bg-[#14141A] border overflow-hidden transition-shadow ${
+                  highlightId === post.id
+                    ? "border-[#1EC8FF]/70 shadow-[0_0_0_2px_rgba(30,200,255,0.45)]"
+                    : "border-white/12"
+                }`}
               >
                 {/* Post Body */}
                 <div className="p-4 sm:p-5 space-y-3">
@@ -543,7 +601,14 @@ export function BoardTab({
                         const replies = repliesByParent.get(comment.id) || [];
                         return (
                           <div key={comment.id} className="space-y-1.5">
-                            <div className="rounded-2xl bg-white/[0.035] border border-white/[0.06] px-3.5 py-2.5 space-y-1">
+                            <div
+                              data-comment-id={comment.id}
+                              className={`rounded-2xl bg-white/[0.035] border px-3.5 py-2.5 space-y-1 transition-shadow ${
+                                highlightId === comment.id
+                                  ? "border-[#1EC8FF]/70 shadow-[0_0_0_2px_rgba(30,200,255,0.45)] bg-[#1EC8FF]/[0.08]"
+                                  : "border-white/[0.06]"
+                              }`}
+                            >
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-sm">{comment.author_emoji}</span>
@@ -595,7 +660,12 @@ export function BoardTab({
                                 {replies.map((reply) => (
                                   <div
                                     key={reply.id}
-                                    className="rounded-xl bg-white/[0.025] border border-white/[0.05] px-3 py-2 space-y-1"
+                                    data-comment-id={reply.id}
+                                    className={`rounded-xl bg-white/[0.025] border px-3 py-2 space-y-1 transition-shadow ${
+                                      highlightId === reply.id
+                                        ? "border-[#1EC8FF]/70 shadow-[0_0_0_2px_rgba(30,200,255,0.45)] bg-[#1EC8FF]/[0.08]"
+                                        : "border-white/[0.05]"
+                                    }`}
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <div className="flex items-center gap-1.5 flex-wrap">
