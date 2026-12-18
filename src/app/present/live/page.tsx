@@ -15,6 +15,7 @@ import {
   MessageCircle,
   PartyPopper,
   Radio,
+  RotateCcw,
   Send,
   Share2,
   Sparkles,
@@ -2242,24 +2243,47 @@ export default function PresentMobileLivePage() {
             </form>
           )}
 
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
-            {slideIndex >= 0 ? (
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                pushStatePatch(
+                  slideIndex === -1
+                    ? {
+                        isLive: false,
+                        slideIndex: -1,
+                        stepIndex: 0,
+                        zoomedCastingKey: null,
+                      }
+                    : {
+                        slideIndex: -1,
+                        stepIndex: 0,
+                        zoomedCastingKey: null,
+                      }
+                )
+              }
+              title={slideIndex === -1 ? "대기 화면으로" : "처음으로 가기"}
+              className="px-3 py-3 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-xs font-bold text-zinc-200 flex items-center gap-1 shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              처음
+            </button>
+
+            {slideIndex >= 0 && (
               <button
                 type="button"
                 onClick={handlePrev}
-                className="px-3.5 py-3 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-sm font-bold text-white flex items-center gap-1 shrink-0"
+                className="px-3 py-3 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-xs font-bold text-white flex items-center gap-0.5 shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
                 이전
               </button>
-            ) : (
-              <div className="w-2" />
             )}
 
             <button
               type="button"
               onClick={handleNext}
-              className="flex-1 py-3 px-4 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base active:scale-[0.98] transition-all shadow-[0_8px_28px_rgba(30,200,255,0.45)] flex items-center justify-center gap-1.5"
+              className="flex-1 min-w-0 py-3 px-3.5 rounded-full bg-[#1EC8FF] text-black font-black text-sm active:scale-[0.98] transition-all shadow-[0_8px_28px_rgba(30,200,255,0.45)] flex items-center justify-center gap-1"
             >
               <span className="truncate">{nextLabel}</span>
               <ChevronRight className="w-4 h-4 stroke-[2.8] shrink-0" />
