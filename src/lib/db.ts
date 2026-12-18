@@ -328,6 +328,8 @@ const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
 const LIVE_STAGE_TITLE = "__LIVE_STAGE_STATE__";
 const LIVE_STAGE_DEMO_TITLE = "__LIVE_STAGE_DEMO__";
+const LIVE_CHAT_TITLE = "__LIVE_STAGE_CHAT__";
+const LIVE_CHAT_DEMO_TITLE = "__LIVE_STAGE_CHAT_DEMO__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
@@ -368,7 +370,12 @@ function isStandingsSummariesRow(raw: { title?: string | null }): boolean {
 }
 
 function isLiveStageRow(raw: { title?: string | null }): boolean {
-  return raw.title === LIVE_STAGE_TITLE || raw.title === LIVE_STAGE_DEMO_TITLE;
+  return (
+    raw.title === LIVE_STAGE_TITLE ||
+    raw.title === LIVE_STAGE_DEMO_TITLE ||
+    raw.title === LIVE_CHAT_TITLE ||
+    raw.title === LIVE_CHAT_DEMO_TITLE
+  );
 }
 
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
@@ -1362,6 +1369,159 @@ export const db = {
         author_id: controllerUserId,
         author_nickname: "관리자",
         author_emoji: "📡",
+        title: targetTitle,
+        content: serialized,
+        likes: [],
+        created_at: now,
+      });
+    }
+    writeLocalStore(store);
+    return next;
+  },
+
+  // ---------------- LIVE STAGE CHAT & HEART REACTIONS ----------------
+  async getLiveFeed(demo = false): Promise<{
+    messages: {
+      id: string;
+      sender: string;
+      emoji: string;
+      text: string;
+      createdAt: string;
+    }[];
+    heartCount: number;
+  }> {
+    const targetTitle = demo ? LIVE_CHAT_DEMO_TITLE : LIVE_CHAT_TITLE;
+    const parse = (raw?: string | null) => {
+      if (!raw) return { messages: [], heartCount: 0 };
+      try {
+        const parsed = JSON.parse(raw) as {
+          messages?: {
+            id: string;
+            sender: string;
+            emoji: string;
+            text: string;
+            createdAt: string;
+          }[];
+          heartCount?: number;
+        };
+        return {
+          messages: Array.isArray(parsed.messages)
+            ? parsed.messages.slice(-30)
+            : [],
+          heartCount:
+            typeof parsed.heartCount === "number" &&
+            Number.isFinite(parsed.heartCount) &&
+            parsed.heartCount >= 0
+              ? Math.trunc(parsed.heartCount)
+              : 0,
+        };
+      } catch {
+        return { messages: [], heartCount: 0 };
+      }
+    };
+
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", targetTitle)
+        .limit(1)
+        .maybeSingle();
+      return parse((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => p.title === targetTitle);
+    return parse(row?.content);
+  },
+
+  async appendLiveFeed(
+    input: {
+      authorId?: string;
+      message?: { sender: string; emoji: string; text: string };
+      addHearts?: number;
+    },
+    demo = false
+  ): Promise<{
+    messages: {
+      id: string;
+      sender: string;
+      emoji: string;
+      text: string;
+      createdAt: string;
+    }[];
+    heartCount: number;
+  }> {
+    const targetTitle = demo ? LIVE_CHAT_DEMO_TITLE : LIVE_CHAT_TITLE;
+    const current = await this.getLiveFeed(demo);
+    const now = new Date().toISOString();
+
+    const messages = current.messages.slice();
+    if (input.message && input.message.text.trim()) {
+      messages.push({
+        id: crypto.randomUUID().slice(0, 8),
+        sender: input.message.sender.slice(0, 24),
+        emoji: input.message.emoji.slice(0, 4) || "🫧",
+        text: input.message.text.trim().slice(0, 80),
+        createdAt: now,
+      });
+    }
+    const trimmedMessages = messages.slice(-30);
+    const delta =
+      typeof input.addHearts === "number" && Number.isFinite(input.addHearts)
+        ? Math.max(0, Math.min(25, Math.trunc(input.addHearts)))
+        : 0;
+    const next = {
+      messages: trimmedMessages,
+      heartCount: current.heartCount + delta,
+    };
+    const serialized = JSON.stringify(next);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", targetTitle)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        let fallbackAuthor = input.authorId;
+        if (!fallbackAuthor) {
+          const { data: anyUser } = await sb
+            .from("users")
+            .select("id")
+            .limit(1)
+            .maybeSingle();
+          fallbackAuthor = (anyUser as { id?: string } | null)?.id;
+        }
+        if (fallbackAuthor) {
+          await sb.from("posts").insert({
+            author_id: fallbackAuthor,
+            author_nickname: "라이브",
+            author_emoji: "❤️",
+            title: targetTitle,
+            content: serialized,
+            likes: [],
+          });
+        }
+      }
+      return next;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => p.title === targetTitle);
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: input.authorId || "live-system",
+        author_nickname: "라이브",
+        author_emoji: "❤️",
         title: targetTitle,
         content: serialized,
         likes: [],

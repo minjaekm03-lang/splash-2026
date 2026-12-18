@@ -5,13 +5,20 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** 초경량 실시간 동기화 폴링 엔드포인트 (약 120 bytes) — ?demo=1 지원 */
+/** 초경량 실시간 동기화 폴링 엔드포인트 (슬라이드 상태 + 최근 라이브 채팅 + 하트 수) — ?demo=1 지원 */
 export async function GET(req: Request) {
   try {
     const demo = new URL(req.url).searchParams.get("demo") === "1";
-    const state = await db.getLiveStageState(demo);
+    const [state, feed] = await Promise.all([
+      db.getLiveStageState(demo),
+      db.getLiveFeed(demo),
+    ]);
     return NextResponse.json(
-      { state },
+      {
+        state,
+        chatMessages: feed.messages.slice(-18),
+        heartCount: feed.heartCount,
+      },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
