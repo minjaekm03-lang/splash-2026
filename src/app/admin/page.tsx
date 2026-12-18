@@ -15,6 +15,7 @@ import {
   Gift,
   KeyRound,
   Lock,
+  Monitor,
   Plus,
   Presentation,
   RotateCcw,
@@ -798,13 +799,22 @@ export default function AdminPage() {
               </p>
             </div>
 
-            <Link
-              href="/present"
-              className="px-5 py-3 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(255,46,147,0.4)] hover:brightness-110 transition-all"
-            >
-              <Presentation className="w-4 h-4" />
-              당일 발표용 화면 열기
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/present/v1"
+                className="px-5 py-3 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(30,200,255,0.4)] hover:brightness-110 transition-all"
+              >
+                <Monitor className="w-4 h-4" />
+                노트북 발표 V1 (김민재 전용)
+              </Link>
+              <Link
+                href="/present"
+                className="px-5 py-3 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(255,46,147,0.4)] hover:brightness-110 transition-all"
+              >
+                <Presentation className="w-4 h-4" />
+                당일 발표용 화면 열기
+              </Link>
+            </div>
           </div>
 
           {/* Pre-Launch Visibility Gates: Awards Open & Mini-Games Open */}
