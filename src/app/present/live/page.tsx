@@ -13,7 +13,6 @@ import {
   Crown,
   Heart,
   MessageCircle,
-  MessageCircleOff,
   PartyPopper,
   Radio,
   Send,
@@ -623,7 +622,6 @@ export default function PresentMobileLivePage() {
   const [chatMessages, setChatMessages] = useState<LiveChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatSending, setChatSending] = useState(false);
-  const [showChatOverlay, setShowChatOverlay] = useState(true);
   const [controllerChatOpen, setControllerChatOpen] = useState(false);
   const [heartCount, setHeartCount] = useState(0);
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
@@ -725,7 +723,6 @@ export default function PresentMobileLivePage() {
           if (Array.isArray(data.chatMessages)) {
             setChatMessages(data.chatMessages as LiveChatMessage[]);
           }
-          setShowChatOverlay(true);
         }
       } finally {
         setChatSending(false);
@@ -852,7 +849,7 @@ export default function PresentMobileLivePage() {
     };
 
     poll();
-    const interval = setInterval(poll, 1000);
+    const interval = setInterval(poll, 800);
     const onVisibility = () => {
       if (!document.hidden) poll();
     };
@@ -868,7 +865,7 @@ export default function PresentMobileLivePage() {
   const pushStatePatch = useCallback(
     async (patch: Partial<LiveStageState>) => {
       if (!canControl) return;
-      localHoldUntilRef.current = Date.now() + 1600;
+      localHoldUntilRef.current = Date.now() + 1200;
       setStageState((prev) => ({
         ...prev,
         ...patch,
@@ -887,6 +884,9 @@ export default function PresentMobileLivePage() {
         }
       } catch {
         // Keep optimistic state
+      } finally {
+        // POST 완료 즉시 잠금을 풀어 지영이형·민재 님이 번갈아 눌러도 바로 동기화되도록 한다
+        localHoldUntilRef.current = 0;
       }
     },
     [canControl, apiSuffix]
@@ -1189,7 +1189,7 @@ export default function PresentMobileLivePage() {
           )}
         </main>
 
-        <LiveChatDock messages={chatMessages} visible={showChatOverlay} />
+        <LiveChatDock messages={chatMessages} visible={true} />
         <FloatingHeartsLayer hearts={floatingHearts} />
         {viewerChatBar}
       </div>
@@ -1300,22 +1300,6 @@ export default function PresentMobileLivePage() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowChatOverlay((v) => !v)}
-              title={showChatOverlay ? "채팅 숨기기" : "채팅 보기"}
-              className={`p-1.5 rounded-full border transition-colors ${
-                showChatOverlay
-                  ? "bg-white/[0.08] border-white/15 text-[#7CEBFF]"
-                  : "bg-white/[0.04] border-white/10 text-zinc-500"
-              }`}
-            >
-              {showChatOverlay ? (
-                <MessageCircle className="w-3.5 h-3.5" />
-              ) : (
-                <MessageCircleOff className="w-3.5 h-3.5" />
-              )}
-            </button>
             {canControl && (
               <>
                 <button
@@ -1441,7 +1425,7 @@ export default function PresentMobileLivePage() {
             </div>
 
             {canControl ? (
-              <div className="pt-2 space-y-2">
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1453,9 +1437,6 @@ export default function PresentMobileLivePage() {
                   <PartyPopper className="w-5 h-5" />
                   시상식 시작하기
                 </button>
-                <p className="text-[11px] font-bold text-zinc-500">
-                  화면을 터치하면 모든 폰이 함께 넘어가요
-                </p>
               </div>
             ) : (
               <p className="text-sm font-bold text-zinc-400">
@@ -2218,7 +2199,7 @@ export default function PresentMobileLivePage() {
       </main>
 
       {/* ================= DEDICATED LIVE CHAT DOCK & FLOATING HEARTS ================= */}
-      <LiveChatDock messages={chatMessages} visible={showChatOverlay} />
+      <LiveChatDock messages={chatMessages} visible={true} />
       <FloatingHeartsLayer hearts={floatingHearts} />
 
       {/* ================= BOTTOM BAR ================= */}
