@@ -623,11 +623,8 @@ function LiveChatDock({
   return (
     <section
       aria-label="실시간 라이브 채팅"
-      className="relative z-30 shrink-0 h-[120px] sm:h-[136px] border-t border-white/[0.1] bg-[#0B0C14]/92 backdrop-blur-xl flex flex-col"
+      className="relative z-30 shrink-0 h-[136px] sm:h-[152px] border-t border-white/[0.1] bg-[#0B0C14]/92 backdrop-blur-xl flex flex-col"
     >
-      {/* 상단 소프트 페이드 — 스크롤 영역 위쪽 여백(pt-5)보다 얇게 둬서 맨 위 첫 메시지를 가리지 않게 한다 */}
-      <div className="pointer-events-none absolute top-0 inset-x-0 h-4 bg-gradient-to-b from-[#0B0C14] to-transparent z-10" />
-
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -635,31 +632,34 @@ function LiveChatDock({
         onWheel={cancelAutoScroll}
         onPointerDown={cancelAutoScroll}
         style={{ WebkitOverflowScrolling: "touch" } as React.CSSProperties}
-        className="relative flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain touch-pan-y px-3.5 pt-5 pb-2"
+        className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3.5 py-2.5"
       >
         {messages.length === 0 ? (
-          <p className="text-center text-[11px] font-semibold text-zinc-500 my-auto">
+          <p className="h-full flex items-center justify-center text-center text-[11px] font-semibold text-zinc-500">
             💬 실시간 응원·리액션 채팅이 여기에 올라와요!
           </p>
         ) : (
-          <div className="mt-auto space-y-1.5">
-            {messages.map((m) => (
-              <motion.div
-                key={m.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="flex items-baseline gap-1.5 text-[13px] leading-[1.4]"
-              >
-                <span className="shrink-0 text-xs">{m.emoji}</span>
-                <span className="shrink-0 font-black text-[#7CEBFF] text-xs">
-                  {m.sender}
-                </span>
-                <span className="font-semibold text-zinc-100 break-words min-w-0">
-                  {m.text}
-                </span>
-              </motion.div>
-            ))}
+          <div className="min-h-full flex flex-col">
+            <div className="flex-1" />
+            <div className="space-y-1.5">
+              {messages.map((m) => (
+                <motion.div
+                  key={m.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="flex items-baseline gap-1.5 text-[13px] leading-[1.4]"
+                >
+                  <span className="shrink-0 text-xs">{m.emoji}</span>
+                  <span className="shrink-0 font-black text-[#7CEBFF] text-xs">
+                    {m.sender}
+                  </span>
+                  <span className="font-semibold text-zinc-100 break-words min-w-0">
+                    {m.text}
+                  </span>
+                </motion.div>
+              ))}
+            </div>
           </div>
         )}
       </div>
