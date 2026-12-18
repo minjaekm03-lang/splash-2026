@@ -293,7 +293,7 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
       {awardsPreviewAsOrganizer && (
         <div className="rounded-2xl bg-[#FFD600]/12 border border-[#FFD600]/35 px-4 py-2.5 text-xs font-extrabold text-[#FFE26A] flex items-center justify-center gap-1.5 text-center backdrop-blur-md">
           <Lock className="w-3.5 h-3.5 shrink-0" />
-          현재 일반 멤버 비공개 상태 (운영진 김민재 · 원지영 미리보기 중)
+          현재 일반 멤버 비공개 상태 (진행자 김민재 · 원지영 미리보기 중)
         </div>
       )}
 

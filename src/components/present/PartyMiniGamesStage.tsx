@@ -381,7 +381,7 @@ export function PartyMiniGamesStage({
       {previewAsOrganizer && (
         <div className="rounded-2xl bg-[#FFD600]/14 border border-[#FFD600]/40 px-4 py-2.5 text-xs font-extrabold text-[#FFD600] flex items-center justify-center gap-1.5 text-center">
           <Lock className="w-3.5 h-3.5 shrink-0" />
-          현재 일반 멤버 비공개 상태 (운영진 김민재 · 원지영 미리보기 중)
+          현재 일반 멤버 비공개 상태 (진행자 김민재 · 원지영 미리보기 중)
         </div>
       )}
       {/* Header & 3-Game Switcher */}

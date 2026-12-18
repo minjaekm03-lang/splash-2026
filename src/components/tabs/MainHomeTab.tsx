@@ -872,7 +872,7 @@ export function MainHomeTab({
           <div className="flex items-center gap-1.5">
             <p className="text-sm font-black text-white leading-tight">운영 현황</p>
             <span className="px-1.5 py-px rounded-full bg-white/[0.07] border border-white/10 text-zinc-400 text-[9px] font-black shrink-0 whitespace-nowrap">
-              운영진
+              진행자
             </span>
           </div>
           <p
@@ -1283,7 +1283,7 @@ export function MainHomeTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/25 border border-[#FF2E54]/55 text-[11px] font-black tracking-wider text-[#FF859C]">
                 <span className="w-2 h-2 rounded-full bg-[#FF2E54] animate-pulse" />
-                {liveBannerOpen ? "LIVE NOW" : "LIVE 준비 (운영진 전용)"}
+                {liveBannerOpen ? "LIVE NOW" : "LIVE 준비 (진행자 전용)"}
               </span>
               {isLiveController && (
                 <span className="px-2.5 py-0.5 rounded-full bg-[#FFD600]/18 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875]">
@@ -1720,7 +1720,7 @@ export function MainHomeTab({
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-[11px] font-extrabold text-[#FFD600]">
-                    운영진 전용 (김민재 · 원지영)
+                    진행자 전용 (김민재 · 원지영)
                   </div>
                   <h3 className="text-lg font-black text-white">
                     🎁 {allManitoList.length || 12}명 마니또 전체 매칭표

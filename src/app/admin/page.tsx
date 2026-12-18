@@ -396,13 +396,13 @@ export default function AdminPage() {
           showToast(
             value
               ? "🏆 모든 멤버에게 어워즈 투표가 오픈되었습니다!"
-              : "🔒 어워즈 투표를 다시 비공개(운영진 전용)로 잠갔습니다."
+              : "🔒 어워즈 투표를 다시 비공개(진행자 전용)로 잠갔습니다."
           );
         } else if (key === "minigames_open") {
           showToast(
             value
               ? "🍻 모든 멤버에게 미니게임 팩이 공개되었습니다!"
-              : "🔒 미니게임 팩을 다시 비공개(운영진 전용)로 잠갔습니다."
+              : "🔒 미니게임 팩을 다시 비공개(진행자 전용)로 잠갔습니다."
           );
         } else if (key === "voting_closed") {
           showToast(value ? "🔒 투표가 마감되었습니다!" : "🔓 투표가 다시 열렸습니다!");
