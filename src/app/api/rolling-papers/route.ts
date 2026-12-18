@@ -143,126 +143,31 @@ export async function POST(req: Request) {
   }
 }
 
-export async function PATCH(req: Request) {
-  try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
-    }
 
-    if (isTestAccountName(session.name)) {
-      return testModeWriteBlocked();
-    }
+// ============================================================
+// 롤링페이퍼 수정·삭제 잠금
+// 송년회 롤링페이퍼는 마감되어, 본인·관리자 포함 누구도 수정·삭제할 수 없다.
+// 요청 본문을 읽거나 DB에 접근하기 전에 403으로 거부해 기존 데이터를 건드리지 않는다.
+// ============================================================
 
-    const body = await req.json();
-    const id = typeof body.id === "string" ? body.id : "";
-    const content = typeof body.content === "string" ? body.content.trim() : "";
-    const rawColorIndex = body.color_index;
+const ROLLING_PAPER_LOCKED_MESSAGE =
+  "롤링페이퍼가 마감되어 수정·삭제할 수 없습니다.";
 
-    if (!id) {
-      return NextResponse.json({ error: "ID가 필요합니다." }, { status: 400 });
-    }
-
-    if (!content) {
-      return NextResponse.json(
-        { error: "메시지 내용을 입력해 주세요." },
-        { status: 400 }
-      );
-    }
-
-    if (typeof rawColorIndex !== "number" || !Number.isFinite(rawColorIndex)) {
-      return NextResponse.json(
-        { error: "스티커 색상을 선택해 주세요." },
-        { status: 400 }
-      );
-    }
-
-    const color_index = Math.abs(Math.floor(rawColorIndex)) % 8;
-
-    const all = await db.getRollingPapers();
-    const target = all.find((p) => p.id === id);
-    if (!target) {
-      return NextResponse.json({ error: "메시지를 찾을 수 없습니다." }, { status: 404 });
-    }
-
-    // 관리자라도 타인이 쓴 익명 롤링페이퍼의 내용은 바꿀 수 없다(익명성 보호).
-    if (target.author_id !== session.userId) {
-      return NextResponse.json(
-        { error: "본인이 작성한 롤링페이퍼만 수정할 수 있습니다." },
-        { status: 403 }
-      );
-    }
-
-    const updated = await db.updateRollingPaper({
-      id,
-      author_id: session.userId,
-      content,
-      color_index,
-    });
-
-    if (!updated) {
-      return NextResponse.json(
-        { error: "롤링페이퍼를 수정하지 못했습니다." },
-        { status: 500 }
-      );
-    }
-
-    const publicPaper: PublicRollingPaper = {
-      id: updated.id,
-      target_name: updated.target_name,
-      content: updated.content,
-      color_index: updated.color_index,
-      created_at: updated.created_at,
-      is_mine: true,
-    };
-
-    return NextResponse.json({ paper: publicPaper });
-  } catch (err) {
-    console.error("PATCH /api/rolling-papers error:", err);
-    return NextResponse.json(
-      { error: "수정 중 오류가 발생했습니다." },
-      { status: 500 }
-    );
-  }
+function rollingPaperLocked() {
+  return NextResponse.json(
+    { error: ROLLING_PAPER_LOCKED_MESSAGE },
+    { status: 403 }
+  );
 }
 
-export async function DELETE(req: Request) {
-  try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
-    }
+export async function PATCH() {
+  return rollingPaperLocked();
+}
 
-    if (isTestAccountName(session.name)) {
-      return testModeWriteBlocked();
-    }
+export async function PUT() {
+  return rollingPaperLocked();
+}
 
-    const body = await req.json();
-    const id = typeof body.id === "string" ? body.id : "";
-    if (!id) {
-      return NextResponse.json({ error: "ID가 필요합니다." }, { status: 400 });
-    }
-
-    const all = await db.getRollingPapers();
-    const target = all.find((p) => p.id === id);
-    if (!target) {
-      return NextResponse.json({ error: "메시지를 찾을 수 없습니다." }, { status: 404 });
-    }
-
-    if (target.author_id !== session.userId) {
-      return NextResponse.json(
-        { error: "본인이 작성한 롤링페이퍼만 삭제할 수 있습니다." },
-        { status: 403 }
-      );
-    }
-
-    await db.deleteRollingPaper(id);
-    return NextResponse.json({ ok: true });
-  } catch (err) {
-    console.error("DELETE /api/rolling-papers error:", err);
-    return NextResponse.json(
-      { error: "삭제 중 오류가 발생했습니다." },
-      { status: 500 }
-    );
-  }
+export async function DELETE() {
+  return rollingPaperLocked();
 }

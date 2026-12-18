@@ -7,9 +7,7 @@ import {
   ArrowUpRight,
   Download,
   Lock,
-  Pencil,
   PenLine,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -134,9 +132,8 @@ export function RollingPaperTab({
   const [loading, setLoading] = useState(true);
   const [wallLoading, setWallLoading] = useState(false);
 
-  // Compose modal (작성 / 수정 공용)
+  // Compose modal (작성 전용 — 롤링페이퍼는 마감되어 수정·삭제는 막혀 있다)
   const [composeOpen, setComposeOpen] = useState(false);
-  const [editingPaperId, setEditingPaperId] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [colorIndex, setColorIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -185,18 +182,16 @@ export function RollingPaperTab({
   const openMemberWall = (name: string) => {
     setSelectedMember(name);
     setComposeOpen(false);
-    setEditingPaperId(null);
     setError("");
     scrollAppToTop();
     loadMemberWall(name);
   };
 
   // 목록으로 돌아가기 — 뒤로 가기(폰·브라우저)와 `← 전체 목록` 버튼이 함께 쓴다.
-  // 작성/수정 창이 열려 있었어도 같이 닫아, 목록 위에 창이 남지 않게 한다.
+  // 작성 창이 열려 있었어도 같이 닫아, 목록 위에 창이 남지 않게 한다.
   const closeMemberWall = useCallback(() => {
     setSelectedMember(null);
     setComposeOpen(false);
-    setEditingPaperId(null);
     setError("");
     scrollAppToTop();
     loadCounts();
@@ -219,7 +214,6 @@ export function RollingPaperTab({
   }, [registerDetailClose, closeMemberWall]);
 
   const openCompose = (initialColor?: number) => {
-    setEditingPaperId(null);
     setContent("");
     setColorIndex(
       typeof initialColor === "number"
@@ -230,69 +224,36 @@ export function RollingPaperTab({
     setComposeOpen(true);
   };
 
-  const openEdit = (paper: PublicRollingPaper) => {
-    setEditingPaperId(paper.id);
-    setContent(paper.content);
-    setColorIndex(paper.color_index);
-    setError("");
-    setComposeOpen(true);
-  };
-
   const closeCompose = () => {
     setComposeOpen(false);
-    setEditingPaperId(null);
     setError("");
   };
 
   const handleSubmitNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMember || !content.trim()) return;
-    const editingId = editingPaperId;
     setSubmitting(true);
     setError("");
     try {
       const res = await fetch("/api/rolling-papers", {
-        method: editingId ? "PATCH" : "POST",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          editingId
-            ? {
-                id: editingId,
-                content: content.trim(),
-                color_index: colorIndex,
-              }
-            : {
-                target_name: selectedMember,
-                content: content.trim(),
-                color_index: colorIndex,
-              }
-        ),
+        body: JSON.stringify({
+          target_name: selectedMember,
+          content: content.trim(),
+          color_index: colorIndex,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(
-          data.error || (editingId ? "수정에 실패했습니다." : "작성에 실패했습니다.")
-        );
+        setError(data.error || "작성에 실패했습니다.");
         return;
       }
       setContent("");
       setComposeOpen(false);
-      setEditingPaperId(null);
       await loadMemberWall(selectedMember);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleDeleteNote = async (id: string) => {
-    if (!selectedMember || !confirm("이 메모를 삭제할까요?")) return;
-    const res = await fetch("/api/rolling-papers", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    if (res.ok) {
-      await loadMemberWall(selectedMember);
     }
   };
 
@@ -521,30 +482,6 @@ export function RollingPaperTab({
                       </div>
 
                       <div className="flex items-center gap-0.5">
-                        {paper.is_mine && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(paper)}
-                              className="p-3 rounded-full opacity-60 hover:opacity-100 hover:bg-black/15 active:scale-90 transition-all"
-                              style={{ color: theme.ink }}
-                              title="메모 수정"
-                              aria-label="메모 수정"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteNote(paper.id)}
-                              className="p-3 rounded-full opacity-55 hover:opacity-100 hover:bg-black/15 active:scale-90 transition-all"
-                              style={{ color: theme.ink }}
-                              title="메모 삭제"
-                              aria-label="메모 삭제"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
                         <span
                           className="text-[11px] font-extrabold"
                           style={{ color: theme.subInk }}
@@ -586,13 +523,13 @@ export function RollingPaperTab({
                 onSubmit={handleSubmitNote}
                 className="w-full max-w-md space-y-4"
               >
-                {/* Compose / Edit Title */}
+                {/* Compose Title */}
                 <div className="flex items-center justify-between px-2">
                   <span className="font-display text-[11px] font-extrabold tracking-[0.16em] uppercase text-zinc-400">
-                    {editingPaperId ? "EDIT NOTE" : "NEW NOTE"}
+                    NEW NOTE
                   </span>
                   <span className="text-[11px] font-extrabold text-zinc-300">
-                    {editingPaperId ? "롤링페이퍼 수정" : "롤링페이퍼 작성"}
+                    롤링페이퍼 작성
                   </span>
                 </div>
 
@@ -657,7 +594,7 @@ export function RollingPaperTab({
                         border: `1px solid ${activeTheme.border}`,
                       }}
                     >
-                      {editingPaperId ? "수정 중 · 완전 익명" : "완전 익명"}
+                      완전 익명
                     </span>
                   </div>
 
@@ -695,13 +632,7 @@ export function RollingPaperTab({
                   disabled={submitting || !content.trim()}
                   className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base shadow-[0_10px_30px_rgba(30,200,255,0.4)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
-                  {submitting
-                    ? editingPaperId
-                      ? "수정하는 중..."
-                      : "붙이는 중..."
-                    : editingPaperId
-                      ? "수정 완료"
-                      : "롤링페이퍼에 붙이기"}
+                  {submitting ? "붙이는 중..." : "롤링페이퍼에 붙이기"}
                 </button>
               </motion.form>
             </motion.div>
