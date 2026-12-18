@@ -93,6 +93,27 @@ interface NoticeItem {
   isNew: boolean;
 }
 
+/**
+ * 원지영 님에게 한 번만 보여 주는 `운영 현황` 기능 안내 — 종(🔔) 목록 맨 위에 뜬다.
+ * 종을 열어 읽으면 다시 뜨지 않는다 (기기별 localStorage, 기존 종 알림과 같은 방식).
+ */
+const OPERATOR_GUIDE = {
+  id: "operator-guide-v1",
+  title: "홈에 '운영 현황' 버튼이 생겼어요",
+  content:
+    "모임원 참여 현황(프로필·롤페·투표)과 송년회 참석자·마니또 관리를 홈에서 팝업으로 바로 확인할 수 있어요. 눌러서 열어 보세요.",
+} as const;
+const operatorGuideSeenKey = (userId: string) =>
+  `splash_operator_guide_seen_v1_${userId}`;
+/** 이 기기에서 운영 현황 기능 안내를 이미 읽었는지 (저장소를 못 읽으면 아직 안 본 것으로 친다) */
+function hasReadOperatorGuide(userId: string): boolean {
+  try {
+    return localStorage.getItem(operatorGuideSeenKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** 종 알림 목록에 보이는 오류 신고 하나 — 관리자에게만 */
 interface BugAlertItem {
   id: string;
@@ -188,6 +209,8 @@ export default function HomePage() {
   const [chatTarget, setChatTarget] = useState<string | null>(null);
   const [jumpThreadId, setJumpThreadId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  // 운영진(김민재·원지영) 홈의 `운영 현황` 팝업 — 열림 상태와 히스토리 칸은 홈이 관리한다
+  const [operatorModalOpen, setOperatorModalOpen] = useState(false);
 
   // Live incoming message notification state
   const [unreadCount, setUnreadCount] = useState(0);
@@ -205,6 +228,9 @@ export default function HomePage() {
   const seenBugIdsRef = useRef<Set<string> | null>(null);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  // 원지영 님 전용 — `운영 현황` 팝업이 생겼다는 종 안내 (읽으면 다시 안 뜬다)
+  // 읽음 여부는 기기 localStorage에 있고, 이번에 연 종에서만 "새 기능" 강조를 유지한다
+  const [operatorGuideJustRead, setOperatorGuideJustRead] = useState(false);
   const bellWrapRef = useRef<HTMLDivElement | null>(null);
   const [alertBanner, setAlertBanner] = useState<AlertBanner | null>(null);
   const alertBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -236,6 +262,9 @@ export default function HomePage() {
   const tabEntryRef = useRef(false);
   const detailEntryRef = useRef(false);
   const modalEntryRef = useRef(false);
+  const operatorEntryRef = useRef(false);
+  // 다른 탭에서 종 안내를 눌러 홈으로 건너오는 중이면, 홈에 착지한 뒤 팝업을 연다
+  const pendingOperatorOpenRef = useRef(false);
   // 채팅방 칸을 걷어내면서 탭을 바꾸는 중이면, 착지한 칸을 새 탭으로 바꾼다
   const pendingTabReplaceRef = useRef<TabId | null>(null);
   // 상세 화면을 UI 버튼으로 닫아 그 칸을 걷어내는 중이면, 착지한 칸을 탭 칸으로 남긴다
@@ -258,12 +287,40 @@ export default function HomePage() {
     []
   );
 
+  // 운영 현황 팝업 열기·닫기 — 프로필 모달과 같은 방식으로 히스토리 한 칸을 쓴다
+  const openOperatorModal = useCallback(() => {
+    if (!operatorEntryRef.current) {
+      window.history.pushState(
+        splashState({ splashTab: activeTabRef.current, splashOperator: true }),
+        ""
+      );
+      operatorEntryRef.current = true;
+    }
+    setOperatorModalOpen(true);
+  }, [splashState]);
+
+  const closeOperatorModal = useCallback(() => {
+    if (operatorEntryRef.current) {
+      // 모달 칸을 지금 탭 칸으로 접는다 (뒤로 가기 한 번은 홈으로 이어지게)
+      operatorEntryRef.current = false;
+      window.history.replaceState(
+        splashState({ splashTab: activeTabRef.current }),
+        ""
+      );
+    }
+    setOperatorModalOpen(false);
+  }, [splashState]);
+
   const applyTabFromHistory = useCallback((tab: TabId) => {
     activeTabRef.current = tab;
     setActiveTab(tab);
     setProfileModalOpen(false);
     scrollAppToTop();
-  }, []);
+    if (tab === "main" && pendingOperatorOpenRef.current) {
+      pendingOperatorOpenRef.current = false;
+      openOperatorModal();
+    }
+  }, [openOperatorModal]);
 
   const navigateTab = useCallback((tab: TabId) => {
     if (activeTabRef.current === tab) return;
@@ -395,6 +452,12 @@ export default function HomePage() {
       if (modalEntryRef.current) {
         modalEntryRef.current = false;
         setProfileModalOpen(false);
+        return;
+      }
+      // 운영 현황 팝업이 열려 있으면 뒤로 가기는 팝업만 닫는다
+      if (operatorEntryRef.current) {
+        operatorEntryRef.current = false;
+        setOperatorModalOpen(false);
         return;
       }
       // 채팅방 안이면 뒤로 가기는 목록으로 나온다
@@ -587,6 +650,19 @@ export default function HomePage() {
     setBugAlerts((prev) => prev.map((b) => ({ ...b, isNew: false })));
   }, [user]);
 
+  // 원지영 님 전용 — `운영 현황` 기능 안내를 읽으면 다시 안 뜨도록 기록한다
+  const markOperatorGuideSeen = useCallback(() => {
+    if (!user || user.name !== "원지영") return;
+    if (hasReadOperatorGuide(user.id)) return;
+    try {
+      localStorage.setItem(operatorGuideSeenKey(user.id), "1");
+    } catch {
+      // 저장할 수 없으면 이번에 연 종에서만 보여 주고 다음에 다시 안내한다
+    }
+    // 저장소 기록이 바뀌면 seen 파생값이 true가 되므로 이 렌더에서 바로 배지가 내려간다
+    setOperatorGuideJustRead(true);
+  }, [user]);
+
   /**
    * 게시판 글·내 글 댓글·공지를 한 번에 확인한다. 처음 들어온 사람은 지금을
    * 기준으로 시작해 예전 글이 한꺼번에 새 글로 뜨지 않게 하고, 게시판을 보고
@@ -775,6 +851,7 @@ export default function HomePage() {
         return;
       }
       setBellOpen(false);
+      setOperatorGuideJustRead(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -834,16 +911,20 @@ export default function HomePage() {
     navigateTab("messages");
   }, [messageBanner]);
 
-  // 종(🔔)을 열면 그 순간까지의 공지·댓글을 확인한 것으로 치고, 종은 목록을 보여 준다
+  // 종(🔔)을 열면 그 순간까지의 공지·댓글·안내를 확인한 것으로 치고, 종은 목록을 보여 준다
   const toggleBell = useCallback(() => {
     if (!bellOpen) {
       markNoticesSeen();
       markCommentsSeen();
       markBugsSeen();
+      setOperatorGuideJustRead(false);
+      markOperatorGuideSeen();
       closeAlertBanner();
+    } else {
+      setOperatorGuideJustRead(false);
     }
     setBellOpen(!bellOpen);
-  }, [bellOpen, markNoticesSeen, markCommentsSeen, markBugsSeen, closeAlertBanner]);
+  }, [bellOpen, markNoticesSeen, markCommentsSeen, markBugsSeen, markOperatorGuideSeen, closeAlertBanner]);
 
   // 관리자만 — 종의 앱 오류 신고를 누르면 관리자 화면 운영 탭으로 간다
   const openBugReportsFromBell = useCallback(() => {
@@ -872,6 +953,19 @@ export default function HomePage() {
     navigateTab("board");
   }, [markBoardSeen, markCommentsSeen, navigateTab]);
 
+  // 종의 `운영 현황` 안내를 누르면 홈으로 가서 팝업을 바로 연다 (다른 탭에 있었어도)
+  const openOperatorGuideFromBell = useCallback(() => {
+    markOperatorGuideSeen();
+    setOperatorGuideJustRead(false);
+    setBellOpen(false);
+    if (activeTabRef.current === "main") {
+      openOperatorModal();
+      return;
+    }
+    pendingOperatorOpenRef.current = true;
+    navigateTab("main");
+  }, [markOperatorGuideSeen, navigateTab, openOperatorModal]);
+
   const handleAlertBannerClick = useCallback(() => {
     if (!alertBanner) return;
     if (alertBanner.kind === "bug") {
@@ -884,6 +978,7 @@ export default function HomePage() {
       markNoticesSeen();
       markCommentsSeen();
       closeAlertBanner();
+      setOperatorGuideJustRead(false);
       setBellOpen(true);
       return;
     }
@@ -1015,7 +1110,19 @@ export default function HomePage() {
   }
 
   const isTestMode = user.name === TEST_MEMBER_NAME;
-  const bellUnreadTotal = noticeUnreadCount + commentUnreadCount + bugUnreadCount;
+  // 원지영 님에게만 — `운영 현황` 기능 안내 1회성 종 알림
+  const isOperatorGuideTarget = user.name === "원지영";
+  const operatorGuideRead = !isOperatorGuideTarget || hasReadOperatorGuide(user.id);
+  const operatorGuideUnread = isOperatorGuideTarget && !operatorGuideRead;
+  // 종을 연 동안에만 보이고, 이미 읽은 안내는 다시 열면 사라진다
+  const operatorGuideVisible =
+    isOperatorGuideTarget && bellOpen && (!operatorGuideRead || operatorGuideJustRead);
+  const operatorGuideIsNew = operatorGuideUnread || operatorGuideJustRead;
+  const bellUnreadTotal =
+    noticeUnreadCount +
+    commentUnreadCount +
+    bugUnreadCount +
+    (operatorGuideUnread ? 1 : 0);
 
   // 상단 새 소식 베너의 문구·색 — 공지 / 내 글 댓글 / (관리자) 오류 신고
   const alertBannerMeta = alertBanner
@@ -1209,7 +1316,7 @@ export default function HomePage() {
                     </div>
 
                     <div className="max-h-[54vh] overflow-y-auto px-2 py-2 space-y-2">
-                      {noticeItems.length === 0 && commentAlerts.length === 0 && bugAlerts.length === 0 ? (
+                      {noticeItems.length === 0 && commentAlerts.length === 0 && bugAlerts.length === 0 && !operatorGuideVisible ? (
                         <div className="py-8 text-center">
                           <div className="text-2xl" aria-hidden>
                             🔔
@@ -1223,6 +1330,41 @@ export default function HomePage() {
                         </div>
                       ) : (
                         <>
+                          {operatorGuideVisible && (
+                            <div className="space-y-1.5">
+                              <p className="px-2 pt-1 text-[10px] font-black tracking-wide text-[#1EC8FF]">
+                                ✨ 새 기능
+                              </p>
+                              <button
+                                type="button"
+                                data-testid="bell-operator-guide"
+                                onClick={openOperatorGuideFromBell}
+                                className={`w-full text-left rounded-2xl px-3 py-2.5 border transition-colors ${
+                                  operatorGuideIsNew
+                                    ? "bg-[#1EC8FF]/10 border-[#1EC8FF]/40"
+                                    : "bg-white/[0.04] border-white/[0.07]"
+                                }`}
+                              >
+                                <div className="flex items-start gap-1.5">
+                                  {operatorGuideIsNew && (
+                                    <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#1EC8FF] shrink-0" />
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[12px] font-black text-white leading-snug">
+                                      {OPERATOR_GUIDE.title}
+                                    </p>
+                                    <p className="text-[11px] font-semibold text-zinc-300 leading-snug whitespace-pre-wrap break-words mt-0.5">
+                                      {OPERATOR_GUIDE.content}
+                                    </p>
+                                    <p className="text-[9.5px] font-bold text-[#7CEEFF] mt-1">
+                                      눌러서 운영 현황 열기
+                                    </p>
+                                  </div>
+                                </div>
+                              </button>
+                            </div>
+                          )}
+
                           {user.is_admin && bugAlerts.length > 0 && (
                             <div className="space-y-1.5">
                               <div className="flex items-center justify-between px-2 pt-1">
@@ -1528,6 +1670,9 @@ export default function HomePage() {
             onNavigateTab={(tab) => navigateTab(tab)}
             onStartAnonymousChat={handleStartAnonymousChat}
             onOpenBugReport={handleOpenBugReport}
+            operatorModalOpen={operatorModalOpen}
+            onOpenOperatorModal={openOperatorModal}
+            onCloseOperatorModal={closeOperatorModal}
           />
         </div>
         {(activeTab === "bucket" ||
