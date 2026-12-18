@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { MANITO_VIEWERS } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +35,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** 김민재 · 원지영만 발표 슬라이드/스텝을 실시간으로 컨트롤할 수 있다 */
+/** 로그인한 모든 모임원이 발표 슬라이드/스텝을 실시간으로 조작할 수 있다 (관리자 전용 아님) */
 export async function POST(req: Request) {
   try {
     const demo = new URL(req.url).searchParams.get("demo") === "1";
@@ -49,13 +48,10 @@ export async function POST(req: Request) {
     }
 
     const user = await db.getUserById(session.userId);
-    const canControl = Boolean(
-      user && (user.is_admin || MANITO_VIEWERS.includes(user.name))
-    );
-    if (!canControl || !user) {
+    if (!user) {
       return NextResponse.json(
-        { error: "김민재·원지영만 발표 화면을 컨트롤할 수 있습니다." },
-        { status: 403 }
+        { error: "로그인이 필요합니다." },
+        { status: 401 }
       );
     }
 

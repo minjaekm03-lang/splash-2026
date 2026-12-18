@@ -11,11 +11,9 @@ import {
   ChevronRight,
   Clapperboard,
   Crown,
-  Eye,
   Heart,
   MessageCircle,
   PartyPopper,
-  Radio,
   RotateCcw,
   Send,
   Share2,
@@ -568,12 +566,57 @@ function LiveChatDock({
   visible: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // 맨 아래(최신)를 보고 있는지. 사용자가 위로 올려 지난 채팅을 보는 중이면 false
+  const pinnedToBottomRef = useRef(true);
+  const hasScrolledOnceRef = useRef(false);
+  const lastAutoScrolledIdRef = useRef("");
+  const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  const latestMessageId =
+    messages.length > 0 ? messages[messages.length - 1].id : "";
+
+  const cancelAutoScroll = useCallback(() => {
+    if (autoScrollTimerRef.current) {
+      clearTimeout(autoScrollTimerRef.current);
+      autoScrollTimerRef.current = null;
+    }
+  }, []);
+
+  const handleScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    // 자동 스크롤이 맨 아래로 내려가는 중이면(아직 도착 전) 고정 상태를 유지한다
+    if (autoScrollTimerRef.current && gap > 8) return;
+    pinnedToBottomRef.current = gap <= 24;
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const el = scrollRef.current;
+    if (!el || messages.length === 0) return;
+    if (lastAutoScrolledIdRef.current === latestMessageId) return;
+    lastAutoScrolledIdRef.current = latestMessageId;
+
+    // 처음 진입(첫 메시지 로드)에는 최신 채팅이 바로 보이도록 즉시 맨 아래로
+    if (!hasScrolledOnceRef.current) {
+      hasScrolledOnceRef.current = true;
+      pinnedToBottomRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
+
+    // 과거 채팅을 보려고 위로 올려 둔 상태면 새 채팅이 와도 끌어내리지 않는다
+    if (!pinnedToBottomRef.current) return;
+
+    cancelAutoScroll();
+    autoScrollTimerRef.current = setTimeout(() => {
+      autoScrollTimerRef.current = null;
+    }, 600);
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, messages[messages.length - 1]?.id, visible]);
+  }, [visible, latestMessageId, messages.length, cancelAutoScroll]);
+
+  useEffect(() => () => cancelAutoScroll(), [cancelAutoScroll]);
 
   if (!visible) return null;
 
@@ -582,12 +625,17 @@ function LiveChatDock({
       aria-label="실시간 라이브 채팅"
       className="relative z-30 shrink-0 h-[120px] sm:h-[136px] border-t border-white/[0.1] bg-[#0B0C14]/92 backdrop-blur-xl flex flex-col"
     >
-      {/* Top Soft Fade Mask so older chats glide away cleanly */}
-      <div className="pointer-events-none absolute top-0 inset-x-0 h-5 bg-gradient-to-b from-[#0B0C14] to-transparent z-10" />
+      {/* 상단 소프트 페이드 — 스크롤 영역 위쪽 여백(pt-5)보다 얇게 둬서 맨 위 첫 메시지를 가리지 않게 한다 */}
+      <div className="pointer-events-none absolute top-0 inset-x-0 h-4 bg-gradient-to-b from-[#0B0C14] to-transparent z-10" />
 
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto px-3.5 py-2 flex flex-col"
+        onScroll={handleScroll}
+        onTouchStart={cancelAutoScroll}
+        onWheel={cancelAutoScroll}
+        onPointerDown={cancelAutoScroll}
+        style={{ WebkitOverflowScrolling: "touch" } as React.CSSProperties}
+        className="relative flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain touch-pan-y px-3.5 pt-5 pb-2"
       >
         {messages.length === 0 ? (
           <p className="text-center text-[11px] font-semibold text-zinc-500 my-auto">
@@ -624,7 +672,6 @@ export default function PresentMobileLivePage() {
   const [demoReady, setDemoReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [canControl, setCanControl] = useState(false);
-  const [controllerName, setControllerName] = useState<string | null>(null);
   const [results, setResults] = useState<QuestionResult[]>([]);
   const [standingsSummaries, setStandingsSummaries] = useState<
     Record<string, string>
@@ -632,6 +679,13 @@ export default function PresentMobileLivePage() {
   const [stageState, setStageState] = useState<LiveStageState>({
     ...DEFAULT_LIVE_STAGE_STATE,
   });
+  // 라이브가 꺼져 있으면 각자 자기 화면에서 독립적으로 넘겨 보는 로컬 무대 상태
+  const [ownStage, setOwnStage] = useState<{
+    slideIndex: number;
+    stepIndex: number;
+    zoomedCastingKey: string | null;
+  }>({ slideIndex: -1, stepIndex: 0, zoomedCastingKey: null });
+  const [ownConfettiSeq, setOwnConfettiSeq] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Live Chat & Heart Reaction state
@@ -640,12 +694,10 @@ export default function PresentMobileLivePage() {
   const [chatSending, setChatSending] = useState(false);
   const [controllerChatOpen, setControllerChatOpen] = useState(false);
   const [heartCount, setHeartCount] = useState(0);
-  const [viewerCount, setViewerCount] = useState(1);
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
   const [heartPulse, setHeartPulse] = useState(false);
 
   const clientIdRef = useRef<string>("");
-  const lastPresenceHbRef = useRef<number>(0);
 
   const localHoldUntilRef = useRef<number>(0);
   const lastConfettiSeqRef = useRef<number>(0);
@@ -794,10 +846,11 @@ export default function PresentMobileLivePage() {
       if (!res.ok) return;
       const data = await res.json();
       setCanControl(Boolean(data.canControl));
-      setControllerName(data.controllerName || null);
       if (data.state) {
-        setStageState(data.state as LiveStageState);
-        lastConfettiSeqRef.current = data.state.confettiSeq || 0;
+        const incoming = data.state as LiveStageState;
+        setStageState(incoming);
+        // 라이브 중일 때만 공용 confettiSeq 를 따라간다. 독립 감상 모드는 로컬 시퀀스를 쓴다.
+        lastConfettiSeqRef.current = incoming.isLive ? incoming.confettiSeq || 0 : 0;
       }
       if (Array.isArray(data.results) && data.results.length > 0) {
         setResults(data.results as QuestionResult[]);
@@ -826,23 +879,15 @@ export default function PresentMobileLivePage() {
 
       inFlight = true;
       try {
-        const now = Date.now();
-        const sendHb = now - lastPresenceHbRef.current >= 5000;
-        if (sendHb) lastPresenceHbRef.current = now;
         const qs = new URLSearchParams();
         if (isDemo) qs.set("demo", "1");
         if (clientIdRef.current) qs.set("cid", clientIdRef.current);
-        if (sendHb) qs.set("hb", "1");
         const res = await fetch(`/api/present/live/state?${qs.toString()}`, {
           cache: "no-store",
         });
         if (!res.ok) return;
         const data = await res.json();
         if (!active) return;
-
-        if (typeof data.viewerCount === "number" && data.viewerCount >= 1) {
-          setViewerCount(data.viewerCount);
-        }
 
         // Always sync chat & hearts even during controller slide hold!
         if (Array.isArray(data.chatMessages)) {
@@ -932,8 +977,50 @@ export default function PresentMobileLivePage() {
     [canControl, apiSuffix]
   );
 
-  const slideIndex = stageState.slideIndex;
-  const stepIndex = stageState.stepIndex;
+  const liveSynced = stageState.isLive;
+  const slideIndex = liveSynced ? stageState.slideIndex : ownStage.slideIndex;
+  const stepIndex = liveSynced ? stageState.stepIndex : ownStage.stepIndex;
+  const effectiveZoomedKey = liveSynced
+    ? stageState.zoomedCastingKey
+    : ownStage.zoomedCastingKey;
+  const effectiveConfettiSeq = liveSynced
+    ? stageState.confettiSeq
+    : ownConfettiSeq;
+
+  /**
+   * 무대 상태 변경 — 라이브 중이면 모두가 함께 보는 공용 상태를 바꾸고,
+   * 라이브가 꺼져 있으면 서버를 건드리지 않고 내 화면에서만 독립적으로 넘긴다.
+   */
+  const applyStagePatch = useCallback(
+    (patch: Partial<LiveStageState>) => {
+      if (liveSynced) {
+        pushStatePatch(patch);
+        return;
+      }
+      setOwnStage((prev) => ({
+        slideIndex:
+          typeof patch.slideIndex === "number" && Number.isFinite(patch.slideIndex)
+            ? Math.trunc(patch.slideIndex)
+            : prev.slideIndex,
+        stepIndex:
+          typeof patch.stepIndex === "number" &&
+          Number.isFinite(patch.stepIndex) &&
+          patch.stepIndex >= 0
+            ? Math.trunc(patch.stepIndex)
+            : prev.stepIndex,
+        zoomedCastingKey:
+          patch.zoomedCastingKey !== undefined
+            ? typeof patch.zoomedCastingKey === "string" && patch.zoomedCastingKey.trim()
+              ? patch.zoomedCastingKey.trim().slice(0, 120)
+              : null
+            : prev.zoomedCastingKey,
+      }));
+      if (typeof patch.confettiSeq === "number" && Number.isFinite(patch.confettiSeq)) {
+        setOwnConfettiSeq(Math.max(0, Math.trunc(patch.confettiSeq)));
+      }
+    },
+    [liveSynced, pushStatePatch]
+  );
 
   const steps = useMemo(
     () => getStepsForSlide(slideIndex, results),
@@ -951,15 +1038,15 @@ export default function PresentMobileLivePage() {
   );
 
   useEffect(() => {
-    if (!stageState.isLive && !canControl) return;
-    if (stageState.confettiSeq > lastConfettiSeqRef.current) {
-      lastConfettiSeqRef.current = stageState.confettiSeq;
+    if (!liveSynced && !canControl) return;
+    if (effectiveConfettiSeq > lastConfettiSeqRef.current) {
+      lastConfettiSeqRef.current = effectiveConfettiSeq;
       fireCelebration(true);
     }
-  }, [stageState.confettiSeq, stageState.isLive, canControl, fireCelebration]);
+  }, [effectiveConfettiSeq, liveSynced, canControl, fireCelebration]);
 
   useEffect(() => {
-    if (!stageState.isLive && !canControl) return;
+    if (!liveSynced && !canControl) return;
     if (!activeStep) return;
     if (
       activeStep.kind === "podium-1" ||
@@ -977,86 +1064,76 @@ export default function PresentMobileLivePage() {
     slideIndex,
     activeStep?.kind,
     activeStep?.revealCount,
-    stageState.isLive,
+    liveSynced,
     canControl,
     fireCelebration,
   ]);
 
   const handleNext = useCallback(() => {
     if (!canControl) return;
-    if (stageState.zoomedCastingKey) {
-      pushStatePatch({ zoomedCastingKey: null });
-      return;
-    }
-    if (!stageState.isLive) {
-      pushStatePatch({
-        isLive: true,
-        slideIndex: -1,
-        stepIndex: 0,
-        zoomedCastingKey: null,
-      });
+    if (effectiveZoomedKey) {
+      applyStagePatch({ zoomedCastingKey: null });
       return;
     }
     if (slideIndex === -1) {
       if (results.length > 0) {
-        pushStatePatch({ slideIndex: 0, stepIndex: 0, zoomedCastingKey: null });
+        applyStagePatch({ slideIndex: 0, stepIndex: 0, zoomedCastingKey: null });
       }
       return;
     }
     if (clampedStepIndex < steps.length - 1) {
-      pushStatePatch({ stepIndex: clampedStepIndex + 1, zoomedCastingKey: null });
+      applyStagePatch({ stepIndex: clampedStepIndex + 1, zoomedCastingKey: null });
       return;
     }
     if (slideIndex < results.length) {
-      pushStatePatch({
+      applyStagePatch({
         slideIndex: slideIndex + 1,
         stepIndex: 0,
         zoomedCastingKey: null,
       });
       return;
     }
-    pushStatePatch({ confettiSeq: (stageState.confettiSeq || 0) + 1 });
+    applyStagePatch({ confettiSeq: effectiveConfettiSeq + 1 });
   }, [
     canControl,
-    stageState.zoomedCastingKey,
-    stageState.isLive,
-    stageState.confettiSeq,
+    effectiveZoomedKey,
+    effectiveConfettiSeq,
     slideIndex,
     clampedStepIndex,
     steps.length,
     results.length,
-    pushStatePatch,
+    applyStagePatch,
   ]);
 
   const handlePrev = useCallback(() => {
     if (!canControl) return;
-    if (stageState.zoomedCastingKey) {
-      pushStatePatch({ zoomedCastingKey: null });
+    if (effectiveZoomedKey) {
+      applyStagePatch({ zoomedCastingKey: null });
       return;
     }
     if (slideIndex <= -1) return;
     if (clampedStepIndex > 0) {
-      pushStatePatch({ stepIndex: clampedStepIndex - 1, zoomedCastingKey: null });
+      applyStagePatch({ stepIndex: clampedStepIndex - 1, zoomedCastingKey: null });
       return;
     }
     if (slideIndex === 0) {
-      pushStatePatch({ slideIndex: -1, stepIndex: 0, zoomedCastingKey: null });
+      applyStagePatch({ slideIndex: -1, stepIndex: 0, zoomedCastingKey: null });
       return;
     }
     const prevSlide = slideIndex - 1;
     const prevSteps = getStepsForSlide(prevSlide, results);
-    pushStatePatch({
+    applyStagePatch({
       slideIndex: prevSlide,
       stepIndex: Math.max(0, prevSteps.length - 1),
       zoomedCastingKey: null,
     });
   }, [
     canControl,
-    stageState.zoomedCastingKey,
+    effectiveZoomedKey,
     slideIndex,
     clampedStepIndex,
     results,
-    pushStatePatch,
+    applyStagePatch,
   ]);
 
   const handleCopyShareLink = useCallback(async () => {
@@ -1120,108 +1197,42 @@ export default function PresentMobileLivePage() {
     );
   }
 
-  // ================= WAITING LOBBY (!isLive) =================
-  if (!stageState.isLive) {
+  // ================= 로그인 전 · 라이브 꺼진 상태 안내 =================
+  // 라이브가 꺼져 있으면 로그인한 모임원은 각자 화면에서 결과 슬라이드를 독립적으로 넘겨 본다.
+  if (!stageState.isLive && !canControl) {
     return (
-      <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#07080D] noise-overlay text-white flex flex-col justify-between pt-safe">
+      <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#07080D] noise-overlay text-white flex flex-col items-center justify-center px-6 text-center gap-5">
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
           <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[480px] h-[340px] rounded-full bg-[#1EC8FF]/22 blur-[120px]" />
           <div className="absolute bottom-0 right-0 w-72 h-72 rounded-full bg-[#FFD600]/16 blur-[110px]" />
         </div>
 
-        <header className="relative z-10 px-4 pt-3 flex items-center justify-between gap-2">
-          <Link
-            href="/home"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] text-xs font-bold text-zinc-300"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            홈으로
-          </Link>
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-black text-white tabular-nums">
-              <Eye className="w-3.5 h-3.5 text-[#1EC8FF]" />
-              {viewerCount}명 입장
+        <div className="relative z-10 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-xs font-black text-[#7CEBFF]">
+          <Sparkles className="w-3.5 h-3.5" />
+          2026 수영모임 송년회 어워즈
+        </div>
+
+        <div className="relative z-10 space-y-3">
+          <h1 className="font-poster text-6xl sm:text-7xl font-extrabold leading-[0.88] tracking-tight">
+            <span className="block text-white">2026</span>
+            <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
+              SPLASH
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] border border-white/15 text-[11px] font-black text-[#7CEBFF]">
-              <Radio className="w-3.5 h-3.5 animate-pulse text-[#1EC8FF]" />
-              {isDemo ? "🧪 테스트 대기" : "대기 중"}
-            </span>
-          </div>
-        </header>
+          </h1>
+          <p className="text-base font-bold text-zinc-300 break-keep leading-relaxed">
+            로그인하면 어워즈 결과를 각자 폰에서
+            <br />
+            자유롭게 넘겨 볼 수 있어요!
+          </p>
+        </div>
 
-        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center px-6 py-4 space-y-5">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-xs font-black text-[#7CEBFF]">
-            <Sparkles className="w-3.5 h-3.5" />
-            2026 수영모임 송년회 어워즈 LIVE
-          </div>
-
-          <div className="space-y-3">
-            <h1 className="font-poster text-6xl sm:text-7xl font-extrabold leading-[0.88] tracking-tight">
-              <span className="block text-white">2026</span>
-              <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
-                SPLASH
-              </span>
-            </h1>
-            <p className="text-base font-bold text-zinc-300 break-keep leading-relaxed">
-              {canControl
-                ? "라이브를 시작하면 입장한 모든 사람의 폰이\n실시간으로 같이 넘어가요!"
-                : "잠시 후 어워즈 발표가 시작됩니다!\n채팅하고 하트 누르면서 기다려 주세요 ❤️"}
-            </p>
-          </div>
-
-          {canControl ? (
-            <div className="w-full max-w-xs space-y-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  pushStatePatch({
-                    isLive: true,
-                    slideIndex: -1,
-                    stepIndex: 0,
-                    zoomedCastingKey: null,
-                  })
-                }
-                className="w-full py-4 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-base shadow-[0_14px_40px_rgba(30,200,255,0.45)] active:scale-95 transition-all flex items-center justify-center gap-2"
-              >
-                <Radio className="w-5 h-5" />
-                라이브 발표 시작하기
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyShareLink}
-                className="w-full py-3 rounded-full bg-white/[0.08] border border-white/15 text-white font-black text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5"
-              >
-                {copiedLink ? (
-                  <>
-                    <Check className="w-4 h-4 text-[#1EC8FF]" />
-                    공유 링크 복사 완료!
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-4 h-4 text-[#1EC8FF]" />
-                    {isDemo ? "테스트 링크 복사" : "시청용 링크 복사 (카톡 공유)"}
-                  </>
-                )}
-              </button>
-
-              {!isDemo && null}
-
-              <p className="text-[11px] font-semibold text-zinc-500">
-                {`컨트롤 권한: 김민재 · 원지영 (${controllerName})`}
-              </p>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-xs font-bold text-zinc-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1EC8FF] animate-ping" />
-              진행자가 시작하면 자동으로 화면이 전환돼요
-            </div>
-          )}
-        </main>
-
-        <LiveChatDock messages={chatMessages} visible={true} />
-        <FloatingHeartsLayer hearts={floatingHearts} />
-        {viewerChatBar}
+        <Link
+          href="/home"
+          className="relative z-10 w-full max-w-xs py-4 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-base shadow-[0_14px_40px_rgba(30,200,255,0.45)] active:scale-95 transition-all flex items-center justify-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          홈에서 로그인하기
+        </Link>
       </div>
     );
   }
@@ -1265,8 +1276,8 @@ export default function PresentMobileLivePage() {
     activeStep?.kind === "final-podium-1";
 
   const castingCards: CastingCard[] = currentResult?.castingCards ?? [];
-  const zoomedCasting = stageState.zoomedCastingKey
-    ? castingCards.find((c) => c.key === stageState.zoomedCastingKey) || null
+  const zoomedCasting = effectiveZoomedKey
+    ? castingCards.find((c) => c.key === effectiveZoomedKey) || null
     : null;
   const freeMessages = currentResult
     ? shuffleFreeMessages(currentResult.freeResponses)
@@ -1309,13 +1320,19 @@ export default function PresentMobileLivePage() {
       <header className="pt-safe relative z-40 shrink-0 px-3.5 py-2 border-b border-white/[0.08] bg-black/65 backdrop-blur-xl space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/20 border border-[#FF2E54]/45 text-[10px] font-black tracking-wider text-[#FF7A93] shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF2E54] animate-pulse" />
-              {isDemo ? "TEST" : "LIVE"}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.08] border border-white/12 text-[10px] font-black text-white shrink-0 tabular-nums">
-              <Eye className="w-3 h-3 text-[#1EC8FF]" />
-              {viewerCount}
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-black tracking-wider shrink-0 ${
+                liveSynced
+                  ? "bg-[#FF2E54]/20 border-[#FF2E54]/45 text-[#FF7A93]"
+                  : "bg-[#1EC8FF]/18 border-[#1EC8FF]/45 text-[#7CEBFF]"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveSynced ? "bg-[#FF2E54] animate-pulse" : "bg-[#1EC8FF]"
+                }`}
+              />
+              {isDemo ? "TEST" : liveSynced ? "LIVE" : "AWARDS"}
             </span>
             {isDemo && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFD600]/20 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875] shrink-0">
@@ -1353,15 +1370,17 @@ export default function PresentMobileLivePage() {
                     </>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    pushStatePatch({ isLive: false, zoomedCastingKey: null })
-                  }
-                  className="px-2 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-zinc-400 active:scale-95"
-                >
-                  대기
-                </button>
+                {liveSynced && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      pushStatePatch({ isLive: false, zoomedCastingKey: null })
+                    }
+                    className="px-2 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-zinc-400 active:scale-95"
+                  >
+                    대기
+                  </button>
+                )}
               </>
             )}
             <Link
@@ -1383,7 +1402,7 @@ export default function PresentMobileLivePage() {
                 disabled={!canControl}
                 onClick={() =>
                   canControl &&
-                  pushStatePatch({
+                  applyStagePatch({
                     slideIndex: idx,
                     stepIndex: 0,
                     zoomedCastingKey: null,
@@ -1404,7 +1423,7 @@ export default function PresentMobileLivePage() {
                 disabled={!canControl}
                 onClick={() =>
                   canControl &&
-                  pushStatePatch({
+                  applyStagePatch({
                     slideIndex: results.length,
                     stepIndex: 0,
                     zoomedCastingKey: null,
@@ -1801,7 +1820,7 @@ export default function PresentMobileLivePage() {
                     type="button"
                     disabled={!canControl}
                     onClick={() =>
-                      canControl && pushStatePatch({ zoomedCastingKey: card.key })
+                      canControl && applyStagePatch({ zoomedCastingKey: card.key })
                     }
                     className="w-full text-left rounded-2xl bg-[#131520]/95 border border-white/[0.11] p-3.5 flex gap-3.5 items-stretch active:scale-[0.99] transition-all"
                   >
@@ -1854,7 +1873,7 @@ export default function PresentMobileLivePage() {
             {zoomedCasting && (
               <div
                 onClick={() =>
-                  canControl && pushStatePatch({ zoomedCastingKey: null })
+                  canControl && applyStagePatch({ zoomedCastingKey: null })
                 }
                 className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-5"
               >
@@ -1866,7 +1885,7 @@ export default function PresentMobileLivePage() {
                   {canControl && (
                     <button
                       type="button"
-                      onClick={() => pushStatePatch({ zoomedCastingKey: null })}
+                      onClick={() => applyStagePatch({ zoomedCastingKey: null })}
                       className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white"
                     >
                       <X className="w-4 h-4" />
@@ -2249,7 +2268,7 @@ export default function PresentMobileLivePage() {
                 maxLength={80}
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="진행자 채팅 보내기…"
+                placeholder="실시간 응원·리액션 채팅 보내기…"
                 className="flex-1 min-w-0 h-10 rounded-full bg-white/[0.1] border border-white/[0.16] px-4 text-sm font-semibold text-white placeholder:text-zinc-400 focus:border-[#1EC8FF] focus:outline-none"
               />
               <button
@@ -2266,22 +2285,13 @@ export default function PresentMobileLivePage() {
             <button
               type="button"
               onClick={() =>
-                pushStatePatch(
-                  slideIndex === -1
-                    ? {
-                        isLive: false,
-                        slideIndex: -1,
-                        stepIndex: 0,
-                        zoomedCastingKey: null,
-                      }
-                    : {
-                        slideIndex: -1,
-                        stepIndex: 0,
-                        zoomedCastingKey: null,
-                      }
-                )
+                applyStagePatch({
+                  slideIndex: -1,
+                  stepIndex: 0,
+                  zoomedCastingKey: null,
+                })
               }
-              title={slideIndex === -1 ? "대기 화면으로" : "처음으로 가기"}
+              title="처음으로 가기"
               className="px-3 py-3 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-xs font-bold text-zinc-200 flex items-center gap-1 shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -2316,7 +2326,7 @@ export default function PresentMobileLivePage() {
                   ? "bg-[#1EC8FF]/20 border-[#1EC8FF]/50 text-[#7CEBFF]"
                   : "bg-white/[0.08] border-white/15 text-zinc-200"
               }`}
-              aria-label="진행자 채팅 열기"
+              aria-label="채팅 열기"
             >
               <MessageCircle className="w-4 h-4" />
             </button>

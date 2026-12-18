@@ -1270,8 +1270,8 @@ export function MainHomeTab({
       initial="hidden"
       animate="show"
     >
-      {/* ================= 0. TOP LIVE AWARDS BROADCAST BANNER (운영진 항상 표시 / 일반 멤버는 관리자 공개 시 표시) ================= */}
-      {(liveBannerOpen || isLiveController) && (
+      {/* ================= 0. TOP LIVE AWARDS BROADCAST BANNER (관리자가 공개한 live_banner_open=true 일 때만 표시) ================= */}
+      {liveBannerOpen && (
         <motion.div
           variants={homeItem}
           className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#2A0D1C] via-[#171426] to-[#0B2235] border-2 border-[#FF2E54]/55 p-4 sm:p-5 shadow-[0_16px_46px_rgba(255,46,84,0.28)]"
