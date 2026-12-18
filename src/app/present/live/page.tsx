@@ -342,6 +342,23 @@ function MobileReasonPopup({
     return out;
   }, [visibleCandidates]);
 
+  const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const latestSectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isTied || visibleCandidates.length <= 1) return;
+    const timer = setTimeout(() => {
+      const box = scrollBoxRef.current;
+      const target = latestSectionRef.current;
+      if (!box || !target) return;
+      const boxRect = box.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const nextTop = box.scrollTop + (targetRect.top - boxRect.top) - 10;
+      box.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [isTied, visibleCandidates.length]);
+
   const reasonFont =
     items.length <= 2
       ? "text-xl sm:text-2xl leading-[1.55]"
@@ -403,15 +420,19 @@ function MobileReasonPopup({
           </p>
         </div>
 
-        {/* Scrollable Reason Cards — Tied winners clearly grouped & revealed sequentially on the same screen! */}
-        <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-3.5">
+        {/* Scrollable Reason Cards — Tied winners clearly grouped & auto-scrolled on sequential reveal */}
+        <div
+          ref={scrollBoxRef}
+          className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-3.5"
+        >
           {items.length === 0 ? (
             <div className="py-12 text-center text-base font-bold text-zinc-400">
               작성된 이유가 없습니다 🫧
             </div>
           ) : isTied ? (
             <>
-              {visibleCandidates.map((cand) => {
+              {visibleCandidates.map((cand, cIdx) => {
+                const isLatest = cIdx === visibleCandidates.length - 1;
                 const memberAccent = getPalette(cand.card_theme).accent;
                 const candReasons = cand.reasons
                   .map((r) => r.trim())
@@ -419,6 +440,7 @@ function MobileReasonPopup({
                 return (
                   <motion.section
                     key={cand.name}
+                    ref={isLatest ? latestSectionRef : undefined}
                     initial={{ opacity: 0, y: 16, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{ type: "spring", stiffness: 250, damping: 22 }}
