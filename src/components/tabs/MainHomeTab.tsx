@@ -17,7 +17,6 @@ import {
   Lock,
   MessageCircle,
   MessageSquare,
-  Monitor,
   Radio,
   Send,
   Sparkles,
@@ -27,7 +26,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { ADMIN_NAME, ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
+import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
 import type { Variants } from "framer-motion";
 import type {
@@ -236,8 +235,6 @@ export function MainHomeTab({
   const canViewParticipation = MANITO_VIEWERS.includes(currentUser.name);
   const isLiveController =
     currentUser.is_admin || MANITO_VIEWERS.includes(currentUser.name);
-  const isKimMinjae =
-    currentUser.is_admin && currentUser.name === ADMIN_NAME;
   const [liveBannerOpen, setLiveBannerOpen] = useState(false);
   const [participation, setParticipation] = useState<ParticipationData | null>(null);
 
@@ -1310,10 +1307,10 @@ export function MainHomeTab({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <div className="pt-0.5">
               <Link
                 href="/present/live"
-                className="flex-1 min-w-[180px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm shadow-[0_8px_24px_rgba(255,46,84,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm shadow-[0_8px_24px_rgba(255,46,84,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
               >
                 <Radio className="w-4 h-4" />
                 <span>
@@ -1323,25 +1320,6 @@ export function MainHomeTab({
                 </span>
                 <ChevronRight className="w-4 h-4 stroke-[2.6]" />
               </Link>
-
-              {isLiveController && (
-                <Link
-                  href="/present/live?demo=1"
-                  className="py-3 px-3.5 rounded-2xl bg-[#FFD600]/18 border border-[#FFD600]/45 text-[#FFE875] font-black text-xs hover:bg-[#FFD600]/28 active:scale-[0.98] transition-all flex items-center justify-center gap-1 shrink-0"
-                >
-                  🧪 테스트
-                </Link>
-              )}
-
-              {isKimMinjae && (
-                <Link
-                  href="/present/v1"
-                  className="py-3 px-3.5 rounded-2xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/45 text-[#7CEBFF] font-black text-xs hover:bg-[#1EC8FF]/28 active:scale-[0.98] transition-all flex items-center justify-center gap-1 shrink-0"
-                >
-                  <Monitor className="w-3.5 h-3.5" />
-                  노트북 V1
-                </Link>
-              )}
             </div>
           </div>
         </motion.div>
