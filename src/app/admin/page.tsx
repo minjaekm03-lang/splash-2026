@@ -18,6 +18,7 @@ import {
   Monitor,
   Plus,
   Presentation,
+  Radio,
   RotateCcw,
   ShieldAlert,
   Shuffle,
@@ -800,6 +801,13 @@ export default function AdminPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/present/live"
+                className="px-5 py-3 rounded-full bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(255,46,84,0.4)] hover:brightness-110 transition-all"
+              >
+                <Radio className="w-4 h-4" />
+                모바일 라이브 연동
+              </Link>
               <Link
                 href="/present/v1"
                 className="px-5 py-3 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(30,200,255,0.4)] hover:brightness-110 transition-all"

@@ -24,6 +24,10 @@ import {
   parseStandingsSummaries,
   type StandingsSummaryMeta,
 } from "./standingsSummaries";
+import {
+  DEFAULT_LIVE_STAGE_STATE,
+  type LiveStageState,
+} from "./presentFlow";
 import type {
   AdminNotice,
   AppSettings,
@@ -322,6 +326,7 @@ const MINIGAME_TITLE = "__MINIGAME_DATA__";
 const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
+const LIVE_STAGE_TITLE = "__LIVE_STAGE_STATE__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
@@ -361,6 +366,10 @@ function isStandingsSummariesRow(raw: { title?: string | null }): boolean {
   return raw.title === STANDINGS_SUMMARIES_TITLE;
 }
 
+function isLiveStageRow(raw: { title?: string | null }): boolean {
+  return raw.title === LIVE_STAGE_TITLE;
+}
+
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
   return (
     isBucketRow(raw) ||
@@ -371,7 +380,8 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isCastingMetaRow(raw) ||
     isAdminNoticesRow(raw) ||
     isBugReportsRow(raw) ||
-    isStandingsSummariesRow(raw)
+    isStandingsSummariesRow(raw) ||
+    isLiveStageRow(raw)
   );
 }
 
@@ -1211,6 +1221,143 @@ export const db = {
     }
     writeLocalStore(store);
     return parseStandingsSummaries(serialized);
+  },
+
+  // ---------------- LIVE STAGE SYNC STATE (실시간 모바일 발표 동기화) ----------------
+  async getLiveStageState(): Promise<LiveStageState> {
+    const parse = (raw?: string | null): LiveStageState => {
+      if (!raw) return { ...DEFAULT_LIVE_STAGE_STATE };
+      try {
+        const parsed = JSON.parse(raw) as Partial<LiveStageState>;
+        return {
+          isLive: Boolean(parsed.isLive),
+          slideIndex:
+            typeof parsed.slideIndex === "number" &&
+            Number.isFinite(parsed.slideIndex)
+              ? Math.trunc(parsed.slideIndex)
+              : -1,
+          stepIndex:
+            typeof parsed.stepIndex === "number" &&
+            Number.isFinite(parsed.stepIndex) &&
+            parsed.stepIndex >= 0
+              ? Math.trunc(parsed.stepIndex)
+              : 0,
+          zoomedCastingKey:
+            typeof parsed.zoomedCastingKey === "string" &&
+            parsed.zoomedCastingKey.trim()
+              ? parsed.zoomedCastingKey.trim().slice(0, 120)
+              : null,
+          confettiSeq:
+            typeof parsed.confettiSeq === "number" &&
+            Number.isFinite(parsed.confettiSeq) &&
+            parsed.confettiSeq >= 0
+              ? Math.trunc(parsed.confettiSeq)
+              : 0,
+          updatedAt:
+            typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+          updatedBy:
+            typeof parsed.updatedBy === "string" ? parsed.updatedBy : "",
+        };
+      } catch {
+        return { ...DEFAULT_LIVE_STAGE_STATE };
+      }
+    };
+
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", LIVE_STAGE_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parse((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isLiveStageRow(p));
+    return parse(row?.content);
+  },
+
+  async updateLiveStageState(
+    controllerUserId: string,
+    controllerName: string,
+    patch: Partial<LiveStageState>
+  ): Promise<LiveStageState> {
+    const current = await this.getLiveStageState();
+    const now = new Date().toISOString();
+    const next: LiveStageState = {
+      isLive:
+        typeof patch.isLive === "boolean" ? patch.isLive : current.isLive,
+      slideIndex:
+        typeof patch.slideIndex === "number" && Number.isFinite(patch.slideIndex)
+          ? Math.trunc(patch.slideIndex)
+          : current.slideIndex,
+      stepIndex:
+        typeof patch.stepIndex === "number" &&
+        Number.isFinite(patch.stepIndex) &&
+        patch.stepIndex >= 0
+          ? Math.trunc(patch.stepIndex)
+          : current.stepIndex,
+      zoomedCastingKey:
+        patch.zoomedCastingKey !== undefined
+          ? typeof patch.zoomedCastingKey === "string" &&
+            patch.zoomedCastingKey.trim()
+            ? patch.zoomedCastingKey.trim().slice(0, 120)
+            : null
+          : current.zoomedCastingKey,
+      confettiSeq:
+        typeof patch.confettiSeq === "number" &&
+        Number.isFinite(patch.confettiSeq) &&
+        patch.confettiSeq >= 0
+          ? Math.trunc(patch.confettiSeq)
+          : current.confettiSeq,
+      updatedAt: now,
+      updatedBy: controllerName,
+    };
+    const serialized = JSON.stringify(next);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", LIVE_STAGE_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: controllerUserId,
+          author_nickname: "관리자",
+          author_emoji: "📡",
+          title: LIVE_STAGE_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return next;
+    }
+
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => isLiveStageRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      store.posts.push({
+        id: crypto.randomUUID(),
+        author_id: controllerUserId,
+        author_nickname: "관리자",
+        author_emoji: "📡",
+        title: LIVE_STAGE_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: now,
+      });
+    }
+    writeLocalStore(store);
+    return next;
   },
 
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------

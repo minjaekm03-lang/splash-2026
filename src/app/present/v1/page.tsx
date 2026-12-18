@@ -19,41 +19,16 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { ALLOWED_MEMBERS, getPalette, isCastingQuestion } from "@/lib/constants";
+import { ALLOWED_MEMBERS, getPalette } from "@/lib/constants";
 import { computeOverallStandings, type OverallStanding } from "@/lib/overallStandings";
+import {
+  STEP_SHORT_LABEL,
+  getNextActionLabel,
+  getRevealedPlacesForStep,
+  getStepsForSlide,
+  type StepSpec,
+} from "@/lib/presentFlow";
 import type { CastingCard, QuestionResult, RankedCandidate } from "@/lib/types";
-
-type StepKind =
-  | "question"
-  | "podium"
-  | "reason-1"
-  | "reason-2"
-  | "reason-3"
-  | "others"
-  | "casting-board"
-  | "free-wall"
-  | "final-intro"
-  | "final-podium"
-  | "final-board";
-
-interface StepSpec {
-  kind: StepKind;
-  label: string;
-}
-
-const STEP_SHORT_LABEL: Record<StepKind, string> = {
-  question: "문항",
-  podium: "시상대",
-  "reason-1": "1등 이유",
-  "reason-2": "2등 이유",
-  "reason-3": "3등 이유",
-  others: "기타 등수·의견",
-  "casting-board": "캐스팅 보드",
-  "free-wall": "자유 메시지",
-  "final-intro": "최종 안내",
-  "final-podium": "최종 시상대",
-  "final-board": "전체 순위표",
-};
 
 const MEDAL_EMOJI: Record<1 | 2 | 3, string> = {
   1: "🥇",
@@ -151,93 +126,6 @@ function safeImageUrl(url: string): string {
   return "";
 }
 
-function getStepsForSlide(
-  slideIndex: number,
-  results: QuestionResult[]
-): StepSpec[] {
-  if (slideIndex < 0) return [];
-  if (slideIndex === results.length) {
-    return [
-      { kind: "final-intro", label: "최종 안내" },
-      { kind: "final-podium", label: "최종 시상대" },
-      { kind: "final-board", label: "전체 순위표" },
-    ];
-  }
-  const result = results[slideIndex];
-  if (!result) return [];
-
-  if (result.question.question_type === "free") {
-    return [
-      { kind: "question", label: "문항" },
-      { kind: "free-wall", label: "자유 메시지" },
-    ];
-  }
-  if (isCastingQuestion(result.question)) {
-    return [
-      { kind: "question", label: "문항" },
-      { kind: "casting-board", label: "캐스팅 보드" },
-    ];
-  }
-
-  const steps: StepSpec[] = [
-    { kind: "question", label: "문항" },
-    { kind: "podium", label: "시상대" },
-  ];
-
-  const has1 = result.rankings.some((r) => r.rank === 1);
-  const has2 = result.rankings.some((r) => r.rank === 2);
-  const has3 = result.rankings.some((r) => r.rank === 3);
-  const hasRest = result.rankings.some((r) => r.rank > 3);
-
-  if (has1) steps.push({ kind: "reason-1", label: "1등 이유" });
-  if (has2) steps.push({ kind: "reason-2", label: "2등 이유" });
-  if (has3) steps.push({ kind: "reason-3", label: "3등 이유" });
-  if (hasRest) steps.push({ kind: "others", label: "기타 등수·의견" });
-
-  return steps;
-}
-
-function getNextActionLabel(
-  slideIndex: number,
-  stepIndex: number,
-  steps: StepSpec[],
-  totalQuestions: number
-): string {
-  if (slideIndex === -1) return "시상식 시작하기";
-  const nextStep = steps[stepIndex + 1];
-  if (nextStep) {
-    switch (nextStep.kind) {
-      case "podium":
-        return "시상대 공개 🏆";
-      case "reason-1":
-        return "1등 이유 팝업 🥇";
-      case "reason-2":
-        return "2등 이유 팝업 🥈";
-      case "reason-3":
-        return "3등 이유 팝업 🥉";
-      case "others":
-        return "기타 등수·의견 전체 보기";
-      case "casting-board":
-        return "캐스팅 보드 공개 🎬";
-      case "free-wall":
-        return "자유 메시지 공개 💬";
-      case "final-podium":
-        return "최종 1·2·3위 공개 🏆";
-      case "final-board":
-        return "전체 메달 순위표 보기";
-      default:
-        return "다음으로";
-    }
-  }
-  if (slideIndex < totalQuestions - 1) {
-    return `다음 문항 (Q${slideIndex + 2})`;
-  }
-  if (slideIndex === totalQuestions - 1) {
-    return "종합 최종 순위 🏆";
-  }
-  return "피날레 폭죽 터뜨리기 🎉";
-}
-
 function getReasonGridLayout(count: number) {
   if (count <= 1) {
     return {
@@ -315,16 +203,19 @@ function WidescreenPodiumColumn({
   names,
   primaryMetric,
   secondaryMetric,
+  revealed,
   animateRise,
 }: {
   place: 1 | 2 | 3;
   names: string[];
   primaryMetric: string;
   secondaryMetric?: string;
+  revealed: boolean;
   animateRise: boolean;
 }) {
   const t = PLACE_THEME[place];
   const hasMembers = names.length > 0;
+  const showWinner = revealed && hasMembers;
   const isTied = names.length > 1;
 
   const nameSize =
@@ -340,8 +231,9 @@ function WidescreenPodiumColumn({
 
   return (
     <div className="flex flex-col items-center justify-end min-w-0 w-full h-full">
-      {hasMembers ? (
+      {showWinner ? (
         <motion.div
+          key={`col-${place}-revealed`}
           initial={
             animateRise
               ? { opacity: 0, y: 80, scale: 0.88 }
@@ -351,9 +243,8 @@ function WidescreenPodiumColumn({
           transition={
             animateRise
               ? {
-                  delay: t.delay,
                   type: "spring",
-                  stiffness: place === 1 ? 150 : 175,
+                  stiffness: place === 1 ? 155 : 185,
                   damping: place === 1 ? 15 : 18,
                 }
               : { duration: 0 }
@@ -372,7 +263,7 @@ function WidescreenPodiumColumn({
                 animate={{ rotate: 0, scale: 1, opacity: 1 }}
                 transition={
                   animateRise
-                    ? { delay: t.delay + 0.16, type: "spring", stiffness: 240 }
+                    ? { delay: 0.14, type: "spring", stiffness: 240 }
                     : { duration: 0 }
                 }
                 className="flex justify-center mb-2.5"
@@ -453,19 +344,24 @@ function WidescreenPodiumColumn({
           </div>
         </motion.div>
       ) : (
-        <div className="w-full flex flex-col items-center opacity-40">
+        <div
+          key={`col-${place}-hidden`}
+          className={`w-full flex flex-col items-center ${
+            revealed && !hasMembers ? "opacity-35" : "opacity-80"
+          }`}
+        >
           <div className="mb-4 text-center">
-            <span className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white/[0.04] border border-white/10 font-display text-2xl font-black text-zinc-500">
-              —
+            <span className="inline-flex items-center justify-center w-14 h-14 xl:w-16 xl:h-16 rounded-full bg-white/[0.06] border border-white/15 font-display text-2xl xl:text-3xl font-black text-zinc-400">
+              {revealed ? "—" : "?"}
             </span>
           </div>
           <div
-            className={`w-full ${t.blockHeight} rounded-t-[30px] xl:rounded-t-[36px] bg-white/[0.03] border-t border-x border-white/10 flex flex-col items-center justify-center`}
+            className={`w-full ${t.blockHeight} rounded-t-[30px] xl:rounded-t-[36px] bg-gradient-to-b from-white/[0.07] to-white/[0.02] border-t border-x border-white/12 flex flex-col items-center justify-center`}
           >
-            <span className="font-poster text-5xl xl:text-6xl font-extrabold text-white/15">
+            <span className="font-poster text-5xl xl:text-6xl font-extrabold text-white/18">
               {place}
             </span>
-            <span className="mt-2 font-display text-xs xl:text-sm font-black tracking-[0.22em] uppercase text-white/20">
+            <span className="mt-2 font-display text-xs xl:text-sm font-black tracking-[0.22em] uppercase text-white/25">
               {t.label}
             </span>
           </div>
@@ -713,18 +609,21 @@ export default function PresentLaptopV1Page() {
     [results]
   );
 
-  // Sync confetti with 1st-place podium rise!
+  // Fire confetti right when 1st place is revealed!
   useEffect(() => {
     if (confettiTimerRef.current) {
       clearTimeout(confettiTimerRef.current);
       confettiTimerRef.current = null;
     }
     if (!authorized || !activeStep) return;
-    if (activeStep.kind === "podium" || activeStep.kind === "final-podium") {
-      const isGrand = activeStep.kind === "final-podium";
+    if (
+      activeStep.kind === "podium-1" ||
+      activeStep.kind === "final-podium-1"
+    ) {
+      const isGrand = activeStep.kind === "final-podium-1";
       confettiTimerRef.current = setTimeout(() => {
         fireCelebration(isGrand);
-      }, 1150);
+      }, 180);
     }
     return () => {
       if (confettiTimerRef.current) {
@@ -882,11 +781,20 @@ export default function PresentLaptopV1Page() {
     results.length
   );
 
+  const revealedPlaces = getRevealedPlacesForStep(activeStep?.kind);
+
   const showPodiumUnderPopup =
-    activeStep?.kind === "podium" ||
-    activeStep?.kind === "reason-1" ||
+    activeStep?.kind === "podium-3" ||
+    activeStep?.kind === "reason-3" ||
+    activeStep?.kind === "podium-2" ||
     activeStep?.kind === "reason-2" ||
-    activeStep?.kind === "reason-3";
+    activeStep?.kind === "podium-1" ||
+    activeStep?.kind === "reason-1";
+
+  const showFinalPodium =
+    activeStep?.kind === "final-podium-3" ||
+    activeStep?.kind === "final-podium-2" ||
+    activeStep?.kind === "final-podium-1";
 
   const castingCards: CastingCard[] = currentResult?.castingCards ?? [];
   const freeMessages = currentResult
@@ -1133,7 +1041,7 @@ export default function PresentLaptopV1Page() {
               </span>
             </div>
 
-            {/* Full-Height Olympic Podium (2nd · 1st · 3rd) */}
+            {/* Full-Height Olympic Podium (2nd · 1st · 3rd) — 3rd -> 2nd -> 1st suspense! */}
             <div className="flex-1 min-h-0 flex items-end justify-center pt-4">
               <div className="w-full max-w-[1440px] h-full grid grid-cols-3 items-end gap-6 xl:gap-10">
                 <WidescreenPodiumColumn
@@ -1145,7 +1053,8 @@ export default function PresentLaptopV1Page() {
                   secondaryMetric={
                     secondGroup[0] ? `(${secondGroup[0].percentage}%)` : undefined
                   }
-                  animateRise={activeStep?.kind === "podium"}
+                  revealed={revealedPlaces.show2}
+                  animateRise={revealedPlaces.justRevealed === 2}
                 />
                 <WidescreenPodiumColumn
                   place={1}
@@ -1156,7 +1065,8 @@ export default function PresentLaptopV1Page() {
                   secondaryMetric={
                     firstGroup[0] ? `(${firstGroup[0].percentage}%)` : undefined
                   }
-                  animateRise={activeStep?.kind === "podium"}
+                  revealed={revealedPlaces.show1}
+                  animateRise={revealedPlaces.justRevealed === 1}
                 />
                 <WidescreenPodiumColumn
                   place={3}
@@ -1167,7 +1077,8 @@ export default function PresentLaptopV1Page() {
                   secondaryMetric={
                     thirdGroup[0] ? `(${thirdGroup[0].percentage}%)` : undefined
                   }
-                  animateRise={activeStep?.kind === "podium"}
+                  revealed={revealedPlaces.show3}
+                  animateRise={revealedPlaces.justRevealed === 3}
                 />
               </div>
             </div>
@@ -1553,8 +1464,8 @@ export default function PresentLaptopV1Page() {
           </motion.div>
         )}
 
-        {/* ---------- 7. FINAL STANDINGS PODIUM ---------- */}
-        {isFinalSlide && activeStep?.kind === "final-podium" && (
+        {/* ---------- 7. FINAL STANDINGS PODIUM (3rd -> 2nd -> 1st) ---------- */}
+        {isFinalSlide && showFinalPodium && (
           <div
             key="final-podium-stage"
             className="flex-1 min-h-0 flex flex-col px-8 xl:px-14 pt-4 pb-0"
@@ -1586,7 +1497,8 @@ export default function PresentLaptopV1Page() {
                       ? `🥇${finalSecond[0].gold} · 🥈${finalSecond[0].silver} · 🥉${finalSecond[0].bronze}`
                       : undefined
                   }
-                  animateRise={true}
+                  revealed={revealedPlaces.show2}
+                  animateRise={revealedPlaces.justRevealed === 2}
                 />
                 <WidescreenPodiumColumn
                   place={1}
@@ -1599,7 +1511,8 @@ export default function PresentLaptopV1Page() {
                       ? `🥇${finalFirst[0].gold} · 🥈${finalFirst[0].silver} · 🥉${finalFirst[0].bronze}`
                       : undefined
                   }
-                  animateRise={true}
+                  revealed={revealedPlaces.show1}
+                  animateRise={revealedPlaces.justRevealed === 1}
                 />
                 <WidescreenPodiumColumn
                   place={3}
@@ -1612,7 +1525,8 @@ export default function PresentLaptopV1Page() {
                       ? `🥇${finalThird[0].gold} · 🥈${finalThird[0].silver} · 🥉${finalThird[0].bronze}`
                       : undefined
                   }
-                  animateRise={true}
+                  revealed={revealedPlaces.show3}
+                  animateRise={revealedPlaces.justRevealed === 3}
                 />
               </div>
             </div>
