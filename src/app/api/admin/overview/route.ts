@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { ADMIN_NAME, ALLOWED_MEMBERS, TEST_MEMBER_NAME } from "@/lib/constants";
 import { db, isSupabaseConfigured } from "@/lib/db";
+import { canResetMemberPins } from "@/lib/permissions";
 
 
 export async function GET() {
@@ -70,6 +71,8 @@ export async function GET() {
     return NextResponse.json({
       settings,
       storageMode: isSupabaseConfigured() ? "supabase" : "local",
+      // 화면이 버튼을 그릴지 말지도 서버 판단을 그대로 따른다 (PIN 초기화 = 김민재 전용)
+      canResetPin: canResetMemberPins(currentUser),
       stats: {
         totalMembers: ALLOWED_MEMBERS.length,
         registeredCount: memberUsers.length,

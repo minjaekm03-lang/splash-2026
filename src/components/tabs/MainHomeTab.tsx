@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   Bug,
+  CheckCircle2,
   ChevronRight,
   Eye,
   EyeOff,
@@ -19,6 +20,7 @@ import {
   Sparkles,
   StickyNote,
   Trophy,
+  UserCheck,
   Waves,
   X,
 } from "lucide-react";
@@ -92,6 +94,21 @@ function HomeStatsSkeleton() {
       </div>
     </div>
   );
+}
+
+/** 홈 `참여 현황` 카드의 한 줄 — 모임원 한 명의 세 가지 참여 여부 */
+interface ParticipationRow {
+  name: string;
+  registered: boolean;
+  profile: boolean;
+  rolling: boolean;
+  voted: boolean;
+}
+
+interface ParticipationData {
+  members: ParticipationRow[];
+  total_questions: number;
+  totals: { members: number; profile: number; rolling: number; voted: number };
 }
 
 interface MainHomeTabProps {
@@ -176,6 +193,10 @@ export function MainHomeTab({
   const [bucketCount, setBucketCount] = useState<number>(0);
   const [suggestionCount, setSuggestionCount] = useState<number>(0);
 
+  // 운영진(김민재·원지영) 홈에만 보이는 참여 현황 카드 — 누가 프로필·롤페·투표를 했는지
+  const canViewParticipation = MANITO_VIEWERS.includes(currentUser.name);
+  const [participation, setParticipation] = useState<ParticipationData | null>(null);
+
   // 첫 로딩이 끝나기 전에는 카드 그리드를 그리지 않는다 (어워즈·롤페가 위에 있다가
   // 응답과 함께 자리를 옮기는 "슈슉" 깜빡임 방지)
   const [initialLoaded, setInitialLoaded] = useState(false);
@@ -204,7 +225,13 @@ export function MainHomeTab({
       fetch("/api/suggestions", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData]) => {
+      // 참여 현황은 운영진(김민재·원지영)에게만 묻는다 — 다른 모임원은 API 자체가 403
+      canViewParticipation
+        ? fetch("/api/participation", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]).then(([mData, memData, voteData, rollData, bucketData, suggestData, partData]) => {
       // 이 사이에 더 새로운 요청이 시작됐으면 이 응답은 버린다
       if (gen !== loadGenRef.current) return;
 
@@ -267,9 +294,13 @@ export function MainHomeTab({
         setSuggestionCount(suggestData.items.length || 0);
       }
 
+      if (partData?.members) {
+        setParticipation(partData as ParticipationData);
+      }
+
       setInitialLoaded(true);
     });
-  }, [currentUser.name]);
+  }, [currentUser.name, canViewParticipation]);
 
   // 홈에 처음 들어올 때, 그리고 다른 탭에서 홈으로 돌아올 때마다 최신값으로 조용히
   // 갱신한다. 이미 화면에 있는 값은 null로 되돌리지 않아 문구·카드 순서가 그대로 유지된다.
@@ -620,6 +651,125 @@ export function MainHomeTab({
     </motion.button>
   );
 
+  // 운영진(김민재·원지영) 홈에만 — 누가 프로필·롤링페이퍼·투표를 했는지 한눈에
+  const participationCard = participation ? (
+    <motion.div
+      variants={homeItem}
+      data-testid="participation-card"
+      className="rounded-[24px] border border-[#1EC8FF]/25 bg-gradient-to-br from-[#1EC8FF]/10 via-white/[0.02] to-[#14141C] p-4"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/40 flex items-center justify-center text-[#1EC8FF] shrink-0">
+            <UserCheck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-black text-white leading-tight">
+              참여 현황
+            </p>
+            <p className="text-[11px] font-semibold text-zinc-400 leading-tight mt-0.5">
+              누가 프로필·롤링페이퍼·투표를 했는지
+            </p>
+          </div>
+        </div>
+        <span className="px-2 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-zinc-400 text-[10px] font-black shrink-0 whitespace-nowrap">
+          운영진
+        </span>
+      </div>
+
+      {/* 상단 요약 — 프로필 / 롤링페이퍼 / 투표 완료 인원 */}
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
+        {[
+          {
+            label: "프로필",
+            done: participation.totals.profile,
+            cls: "border-[#00E5FF]/30 bg-[#00E5FF]/12 text-[#7CEEFF]",
+          },
+          {
+            label: "롤링페이퍼",
+            done: participation.totals.rolling,
+            cls: "border-[#A78BFA]/30 bg-[#A78BFA]/12 text-[#C4B5FD]",
+          },
+          {
+            label: "투표 완료",
+            done: participation.totals.voted,
+            cls: "border-[#FFD600]/30 bg-[#FFD600]/12 text-[#FFE875]",
+          },
+        ].map((s) => (
+          <div
+            key={s.label}
+            className={`rounded-xl border px-1.5 py-1.5 text-center ${s.cls}`}
+          >
+            <p className="text-[9.5px] font-extrabold opacity-80 truncate">
+              {s.label}
+            </p>
+            <p className="text-[14px] font-black leading-tight mt-0.5">
+              {s.done}
+              <span className="text-[10px] font-bold opacity-60">
+                /{participation.totals.members}
+              </span>
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* 모임원별 했는지/안 했는지 */}
+      <div className="mt-3 rounded-2xl overflow-hidden border border-white/[0.08]">
+        <div className="grid grid-cols-[1fr_46px_46px_46px] items-center bg-white/[0.06] px-3 py-1.5">
+          <span className="text-[10px] font-black text-zinc-500">모임원</span>
+          <span className="text-[10px] font-black text-zinc-400 text-center">
+            프로필
+          </span>
+          <span className="text-[10px] font-black text-zinc-400 text-center">
+            롤페
+          </span>
+          <span className="text-[10px] font-black text-zinc-400 text-center">
+            투표
+          </span>
+        </div>
+        {participation.members.map((m) => (
+          <div
+            key={m.name}
+            role="group"
+            aria-label={`${m.name}: 프로필 ${m.profile ? "완료" : "안 함"}, 롤링페이퍼 ${m.rolling ? "참여" : "안 함"}, 투표 ${m.voted ? "완료" : "안 함"}`}
+            className={`grid grid-cols-[1fr_46px_46px_46px] items-center px-3 py-1.5 border-t border-white/[0.06] ${
+              m.name === currentUser.name ? "bg-[#1EC8FF]/[0.08]" : ""
+            }`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0 pr-1">
+              <span
+                className={`text-[13px] font-extrabold truncate ${
+                  m.name === currentUser.name ? "text-[#7CEEFF]" : "text-white"
+                }`}
+              >
+                {m.name}
+              </span>
+              {!m.registered && (
+                <span className="shrink-0 text-[9px] font-black text-zinc-500 px-1 py-px rounded bg-white/[0.07]">
+                  미가입
+                </span>
+              )}
+            </span>
+            {[m.profile, m.rolling, m.voted].map((done, i) => (
+              <span key={i} className="flex items-center justify-center">
+                {done ? (
+                  <CheckCircle2 className="w-[15px] h-[15px] text-[#1EC8FF]" />
+                ) : (
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-600" />
+                )}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <p className="mt-2 text-[10px] font-semibold text-zinc-500 leading-relaxed">
+        롤페 = 모임원에게 한 장이라도 씀 · 투표 = {participation.total_questions}
+        문항 모두 완료
+      </p>
+    </motion.div>
+  ) : null;
+
   return (
     <motion.div
       className="space-y-4 pb-8"
@@ -895,6 +1045,9 @@ export function MainHomeTab({
             </div>
           </motion.div>
         )}
+
+        {/* ================= 2-B. 운영진 참여 현황 (김민재·원지영 홈에만) ================= */}
+        {canViewParticipation && participationCard}
 
         {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
         <div className="grid grid-cols-2 gap-3">

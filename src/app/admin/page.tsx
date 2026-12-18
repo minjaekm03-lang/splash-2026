@@ -55,6 +55,8 @@ interface AdminPostItem {
 interface AdminOverview {
   settings: AppSettings;
   storageMode: "supabase" | "local";
+  /** PIN 초기화 버튼을 그릴지 — 서버가 김민재 본인 계정으로 판단해 내려 준다 */
+  canResetPin: boolean;
   stats: {
     totalMembers: number;
     registeredCount: number;
@@ -416,7 +418,7 @@ export default function AdminPage() {
   };
 
   const handleResetPin = async (member: AdminMemberStatus) => {
-    if (!member.userId) return;
+    if (!member.userId || !data?.canResetPin) return;
     const customPin = window.prompt(
       `${member.name}님의 임시 비밀번호(숫자 4자리)를 입력하세요.\n그냥 확인을 누르면 '0000'으로 초기화되며, 다음 로그인 시 본인이 새 비밀번호를 재설정하게 됩니다.`,
       "0000"
@@ -682,7 +684,7 @@ export default function AdminPage() {
     );
   }
 
-  const { settings, stats, memberStatuses, questions, posts, storageMode } = data;
+  const { settings, stats, memberStatuses, questions, posts, storageMode, canResetPin } = data;
 
   // 투표 완료 = 질문이 있고 모든 질문에 답한 사람 / 미완료 = 나머지(미가입 포함)
   const isFullyVoted = (m: AdminMemberStatus) =>
@@ -1561,7 +1563,7 @@ export default function AdminPage() {
                     롤링페이퍼 {m.rolling_written}/{m.total_rolling_targets}
                   </span>
 
-                  {m.registered && (
+                  {m.registered && canResetPin && (
                     <button
                       type="button"
                       disabled={busy}

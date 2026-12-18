@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, hashResetPin } from "@/lib/auth";
-import { ADMIN_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { canResetMemberPins } from "@/lib/permissions";
 
 export async function POST(req: Request) {
   try {
@@ -10,10 +10,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
     }
 
+    // PIN 초기화는 김민재 님 본인 계정만 — 원지영 님·다른 모임원·테스트 계정은 403.
     const admin = await db.getUserById(session.userId);
-    if (!admin || !admin.is_admin || admin.name !== ADMIN_NAME) {
+    if (!canResetMemberPins(admin)) {
       return NextResponse.json(
-        { error: "관리자(김민재)만 비밀번호를 초기화할 수 있습니다." },
+        { error: "PIN 초기화는 김민재 계정만 할 수 있습니다." },
         { status: 403 }
       );
     }
