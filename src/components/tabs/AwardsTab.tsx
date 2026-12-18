@@ -8,15 +8,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
-  Monitor,
   PartyPopper,
   Presentation,
-  Radio,
   Sparkles,
   Trophy,
 } from "lucide-react";
 import {
-  ADMIN_NAME,
   ALLOWED_MEMBERS,
   MANITO_VIEWERS,
   getMemberThemeIndex,
@@ -356,35 +353,15 @@ export function AwardsTab({ currentUser }: AwardsTabProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {MANITO_VIEWERS.includes(currentUser.name) && (
-            <Link
-              href="/present/live"
-              className="px-3 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white text-[11px] sm:text-xs font-black flex items-center gap-1 shadow-[0_6px_22px_rgba(255,46,84,0.38)] hover:brightness-110 active:scale-95 transition-all shrink-0 whitespace-nowrap"
-            >
-              <Radio className="w-3.5 h-3.5 shrink-0" />
-              라이브
-            </Link>
-          )}
-          {currentUser.is_admin && currentUser.name === ADMIN_NAME && (
-            <Link
-              href="/present/v1"
-              className="px-3 py-2.5 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black text-[11px] sm:text-xs font-black flex items-center gap-1 shadow-[0_6px_22px_rgba(30,200,255,0.38)] hover:brightness-110 active:scale-95 transition-all shrink-0 whitespace-nowrap"
-            >
-              <Monitor className="w-3.5 h-3.5 shrink-0" />
-              V1
-            </Link>
-          )}
-          {MANITO_VIEWERS.includes(currentUser.name) && (
-            <Link
-              href="/present"
-              className="px-3 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] via-[#C026D3] to-[#7B61FF] text-white text-[11px] sm:text-xs font-black flex items-center gap-1 shadow-[0_6px_22px_rgba(255,46,147,0.38)] hover:brightness-110 active:scale-95 transition-all shrink-0 whitespace-nowrap border border-white/20"
-            >
-              <Presentation className="w-3.5 h-3.5 shrink-0" />
-              발표
-            </Link>
-          )}
-        </div>
+        {MANITO_VIEWERS.includes(currentUser.name) && (
+          <Link
+            href="/present"
+            className="px-3.5 py-2.5 rounded-full bg-gradient-to-r from-[#FF2E93] via-[#C026D3] to-[#7B61FF] text-white text-[11px] sm:text-xs font-black flex items-center gap-1.5 shadow-[0_6px_22px_rgba(255,46,147,0.38)] hover:brightness-110 active:scale-95 transition-all shrink-0 whitespace-nowrap border border-white/20"
+          >
+            <Presentation className="w-3.5 h-3.5 shrink-0" />
+            발표 화면
+          </Link>
+        )}
       </div>
 
       {/* ================= SUB-TAB 1: VOTING STORY FLOW ================= */}
