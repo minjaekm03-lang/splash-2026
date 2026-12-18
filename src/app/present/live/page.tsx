@@ -1063,11 +1063,10 @@ export default function PresentMobileLivePage() {
           animate={heartPulse ? { scale: [1, 1.24, 1] } : undefined}
           transition={{ duration: 0.24 }}
           onClick={handleTapHeart}
-          className="relative h-11 px-3.5 rounded-full bg-gradient-to-br from-[#FF2E69] to-[#FF5B8A] text-white font-black text-xs flex items-center gap-1.5 shrink-0 shadow-[0_6px_22px_rgba(255,46,105,0.5)]"
+          className="relative w-11 h-11 rounded-full bg-gradient-to-br from-[#FF2E69] to-[#FF5B8A] text-white flex items-center justify-center shrink-0 shadow-[0_6px_22px_rgba(255,46,105,0.5)]"
           aria-label="하트 보내기"
         >
-          <Heart className="w-4 h-4 fill-white" />
-          <span className="tabular-nums">{heartCount}</span>
+          <Heart className="w-5 h-5 fill-white" />
         </motion.button>
       </div>
     </form>
@@ -2290,11 +2289,10 @@ export default function PresentMobileLivePage() {
               animate={heartPulse ? { scale: [1, 1.24, 1] } : undefined}
               transition={{ duration: 0.24 }}
               onClick={handleTapHeart}
-              className="h-11 px-3 rounded-full bg-gradient-to-br from-[#FF2E69] to-[#FF5B8A] text-white font-black text-xs flex items-center gap-1 shrink-0 shadow-[0_6px_22px_rgba(255,46,105,0.5)]"
+              className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FF2E69] to-[#FF5B8A] text-white flex items-center justify-center shrink-0 shadow-[0_6px_22px_rgba(255,46,105,0.5)]"
               aria-label="하트 보내기"
             >
-              <Heart className="w-4 h-4 fill-white" />
-              <span className="tabular-nums">{heartCount}</span>
+              <Heart className="w-5 h-5 fill-white" />
             </motion.button>
           </div>
         </footer>
