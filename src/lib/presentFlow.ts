@@ -11,7 +11,9 @@ export type StepKind =
   | "podium-1"
   | "reason-1"
   | "others"
+  | "casting-item"
   | "casting-board"
+  | "free-item"
   | "free-wall"
   | "final-intro"
   | "final-podium-3"
@@ -22,6 +24,9 @@ export type StepKind =
 export interface StepSpec {
   kind: StepKind;
   label: string;
+  /** casting-item / free-item 에서 현재 몇 번째 카드인지 (0-based) */
+  itemIndex?: number;
+  totalItems?: number;
 }
 
 export interface LiveStageState {
@@ -53,8 +58,10 @@ export const STEP_SHORT_LABEL: Record<StepKind, string> = {
   "podium-1": "1등",
   "reason-1": "1등 이유",
   others: "기타",
-  "casting-board": "캐스팅",
-  "free-wall": "메시지",
+  "casting-item": "캐스팅",
+  "casting-board": "전체 캐스팅",
+  "free-item": "메시지",
+  "free-wall": "전체 메시지",
   "final-intro": "최종 안내",
   "final-podium-3": "최종 3위",
   "final-podium-2": "최종 2위",
@@ -63,8 +70,28 @@ export const STEP_SHORT_LABEL: Record<StepKind, string> = {
 };
 
 /**
- * 3등 발표 → 3등 이유 → 2등 발표 → 2등 이유 → 1등 발표(+폭죽) → 1등 이유 → 기타 등수·의견
- * 빈 순위(예: 공동 1위로 2위가 없는 경우)는 자동으로 건너뛴다.
+ * 자유 메시지 순서를 모든 기기에서 동일하게 섞기 위한 결정적 해시 셔플.
+ * (모든 폰이 같은 순서로 하나씩 넘어가야 하므로 Math.random 대신 내용 기반 해시 사용)
+ */
+export function shuffleFreeMessages(items: string[]): string[] {
+  return items
+    .map((text, idx) => {
+      let hash = 2166136261 ^ idx;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return { text, key: hash >>> 0 };
+    })
+    .sort((a, b) => a.key - b.key)
+    .map((x) => x.text);
+}
+
+/**
+ * - 일반 문항: 문항 → 3등 → 3등 이유 → 2등 → 2등 이유 → 1등(+폭죽) → 1등 이유 → 기타
+ * - Q7 캐스팅: 문항 → 1장씩 공개(0..N-1) → 전체 모아보기
+ * - Q12 자유 메시지: 문항 → 1개씩 공개(0..N-1) → 전체 모아보기
+ * - FINAL: 최종 안내 → 최종 3위 → 최종 2위 → 최종 1위(+폭죽) → 전체 순위표
  */
 export function getStepsForSlide(
   slideIndex: number,
@@ -89,17 +116,33 @@ export function getStepsForSlide(
   if (!result) return [];
 
   if (result.question.question_type === "free") {
-    return [
-      { kind: "question", label: "문항" },
-      { kind: "free-wall", label: "자유 메시지" },
-    ];
+    const total = result.freeResponses.length;
+    const steps: StepSpec[] = [{ kind: "question", label: "문항" }];
+    for (let i = 0; i < total; i++) {
+      steps.push({
+        kind: "free-item",
+        label: `메시지 ${i + 1}/${total}`,
+        itemIndex: i,
+        totalItems: total,
+      });
+    }
+    steps.push({ kind: "free-wall", label: "전체 메시지" });
+    return steps;
   }
 
   if (isCastingQuestion(result.question)) {
-    return [
-      { kind: "question", label: "문항" },
-      { kind: "casting-board", label: "캐스팅 보드" },
-    ];
+    const total = result.castingCards?.length ?? 0;
+    const steps: StepSpec[] = [{ kind: "question", label: "문항" }];
+    for (let i = 0; i < total; i++) {
+      steps.push({
+        kind: "casting-item",
+        label: `캐스팅 ${i + 1}/${total}`,
+        itemIndex: i,
+        totalItems: total,
+      });
+    }
+    steps.push({ kind: "casting-board", label: "전체 캐스팅" });
+    return steps;
   }
 
   const steps: StepSpec[] = [{ kind: "question", label: "문항" }];
@@ -152,10 +195,24 @@ export function getNextActionLabel(
         return "1등 이유 보기 🥇";
       case "others":
         return "기타 등수·의견 보기";
+      case "casting-item": {
+        const n = (nextStep.itemIndex ?? 0) + 1;
+        const tot = nextStep.totalItems ?? 0;
+        return n === 1
+          ? `첫 번째 캐스팅 공개 (1/${tot}) 🎬`
+          : `다음 캐스팅 (${n}/${tot}) 🎬`;
+      }
       case "casting-board":
-        return "캐스팅 보드 공개 🎬";
+        return "전체 캐스팅 모아보기 🎬";
+      case "free-item": {
+        const n = (nextStep.itemIndex ?? 0) + 1;
+        const tot = nextStep.totalItems ?? 0;
+        return n === 1
+          ? `첫 번째 메시지 공개 (1/${tot}) 💬`
+          : `다음 메시지 (${n}/${tot}) 💬`;
+      }
       case "free-wall":
-        return "자유 메시지 공개 💬";
+        return "전체 메시지 모아보기 💬";
       case "final-podium-3":
         return "최종 3위 공개 🥉";
       case "final-podium-2":

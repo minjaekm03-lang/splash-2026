@@ -374,7 +374,8 @@ export default function AdminPage() {
       | "voting_closed"
       | "results_revealed"
       | "rolling_papers_revealed"
-      | "minigames_open",
+      | "minigames_open"
+      | "live_banner_open",
     value: boolean
   ) => {
     setBusy(true);
@@ -386,7 +387,13 @@ export default function AdminPage() {
       });
       if (res.ok) {
         await loadOverview();
-        if (key === "awards_open") {
+        if (key === "live_banner_open") {
+          showToast(
+            value
+              ? "📡 모든 멤버 메인 화면 최상단에 실시간 어워즈 발표 배너가 열렸습니다!"
+              : "🔒 메인 화면 상단 실시간 발표 배너를 숨겼습니다."
+          );
+        } else if (key === "awards_open") {
           showToast(
             value
               ? "🏆 모든 멤버에게 어워즈 투표가 오픈되었습니다!"
@@ -822,7 +829,63 @@ export default function AdminPage() {
                 <Presentation className="w-4 h-4" />
                 당일 발표용 화면 열기
               </Link>
+              <Link
+                href="/present/live?demo=1"
+                className="px-4 py-3 rounded-full bg-[#FFD600]/16 border border-[#FFD600]/45 text-[#FFE875] font-black text-xs sm:text-sm flex items-center gap-1.5 hover:bg-[#FFD600]/24 transition-all"
+              >
+                🧪 모바일 라이브 테스트
+              </Link>
+              <Link
+                href="/present/v1?demo=1"
+                className="px-4 py-3 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 font-black text-xs sm:text-sm flex items-center gap-1.5 hover:bg-white/[0.14] transition-all"
+              >
+                🧪 노트북 V1 테스트
+              </Link>
             </div>
+          </div>
+
+          {/* LIVE Banner Pin Toggle (shows at the VERY TOP of every member's /home!) */}
+          <div
+            className={`rounded-3xl p-5 border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              settings.live_banner_open
+                ? "bg-[#FF2E54]/15 border-[#FF2E54]/55 shadow-[0_10px_34px_rgba(255,46,84,0.2)]"
+                : "bg-white/[0.04] border-white/10"
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#FF7A93]">
+                <Radio className="w-3.5 h-3.5" />
+                LIVE · 메인 화면 최상단 입장 배너
+              </div>
+              <h2 className="text-lg font-black text-white">
+                어워즈 실시간 발표 같이 보기 배너 공개
+              </h2>
+              <p className="text-xs text-zinc-400 break-keep">
+                {settings.live_banner_open
+                  ? "현재 모든 멤버 메인 화면 최상단에 라이브 입장 버튼이 떠 있어요! (김민재·원지영은 진행자 컨트롤 모드)"
+                  : "켜면 모든 멤버 메인 화면 맨 위에 발표 구경 링크가 뜨고, 김민재·원지영은 진행자용으로 연결돼요."}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                handleToggleSetting(
+                  "live_banner_open",
+                  !settings.live_banner_open
+                )
+              }
+              className={`shrink-0 px-6 py-3 rounded-full font-black text-sm transition-all active:scale-95 ${
+                settings.live_banner_open
+                  ? "bg-white/15 text-white border border-white/20"
+                  : "bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white shadow-[0_6px_22px_rgba(255,46,84,0.4)]"
+              }`}
+            >
+              {settings.live_banner_open
+                ? "메인 상단 라이브 배너 숨기기"
+                : "📡 메인 최상단에 라이브 배너 켜기"}
+            </button>
           </div>
 
           {/* Pre-Launch Visibility Gates: Awards Open & Mini-Games Open */}

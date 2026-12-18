@@ -25,6 +25,7 @@ import {
   getNextActionLabel,
   getRevealedPlacesForStep,
   getStepsForSlide,
+  shuffleFreeMessages,
   type LiveStageState,
   type StepSpec,
 } from "@/lib/presentFlow";
@@ -102,20 +103,6 @@ const FINALE_ACCENTS = [
   { color: "#FFD600", glow: "rgba(255, 214, 0, 0.18)" },
   { color: "#00E5FF", glow: "rgba(0, 229, 255, 0.2)" },
 ] as const;
-
-function shuffleByContentHash(items: string[]): string[] {
-  return items
-    .map((text, idx) => {
-      let hash = 2166136261 ^ idx;
-      for (let i = 0; i < text.length; i++) {
-        hash ^= text.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-      }
-      return { text, key: hash >>> 0 };
-    })
-    .sort((a, b) => a.key - b.key)
-    .map((x) => x.text);
-}
 
 function safeImageUrl(url: string): string {
   const value = (url || "").trim();
@@ -504,6 +491,8 @@ function MobileReasonPopup({
 }
 
 export default function PresentMobileLivePage() {
+  const [isDemo, setIsDemo] = useState(false);
+  const [demoReady, setDemoReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [canControl, setCanControl] = useState(false);
   const [controllerName, setControllerName] = useState<string | null>(null);
@@ -515,6 +504,16 @@ export default function PresentMobileLivePage() {
     ...DEFAULT_LIVE_STAGE_STATE,
   });
   const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      setIsDemo(params.get("demo") === "1");
+    }
+    setDemoReady(true);
+  }, []);
+
+  const apiSuffix = isDemo ? "?demo=1" : "";
 
   // Prevent local optimistic tap from being overwritten by an in-flight poll
   const localHoldUntilRef = useRef<number>(0);
@@ -547,8 +546,11 @@ export default function PresentMobileLivePage() {
   }, []);
 
   const loadFullLivePayload = useCallback(async () => {
+    if (!demoReady) return;
     try {
-      const res = await fetch("/api/present/live", { cache: "no-store" });
+      const res = await fetch(`/api/present/live${apiSuffix}`, {
+        cache: "no-store",
+      });
       if (!res.ok) return;
       const data = await res.json();
       setCanControl(Boolean(data.canControl));
@@ -566,7 +568,7 @@ export default function PresentMobileLivePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [demoReady, apiSuffix]);
 
   useEffect(() => {
     loadFullLivePayload();
@@ -574,6 +576,7 @@ export default function PresentMobileLivePage() {
 
   // Poll tiny 120-byte state every 1s so EVERY phone stays synced in real time
   useEffect(() => {
+    if (!demoReady) return;
     let active = true;
     let inFlight = false;
 
@@ -584,7 +587,9 @@ export default function PresentMobileLivePage() {
 
       inFlight = true;
       try {
-        const res = await fetch("/api/present/live/state", { cache: "no-store" });
+        const res = await fetch(`/api/present/live/state${apiSuffix}`, {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = await res.json();
         const incoming = data?.state as LiveStageState | undefined;
@@ -626,7 +631,7 @@ export default function PresentMobileLivePage() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [results.length, loadFullLivePayload]);
+  }, [demoReady, apiSuffix, results.length, loadFullLivePayload]);
 
   const pushStatePatch = useCallback(
     async (patch: Partial<LiveStageState>) => {
@@ -638,7 +643,7 @@ export default function PresentMobileLivePage() {
         ...patch,
       }));
       try {
-        const res = await fetch("/api/present/live/state", {
+        const res = await fetch(`/api/present/live/state${apiSuffix}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch),
@@ -653,7 +658,7 @@ export default function PresentMobileLivePage() {
         // Optimistic state stays visible; next interaction resyncs
       }
     },
-    [canControl]
+    [canControl, apiSuffix]
   );
 
   const slideIndex = stageState.slideIndex;
@@ -770,10 +775,11 @@ export default function PresentMobileLivePage() {
   ]);
 
   const handleCopyShareLink = useCallback(async () => {
+    const suffix = isDemo ? "?demo=1" : "";
     const url =
       typeof window !== "undefined"
-        ? `${window.location.origin}/present/live`
-        : `${APP_URL}/present/live`;
+        ? `${window.location.origin}/present/live${suffix}`
+        : `${APP_URL}/present/live${suffix}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLink(true);
@@ -782,7 +788,7 @@ export default function PresentMobileLivePage() {
       // Fallback for older mobile browsers
       window.prompt("카톡방에 공유할 라이브 링크를 복사해 주세요:", url);
     }
-  }, []);
+  }, [isDemo]);
 
   if (loading) {
     return (
@@ -869,13 +875,33 @@ export default function PresentMobileLivePage() {
                 ) : (
                   <>
                     <Share2 className="w-4 h-4 text-[#1EC8FF]" />
-                    시청용 링크 복사 (카톡 공유)
+                    {isDemo
+                      ? "테스트용 링크 복사 (지영이형 테스트)"
+                      : "시청용 링크 복사 (카톡 공유)"}
                   </>
                 )}
               </button>
 
+              {!isDemo ? (
+                <a
+                  href="/present/live?demo=1"
+                  className="w-full py-3 rounded-full bg-[#FFD600]/14 border border-[#FFD600]/35 text-[#FFE875] font-black text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                >
+                  🧪 가상 데이터로 미리 연습하기 (테스트 모드)
+                </a>
+              ) : (
+                <a
+                  href="/present/live"
+                  className="w-full py-3 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-[#7CEBFF] font-black text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                >
+                  실제 본방 라이브로 돌아가기
+                </a>
+              )}
+
               <p className="text-[11px] font-semibold text-zinc-500">
-                컨트롤 권한: 김민재 · 원지영 ({controllerName} 로그인됨)
+                {isDemo
+                  ? "🧪 테스트 모드 · 가상 답변으로 실제 데이터를 건드리지 않아요"
+                  : `컨트롤 권한: 김민재 · 원지영 (${controllerName} 로그인됨)`}
               </p>
             </div>
           ) : (
@@ -936,7 +962,7 @@ export default function PresentMobileLivePage() {
     ? castingCards.find((c) => c.key === stageState.zoomedCastingKey) || null
     : null;
   const freeMessages = currentResult
-    ? shuffleByContentHash(currentResult.freeResponses)
+    ? shuffleFreeMessages(currentResult.freeResponses)
     : [];
 
   const nextLabel = getNextActionLabel(
@@ -954,6 +980,8 @@ export default function PresentMobileLivePage() {
       activeStep?.kind === "podium-3" ||
       activeStep?.kind === "podium-2" ||
       activeStep?.kind === "podium-1" ||
+      activeStep?.kind === "casting-item" ||
+      activeStep?.kind === "free-item" ||
       activeStep?.kind === "final-intro" ||
       activeStep?.kind === "final-podium-3" ||
       activeStep?.kind === "final-podium-2" ||
@@ -976,8 +1004,13 @@ export default function PresentMobileLivePage() {
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/20 border border-[#FF2E54]/45 text-[10px] font-black tracking-wider text-[#FF7A93] shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF2E54] animate-pulse" />
-              LIVE
+              {isDemo ? "TEST LIVE" : "LIVE"}
             </span>
+            {isDemo && (
+              <span className="px-2 py-0.5 rounded-full bg-[#FFD600]/20 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875] shrink-0">
+                🧪 가상 데이터
+              </span>
+            )}
             <span className="font-display text-xs font-black text-zinc-200 truncate tabular-nums">
               {slideIndex === -1
                 ? "2026 SPLASH"
@@ -1339,6 +1372,84 @@ export default function PresentMobileLivePage() {
           </motion.div>
         )}
 
+        {/* ---------- 4-0. Q7 CASTING SPOTLIGHT (ONE BY ONE!) ---------- */}
+        {currentResult && activeStep?.kind === "casting-item" && (() => {
+          const idx = activeStep.itemIndex ?? 0;
+          const card = castingCards[idx];
+          if (!card) return null;
+          const p = getPalette(idx);
+          const img = safeImageUrl(card.imageUrl);
+          return (
+            <motion.div
+              key={`mcast-item-${card.key}`}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 230, damping: 22 }}
+              className="flex-1 min-h-0 flex items-center justify-center p-4 landscape:p-5"
+            >
+              <div
+                className="relative w-full max-w-md landscape:max-w-3xl max-h-full rounded-[32px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 p-6 landscape:p-6 flex flex-col landscape:flex-row items-center gap-5 landscape:gap-7 text-center landscape:text-left shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-y-auto"
+                style={{ borderColor: `${p.accent}60` }}
+              >
+                <div
+                  className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${p.accent}, transparent)`,
+                  }}
+                />
+                <div className="w-44 sm:w-52 landscape:w-44 aspect-[3/4] shrink-0 rounded-2xl overflow-hidden bg-black/60 border border-white/15 flex items-center justify-center shadow-xl">
+                  {img ? (
+                    <img
+                      src={img}
+                      alt={card.matchedName || card.targetName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Clapperboard className="w-12 h-12 text-zinc-600" />
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center justify-center landscape:justify-start gap-2">
+                    <span
+                      className="px-3 py-1 rounded-full font-display text-xs font-black text-black tabular-nums"
+                      style={{ backgroundColor: p.accent }}
+                    >
+                      CAST {String(idx + 1).padStart(2, "0")} /{" "}
+                      {String(castingCards.length).padStart(2, "0")}
+                    </span>
+                    {card.workTitle && (
+                      <span className="px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-xs font-black text-zinc-200">
+                        {card.workTitle}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-3xl sm:text-4xl landscape:text-3xl font-black text-white leading-tight break-keep">
+                    <span>{card.targetName}</span>
+                    {card.matchedName && (
+                      <>
+                        <span className="mx-2" style={{ color: p.accent }}>
+                          →
+                        </span>
+                        <span style={{ color: p.accent }}>
+                          {card.matchedName}
+                        </span>
+                      </>
+                    )}
+                  </h3>
+
+                  {card.reason && (
+                    <p className="rounded-2xl bg-white/[0.05] border border-white/[0.1] px-4 py-3.5 text-lg sm:text-xl landscape:text-lg font-bold text-zinc-100 leading-relaxed whitespace-pre-wrap break-keep">
+                      “{card.reason}”
+                    </p>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
+
         {/* ---------- 4. Q7 CASTING BOARD (SYNCED ZOOM!) ---------- */}
         {currentResult && activeStep?.kind === "casting-board" && (
           <motion.div
@@ -1482,6 +1593,62 @@ export default function PresentMobileLivePage() {
             )}
           </motion.div>
         )}
+
+        {/* ---------- 5-0. Q12 FINALE MESSAGE SPOTLIGHT (ONE BY ONE!) ---------- */}
+        {currentResult && activeStep?.kind === "free-item" && (() => {
+          const idx = activeStep.itemIndex ?? 0;
+          const msg = freeMessages[idx];
+          if (!msg) return null;
+          const accent = FINALE_ACCENTS[idx % FINALE_ACCENTS.length];
+          return (
+            <motion.div
+              key={`mfree-item-${idx}`}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 230, damping: 22 }}
+              className="flex-1 min-h-0 flex items-center justify-center p-4 landscape:p-6"
+            >
+              <div
+                className="relative w-full max-w-lg landscape:max-w-3xl max-h-full overflow-y-auto rounded-[32px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 px-7 py-8 landscape:px-10 landscape:py-7 flex flex-col justify-between gap-6 shadow-[0_24px_80px_rgba(0,0,0,0.75)]"
+                style={{ borderColor: `${accent.color}55` }}
+              >
+                <div
+                  className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${accent.color}, transparent)`,
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-[70px]"
+                  style={{ backgroundColor: accent.glow }}
+                />
+
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span
+                    className="font-display text-xs font-black tracking-[0.16em] uppercase"
+                    style={{ color: accent.color }}
+                  >
+                    2026 SPLASH FINALE
+                  </span>
+                  <span className="font-display text-xs font-black text-zinc-400 tabular-nums">
+                    {String(idx + 1).padStart(2, "0")} /{" "}
+                    {String(freeMessages.length).padStart(2, "0")}
+                  </span>
+                </div>
+
+                <p className="relative z-10 text-2xl sm:text-3xl landscape:text-2xl font-bold text-white leading-[1.6] whitespace-pre-wrap break-keep">
+                  {msg}
+                </p>
+
+                <div className="relative z-10 pt-3 border-t border-white/[0.08]">
+                  <span className="font-display text-[10px] font-black tracking-[0.2em] uppercase text-zinc-500">
+                    2026 SPLASH
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
 
         {/* ---------- 5. Q12 FINALE MESSAGE WALL ---------- */}
         {currentResult && activeStep?.kind === "free-wall" && (

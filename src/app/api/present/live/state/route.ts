@@ -5,10 +5,11 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** 초경량 실시간 동기화 폴링 엔드포인트 (약 120 bytes) */
-export async function GET() {
+/** 초경량 실시간 동기화 폴링 엔드포인트 (약 120 bytes) — ?demo=1 지원 */
+export async function GET(req: Request) {
   try {
-    const state = await db.getLiveStageState();
+    const demo = new URL(req.url).searchParams.get("demo") === "1";
+    const state = await db.getLiveStageState(demo);
     return NextResponse.json(
       { state },
       { headers: { "Cache-Control": "no-store" } }
@@ -25,6 +26,7 @@ export async function GET() {
 /** 김민재 · 원지영만 발표 슬라이드/스텝을 실시간으로 컨트롤할 수 있다 */
 export async function POST(req: Request) {
   try {
+    const demo = new URL(req.url).searchParams.get("demo") === "1";
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -45,17 +47,24 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const state = await db.updateLiveStageState(user.id, user.name, {
-      isLive: typeof body.isLive === "boolean" ? body.isLive : undefined,
-      slideIndex:
-        typeof body.slideIndex === "number" ? body.slideIndex : undefined,
-      stepIndex:
-        typeof body.stepIndex === "number" ? body.stepIndex : undefined,
-      zoomedCastingKey:
-        body.zoomedCastingKey !== undefined ? body.zoomedCastingKey : undefined,
-      confettiSeq:
-        typeof body.confettiSeq === "number" ? body.confettiSeq : undefined,
-    });
+    const state = await db.updateLiveStageState(
+      user.id,
+      user.name,
+      {
+        isLive: typeof body.isLive === "boolean" ? body.isLive : undefined,
+        slideIndex:
+          typeof body.slideIndex === "number" ? body.slideIndex : undefined,
+        stepIndex:
+          typeof body.stepIndex === "number" ? body.stepIndex : undefined,
+        zoomedCastingKey:
+          body.zoomedCastingKey !== undefined
+            ? body.zoomedCastingKey
+            : undefined,
+        confettiSeq:
+          typeof body.confettiSeq === "number" ? body.confettiSeq : undefined,
+      },
+      demo
+    );
 
     return NextResponse.json(
       { state },

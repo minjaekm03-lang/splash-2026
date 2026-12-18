@@ -26,6 +26,7 @@ import {
   getNextActionLabel,
   getRevealedPlacesForStep,
   getStepsForSlide,
+  shuffleFreeMessages,
   type StepSpec,
 } from "@/lib/presentFlow";
 import type { CastingCard, QuestionResult, RankedCandidate } from "@/lib/types";
@@ -103,20 +104,6 @@ const FINALE_ACCENTS = [
   { color: "#FFD600", glow: "rgba(255, 214, 0, 0.18)" },
   { color: "#00E5FF", glow: "rgba(0, 229, 255, 0.2)" },
 ] as const;
-
-function shuffleByContentHash(items: string[]): string[] {
-  return items
-    .map((text, idx) => {
-      let hash = 2166136261 ^ idx;
-      for (let i = 0; i < text.length; i++) {
-        hash ^= text.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-      }
-      return { text, key: hash >>> 0 };
-    })
-    .sort((a, b) => a.key - b.key)
-    .map((x) => x.text);
-}
 
 function safeImageUrl(url: string): string {
   const value = (url || "").trim();
@@ -575,6 +562,7 @@ function ReasonPopupModal({
 }
 
 export default function PresentLaptopV1Page() {
+  const [isDemo, setIsDemo] = useState(false);
   const [checking, setChecking] = useState(true);
   const [authorized, setAuthorized] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -593,7 +581,11 @@ export default function PresentLaptopV1Page() {
   const confettiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    fetch("/api/present/v1", { cache: "no-store" })
+    const demo =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("demo") === "1";
+    setIsDemo(demo);
+    fetch(`/api/present/v1${demo ? "?demo=1" : ""}`, { cache: "no-store" })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.authorized) {
@@ -860,7 +852,7 @@ export default function PresentLaptopV1Page() {
 
   const castingCards: CastingCard[] = currentResult?.castingCards ?? [];
   const freeMessages = currentResult
-    ? shuffleByContentHash(currentResult.freeResponses)
+    ? shuffleFreeMessages(currentResult.freeResponses)
     : [];
 
   return (
@@ -892,7 +884,7 @@ export default function PresentLaptopV1Page() {
           </Link>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1EC8FF]/15 border border-[#1EC8FF]/35 font-display text-[11px] font-black tracking-[0.12em] text-[#7CEBFF]">
             <Monitor className="w-3 h-3" />
-            LAPTOP V1
+            {isDemo ? "LAPTOP V1 · 🧪 TEST" : "LAPTOP V1"}
           </span>
         </div>
 
@@ -931,13 +923,13 @@ export default function PresentLaptopV1Page() {
           )}
         </div>
 
-        {/* Right: Step Pills + Fullscreen Button */}
+        {/* Right: Step Pills (compact for many 1-by-1 steps) + Fullscreen Button */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {steps.length > 0 && (
+          {steps.length > 0 && steps.length <= 8 && (
             <div className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/10">
               {steps.map((s, idx) => (
                 <button
-                  key={`${slideIndex}-${s.kind}`}
+                  key={`${slideIndex}-${s.kind}-${idx}`}
                   type="button"
                   onClick={() => setStepIndex(idx)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-black transition-all cursor-pointer ${
@@ -952,6 +944,11 @@ export default function PresentLaptopV1Page() {
                 </button>
               ))}
             </div>
+          )}
+          {steps.length > 8 && activeStep && (
+            <span className="hidden lg:inline-flex items-center px-3 py-1 rounded-full bg-[#1EC8FF]/18 border border-[#1EC8FF]/40 text-xs font-black text-[#7CEBFF] tabular-nums">
+              {activeStep.label}
+            </span>
           )}
 
           <span className="font-display text-xs font-black text-zinc-300 min-w-[56px] text-right tabular-nums">
@@ -1270,6 +1267,84 @@ export default function PresentLaptopV1Page() {
           </motion.div>
         )}
 
+        {/* ---------- 4-0. Q7 CASTING SPOTLIGHT (ONE BY ONE!) ---------- */}
+        {currentResult && activeStep?.kind === "casting-item" && (() => {
+          const idx = activeStep.itemIndex ?? 0;
+          const card = castingCards[idx];
+          if (!card) return null;
+          const p = getPalette(idx);
+          const img = safeImageUrl(card.imageUrl);
+          return (
+            <motion.div
+              key={`v1-cast-item-${card.key}`}
+              initial={{ opacity: 0, scale: 0.94, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 220, damping: 22 }}
+              className="flex-1 min-h-0 flex items-center justify-center px-10 xl:px-16 py-8"
+            >
+              <div
+                className="relative w-full max-w-5xl rounded-[40px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 p-8 xl:p-12 flex flex-col md:flex-row items-center gap-8 xl:gap-12 shadow-[0_32px_120px_rgba(0,0,0,0.8)]"
+                style={{ borderColor: `${p.accent}65` }}
+              >
+                <div
+                  className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${p.accent}, transparent)`,
+                  }}
+                />
+                <div className="w-64 xl:w-80 aspect-[3/4] shrink-0 rounded-3xl overflow-hidden bg-black/60 border border-white/15 flex items-center justify-center shadow-2xl">
+                  {img ? (
+                    <img
+                      src={img}
+                      alt={card.matchedName || card.targetName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Clapperboard className="w-20 h-20 text-zinc-600" />
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-5 text-center md:text-left">
+                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+                    <span
+                      className="px-4 py-1.5 rounded-full font-display text-base xl:text-lg font-black text-black tabular-nums"
+                      style={{ backgroundColor: p.accent }}
+                    >
+                      CAST {String(idx + 1).padStart(2, "0")} /{" "}
+                      {String(castingCards.length).padStart(2, "0")}
+                    </span>
+                    {card.workTitle && (
+                      <span className="px-4 py-1.5 rounded-full bg-white/[0.08] border border-white/15 text-base xl:text-lg font-black text-zinc-200">
+                        {card.workTitle}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-5xl xl:text-6xl font-black text-white leading-tight break-keep">
+                    <span>{card.targetName}</span>
+                    {card.matchedName && (
+                      <>
+                        <span className="mx-3" style={{ color: p.accent }}>
+                          →
+                        </span>
+                        <span style={{ color: p.accent }}>
+                          {card.matchedName}
+                        </span>
+                      </>
+                    )}
+                  </h3>
+
+                  {card.reason && (
+                    <p className="rounded-3xl bg-white/[0.05] border border-white/[0.1] px-7 py-6 text-2xl xl:text-3xl font-bold text-zinc-100 leading-relaxed whitespace-pre-wrap break-keep">
+                      “{card.reason}”
+                    </p>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
+
         {/* ---------- 4. Q7 FULL-SCREEN CASTING BOARD ---------- */}
         {currentResult && activeStep?.kind === "casting-board" && (
           <motion.div
@@ -1416,6 +1491,62 @@ export default function PresentLaptopV1Page() {
             )}
           </motion.div>
         )}
+
+        {/* ---------- 5-0. Q12 FINALE MESSAGE SPOTLIGHT (ONE BY ONE!) ---------- */}
+        {currentResult && activeStep?.kind === "free-item" && (() => {
+          const idx = activeStep.itemIndex ?? 0;
+          const msg = freeMessages[idx];
+          if (!msg) return null;
+          const accent = FINALE_ACCENTS[idx % FINALE_ACCENTS.length];
+          return (
+            <motion.div
+              key={`v1-free-item-${idx}`}
+              initial={{ opacity: 0, scale: 0.94, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 220, damping: 22 }}
+              className="flex-1 min-h-0 flex items-center justify-center px-10 xl:px-16 py-8"
+            >
+              <div
+                className="relative w-full max-w-5xl rounded-[40px] bg-gradient-to-b from-[#161926]/98 via-[#11131D]/98 to-[#0B0C13]/98 border-2 px-12 py-12 xl:px-16 xl:py-14 flex flex-col justify-between gap-8 shadow-[0_32px_120px_rgba(0,0,0,0.8)]"
+                style={{ borderColor: `${accent.color}55` }}
+              >
+                <div
+                  className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${accent.color}, transparent)`,
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full blur-[90px]"
+                  style={{ backgroundColor: accent.glow }}
+                />
+
+                <div className="relative z-10 flex items-center justify-between gap-4">
+                  <span
+                    className="font-display text-sm xl:text-base font-black tracking-[0.18em] uppercase"
+                    style={{ color: accent.color }}
+                  >
+                    2026 SPLASH FINALE
+                  </span>
+                  <span className="font-display text-base xl:text-lg font-black text-zinc-400 tabular-nums">
+                    {String(idx + 1).padStart(2, "0")} /{" "}
+                    {String(freeMessages.length).padStart(2, "0")}
+                  </span>
+                </div>
+
+                <p className="relative z-10 text-3xl lg:text-4xl xl:text-5xl font-bold text-white leading-[1.55] whitespace-pre-wrap break-keep">
+                  {msg}
+                </p>
+
+                <div className="relative z-10 pt-5 border-t border-white/[0.08]">
+                  <span className="font-display text-xs font-black tracking-[0.22em] uppercase text-zinc-500">
+                    2026 SPLASH
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
 
         {/* ---------- 5. Q12 FULL-SCREEN FINALE MESSAGE WALL ---------- */}
         {currentResult && activeStep?.kind === "free-wall" && (

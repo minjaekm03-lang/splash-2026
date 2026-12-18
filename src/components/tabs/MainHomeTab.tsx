@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
@@ -16,6 +17,8 @@ import {
   Lock,
   MessageCircle,
   MessageSquare,
+  Monitor,
+  Radio,
   Send,
   Sparkles,
   StickyNote,
@@ -24,7 +27,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
+import { ADMIN_NAME, ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
 import type { Variants } from "framer-motion";
 import type {
@@ -231,6 +234,11 @@ export function MainHomeTab({
 
   // 운영진(김민재·원지영) 홈에만 보이는 운영 현황 버튼·팝업 — 참여 현황 + 참석자·마니또 관리
   const canViewParticipation = MANITO_VIEWERS.includes(currentUser.name);
+  const isLiveController =
+    currentUser.is_admin || MANITO_VIEWERS.includes(currentUser.name);
+  const isKimMinjae =
+    currentUser.is_admin && currentUser.name === ADMIN_NAME;
+  const [liveBannerOpen, setLiveBannerOpen] = useState(false);
   const [participation, setParticipation] = useState<ParticipationData | null>(null);
 
   // 같은 카드의 두 번째 탭(`참석·마니또`) 상태 — 스포일러 데이터라 탭을 열 때 처음 불러온다
@@ -309,6 +317,7 @@ export function MainHomeTab({
       }
 
       if (voteData) {
+        setLiveBannerOpen(Boolean(voteData.settings?.live_banner_open));
         if (voteData.locked) {
           setAwardsLocked(true);
           setMyVotesCount(null);
@@ -1264,6 +1273,69 @@ export function MainHomeTab({
       initial="hidden"
       animate="show"
     >
+      {/* ================= 0. TOP LIVE AWARDS BROADCAST BANNER (관리자 공개 시 최상단 고정) ================= */}
+      {liveBannerOpen && (
+        <motion.div
+          variants={homeItem}
+          className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#2A0D1C] via-[#171426] to-[#0B2235] border-2 border-[#FF2E54]/55 p-4 sm:p-5 shadow-[0_16px_46px_rgba(255,46,84,0.28)]"
+        >
+          <div className="pointer-events-none absolute -top-12 -left-10 w-44 h-44 rounded-full bg-[#FF2E54]/25 blur-[64px]" />
+          <div className="pointer-events-none absolute -bottom-12 -right-10 w-44 h-44 rounded-full bg-[#1EC8FF]/22 blur-[64px]" />
+
+          <div className="relative z-10 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/25 border border-[#FF2E54]/55 text-[11px] font-black tracking-wider text-[#FF859C]">
+                <span className="w-2 h-2 rounded-full bg-[#FF2E54] animate-pulse" />
+                LIVE NOW
+              </span>
+              {isLiveController && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FFD600]/18 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875]">
+                  👑 진행자 컨트롤 권한
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-0.5">
+              <h2 className="text-lg sm:text-xl font-black text-white leading-snug break-keep">
+                {isLiveController
+                  ? "2026 SPLASH 어워즈 실시간 발표 진행하기"
+                  : "2026 SPLASH 어워즈 발표가 시작됐어요! 🏆"}
+              </h2>
+              <p className="text-xs sm:text-sm font-semibold text-zinc-300 break-keep">
+                {isLiveController
+                  ? "김민재·원지영 전용 컨트롤 모드로 모든 멤버 폰을 함께 넘길 수 있어요"
+                  : "진행자 화면과 실시간으로 연동되어 다 같이 결과를 구경할 수 있어요!"}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Link
+                href="/present/live"
+                className="flex-1 min-w-[200px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm shadow-[0_8px_24px_rgba(255,46,84,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+              >
+                <Radio className="w-4 h-4" />
+                <span>
+                  {isLiveController
+                    ? "진행자 라이브 컨트롤 입장"
+                    : "어워즈 발표 실시간 같이 보기"}
+                </span>
+                <ChevronRight className="w-4 h-4 stroke-[2.6]" />
+              </Link>
+
+              {isKimMinjae && (
+                <Link
+                  href="/present/v1"
+                  className="py-3 px-3.5 rounded-2xl bg-[#1EC8FF]/18 border border-[#1EC8FF]/45 text-[#7CEBFF] font-black text-xs hover:bg-[#1EC8FF]/28 active:scale-[0.98] transition-all flex items-center justify-center gap-1 shrink-0"
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                  노트북 V1
+                </Link>
+              )}
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* ================= 1. HERO PARTY SCHEDULE & NAVER MAP ================= */}
       <motion.div
         variants={homeItem}

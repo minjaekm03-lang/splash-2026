@@ -327,6 +327,7 @@ const ROLLING_REVEAL_TITLE = "__ROLLING_REVEALED__";
 const EXTRA_FLAGS_TITLE = "__EXTRA_FLAGS__";
 const CASTING_META_TITLE = "__CASTING_META__";
 const LIVE_STAGE_TITLE = "__LIVE_STAGE_STATE__";
+const LIVE_STAGE_DEMO_TITLE = "__LIVE_STAGE_DEMO__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 
@@ -367,7 +368,7 @@ function isStandingsSummariesRow(raw: { title?: string | null }): boolean {
 }
 
 function isLiveStageRow(raw: { title?: string | null }): boolean {
-  return raw.title === LIVE_STAGE_TITLE;
+  return raw.title === LIVE_STAGE_TITLE || raw.title === LIVE_STAGE_DEMO_TITLE;
 }
 
 function isSpecialBoardRow(raw: { title?: string | null }): boolean {
@@ -880,6 +881,7 @@ export const db = {
     awards_open: boolean;
     minigames_open: boolean;
     manito_revealed: boolean;
+    live_banner_open: boolean;
   }> {
     const defaults = {
       rolling_papers_revealed: false,
@@ -887,6 +889,7 @@ export const db = {
       minigames_open: false,
       // 마니또는 기본 비공개 (불참자 확정 후 관리자가 직접 공개)
       manito_revealed: false,
+      live_banner_open: false,
     };
 
     if (isSupabaseConfigured()) {
@@ -922,6 +925,7 @@ export const db = {
             awards_open: Boolean(parsed.awards_open),
             minigames_open: Boolean(parsed.minigames_open),
             manito_revealed: Boolean(parsed.manito_revealed),
+            live_banner_open: Boolean(parsed.live_banner_open),
           };
         } catch {
           // fallback
@@ -947,6 +951,7 @@ export const db = {
           awards_open: Boolean(parsed.awards_open),
           minigames_open: Boolean(parsed.minigames_open),
           manito_revealed: Boolean(parsed.manito_revealed),
+          live_banner_open: Boolean(parsed.live_banner_open),
         };
       } catch {
         // fallback
@@ -957,6 +962,7 @@ export const db = {
       awards_open: Boolean(store.settings.awards_open),
       minigames_open: Boolean(store.settings.minigames_open),
       manito_revealed: Boolean(store.settings.manito_revealed),
+      live_banner_open: Boolean(store.settings.live_banner_open),
     };
   },
 
@@ -976,12 +982,14 @@ export const db = {
       awards_open: boolean;
       minigames_open: boolean;
       manito_revealed: boolean;
+      live_banner_open: boolean;
     }>
   ): Promise<{
     rolling_papers_revealed: boolean;
     awards_open: boolean;
     minigames_open: boolean;
     manito_revealed: boolean;
+    live_banner_open: boolean;
   }> {
     const current = await this.getExtraFlags();
     const next = { ...current, ...partial };
@@ -1019,6 +1027,7 @@ export const db = {
     store.settings.awards_open = next.awards_open;
     store.settings.minigames_open = next.minigames_open;
     store.settings.manito_revealed = next.manito_revealed;
+    store.settings.live_banner_open = next.live_banner_open;
     const existing = store.posts.find((p) => isExtraFlagsRow(p));
     if (existing) {
       existing.content = serialized;
@@ -1224,7 +1233,8 @@ export const db = {
   },
 
   // ---------------- LIVE STAGE SYNC STATE (실시간 모바일 발표 동기화) ----------------
-  async getLiveStageState(): Promise<LiveStageState> {
+  async getLiveStageState(demo = false): Promise<LiveStageState> {
+    const targetTitle = demo ? LIVE_STAGE_DEMO_TITLE : LIVE_STAGE_TITLE;
     const parse = (raw?: string | null): LiveStageState => {
       if (!raw) return { ...DEFAULT_LIVE_STAGE_STATE };
       try {
@@ -1267,21 +1277,23 @@ export const db = {
       const { data } = await getSupabase()
         .from("posts")
         .select("content")
-        .eq("title", LIVE_STAGE_TITLE)
+        .eq("title", targetTitle)
         .limit(1)
         .maybeSingle();
       return parse((data as { content?: string } | null)?.content);
     }
-    const row = readLocalStore().posts.find((p) => isLiveStageRow(p));
+    const row = readLocalStore().posts.find((p) => p.title === targetTitle);
     return parse(row?.content);
   },
 
   async updateLiveStageState(
     controllerUserId: string,
     controllerName: string,
-    patch: Partial<LiveStageState>
+    patch: Partial<LiveStageState>,
+    demo = false
   ): Promise<LiveStageState> {
-    const current = await this.getLiveStageState();
+    const targetTitle = demo ? LIVE_STAGE_DEMO_TITLE : LIVE_STAGE_TITLE;
+    const current = await this.getLiveStageState(demo);
     const now = new Date().toISOString();
     const next: LiveStageState = {
       isLive:
@@ -1319,7 +1331,7 @@ export const db = {
       const { data: existing } = await sb
         .from("posts")
         .select("id")
-        .eq("title", LIVE_STAGE_TITLE)
+        .eq("title", targetTitle)
         .limit(1)
         .maybeSingle();
       if (existing && (existing as { id: string }).id) {
@@ -1332,7 +1344,7 @@ export const db = {
           author_id: controllerUserId,
           author_nickname: "관리자",
           author_emoji: "📡",
-          title: LIVE_STAGE_TITLE,
+          title: targetTitle,
           content: serialized,
           likes: [],
         });
@@ -1341,7 +1353,7 @@ export const db = {
     }
 
     const store = readLocalStore();
-    const existing = store.posts.find((p) => isLiveStageRow(p));
+    const existing = store.posts.find((p) => p.title === targetTitle);
     if (existing) {
       existing.content = serialized;
     } else {
@@ -1350,7 +1362,7 @@ export const db = {
         author_id: controllerUserId,
         author_nickname: "관리자",
         author_emoji: "📡",
-        title: LIVE_STAGE_TITLE,
+        title: targetTitle,
         content: serialized,
         likes: [],
         created_at: now,

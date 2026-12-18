@@ -55,6 +55,8 @@ export interface AppSettings {
   minigames_open?: boolean;
   /** 전역 마니또 공개 여부 (false = 비공개 잠금, 기본값) */
   manito_revealed?: boolean;
+  /** 메인 화면 최상단 실시간 어워즈 라이브 배너 공개 여부 */
+  live_banner_open?: boolean;
   updated_at: string;
 }
 

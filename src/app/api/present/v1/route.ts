@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { ADMIN_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { DEMO_RESULTS, DEMO_STANDINGS_SUMMARIES } from "@/lib/presentDemoData";
 import { buildStandingsSummaryPayload } from "@/lib/standingsSummaries";
+
+export const dynamic = "force-dynamic";
 
 /**
  * 노트북 전체화면 발표용(V1) 전용 API — 오직 관리자 김민재 본인 계정만 접근 가능.
- * 원지영 님을 포함한 일반 모임원·테스트 계정·비로그인 사용자는 모두 403으로 차단한다.
+ * ?demo=1 이면 리허설용 가상 테스트 데이터를 내려준다.
  */
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const demo = new URL(req.url).searchParams.get("demo") === "1";
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -30,6 +34,15 @@ export async function GET() {
       );
     }
 
+    if (demo) {
+      return NextResponse.json({
+        authorized: true,
+        demo: true,
+        results: DEMO_RESULTS,
+        standingsSummaries: DEMO_STANDINGS_SUMMARIES,
+      });
+    }
+
     const [results, storedSummaries] = await Promise.all([
       db.computeResults(),
       db.getStandingsSummaries(),
@@ -38,6 +51,7 @@ export async function GET() {
 
     return NextResponse.json({
       authorized: true,
+      demo: false,
       results,
       standingsSummaries: standings.summaries,
     });
