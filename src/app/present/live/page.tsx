@@ -137,6 +137,7 @@ function MobilePodiumColumn({
   primaryMetric,
   secondaryMetric,
   revealed,
+  revealedCount = 99,
   animateRise,
 }: {
   place: 1 | 2 | 3;
@@ -144,11 +145,16 @@ function MobilePodiumColumn({
   primaryMetric: string;
   secondaryMetric?: string;
   revealed: boolean;
+  revealedCount?: number;
   animateRise: boolean;
 }) {
   const t = PLACE_THEME[place];
   const hasMembers = names.length > 0;
-  const showWinner = revealed && hasMembers;
+  const visibleNames = revealed ? names.slice(0, revealedCount) : [];
+  const remainingHidden = revealed
+    ? Math.max(0, names.length - visibleNames.length)
+    : 0;
+  const showWinner = revealed && hasMembers && visibleNames.length > 0;
   const isTied = names.length > 1;
 
   const nameSize =
@@ -221,10 +227,13 @@ function MobilePodiumColumn({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
-              {names.map((name) => (
-                <span
+            <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+              {visibleNames.map((name) => (
+                <motion.span
                   key={name}
+                  initial={{ opacity: 0, scale: 0.72, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 18 }}
                   className={`font-black tracking-tight text-white whitespace-nowrap ${nameSize}`}
                   style={
                     place === 1
@@ -233,6 +242,14 @@ function MobilePodiumColumn({
                   }
                 >
                   {name}
+                </motion.span>
+              ))}
+              {Array.from({ length: remainingHidden }).map((_, hIdx) => (
+                <span
+                  key={`pending-${hIdx}`}
+                  className="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-white/[0.08] border border-white/20 font-display text-xs font-black text-zinc-300 animate-pulse"
+                >
+                  ?
                 </span>
               ))}
             </div>
@@ -301,26 +318,30 @@ function MobilePodiumColumn({
 function MobileReasonPopup({
   place,
   candidates,
+  revealedCount = 99,
   questionText,
 }: {
   place: 1 | 2 | 3;
   candidates: RankedCandidate[];
+  revealedCount?: number;
   questionText: string;
 }) {
   const t = PLACE_THEME[place];
   const isTied = candidates.length > 1;
+  const visibleCandidates = candidates.slice(0, revealedCount);
+  const remainingCount = Math.max(0, candidates.length - visibleCandidates.length);
   const first = candidates[0];
 
   const items = useMemo(() => {
     const out: { name: string; reason: string }[] = [];
-    for (const c of candidates) {
+    for (const c of visibleCandidates) {
       for (const r of c.reasons) {
         const cleaned = r.trim();
         if (cleaned) out.push({ name: c.name, reason: cleaned });
       }
     }
     return out;
-  }, [candidates]);
+  }, [visibleCandidates]);
 
   const reasonFont =
     items.length <= 2
@@ -367,7 +388,10 @@ function MobileReasonPopup({
 
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight break-keep">
-              {candidates.map((c) => c.name).join(" · ")}
+              {[
+                ...visibleCandidates.map((c) => c.name),
+                ...Array.from({ length: remainingCount }, () => "?"),
+              ].join(" · ")}
             </h3>
             {first && (
               <span
@@ -383,78 +407,85 @@ function MobileReasonPopup({
           </p>
         </div>
 
-        {/* Scrollable Reason Cards — Tied winners clearly grouped per member! */}
+        {/* Scrollable Reason Cards — Tied winners clearly grouped & revealed sequentially on the same screen! */}
         <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-3.5">
           {items.length === 0 ? (
             <div className="py-12 text-center text-base font-bold text-zinc-400">
               작성된 이유가 없습니다 🫧
             </div>
           ) : isTied ? (
-            candidates.map((cand, cIdx) => {
-              const memberAccent = getPalette(cand.card_theme).accent;
-              const candReasons = cand.reasons
-                .map((r) => r.trim())
-                .filter(Boolean);
-              return (
-                <motion.section
-                  key={cand.name}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: cIdx * 0.08, duration: 0.24 }}
-                  className="rounded-2xl bg-white/[0.045] border p-3.5 space-y-2.5"
-                  style={{ borderColor: `${memberAccent}45` }}
-                >
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-                    <div className="flex items-center gap-2">
+            <>
+              {visibleCandidates.map((cand) => {
+                const memberAccent = getPalette(cand.card_theme).accent;
+                const candReasons = cand.reasons
+                  .map((r) => r.trim())
+                  .filter(Boolean);
+                return (
+                  <motion.section
+                    key={cand.name}
+                    initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 250, damping: 22 }}
+                    className="rounded-2xl bg-white/[0.045] border p-3.5 space-y-2.5"
+                    style={{ borderColor: `${memberAccent}45` }}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: memberAccent,
+                            boxShadow: `0 0 10px ${memberAccent}`,
+                          }}
+                        />
+                        <span className="text-lg font-black text-white">
+                          {cand.name}
+                        </span>
+                      </div>
                       <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-black tabular-nums"
                         style={{
-                          backgroundColor: memberAccent,
-                          boxShadow: `0 0 10px ${memberAccent}`,
+                          backgroundColor: `${memberAccent}20`,
+                          color: memberAccent,
                         }}
-                      />
-                      <span className="text-lg font-black text-white">
-                        {cand.name}
+                      >
+                        이유 {candReasons.length}건
                       </span>
                     </div>
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-[11px] font-black tabular-nums"
-                      style={{
-                        backgroundColor: `${memberAccent}20`,
-                        color: memberAccent,
-                      }}
-                    >
-                      이유 {candReasons.length}건
-                    </span>
-                  </div>
 
-                  {candReasons.length === 0 ? (
-                    <p className="text-sm font-semibold text-zinc-500 py-2">
-                      작성된 이유가 없습니다
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {candReasons.map((reason, rIdx) => (
-                        <div
-                          key={`${cand.name}-${rIdx}`}
-                          className="relative overflow-hidden rounded-xl bg-black/35 border border-white/[0.08] px-3.5 py-3"
-                        >
+                    {candReasons.length === 0 ? (
+                      <p className="text-sm font-semibold text-zinc-500 py-2">
+                        작성된 이유가 없습니다
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {candReasons.map((reason, rIdx) => (
                           <div
-                            className="pointer-events-none absolute top-0 left-0 bottom-0 w-1"
-                            style={{ backgroundColor: memberAccent }}
-                          />
-                          <p
-                            className={`pl-1.5 font-bold text-white whitespace-pre-wrap break-keep ${reasonFont}`}
+                            key={`${cand.name}-${rIdx}`}
+                            className="relative overflow-hidden rounded-xl bg-black/35 border border-white/[0.08] px-3.5 py-3"
                           >
-                            “{reason}”
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </motion.section>
-              );
-            })
+                            <div
+                              className="pointer-events-none absolute top-0 left-0 bottom-0 w-1"
+                              style={{ backgroundColor: memberAccent }}
+                            />
+                            <p
+                              className={`pl-1.5 font-bold text-white whitespace-pre-wrap break-keep ${reasonFont}`}
+                            >
+                              “{reason}”
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.section>
+                );
+              })}
+              {remainingCount > 0 && (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-3 text-center text-xs font-bold text-zinc-400">
+                  다음 공동 {place}위 이유 공개 대기 중 ({remainingCount}명 남음) 👀
+                </div>
+              )}
+            </>
           ) : (
             items.map((item, idx) => (
               <motion.div
@@ -879,7 +910,7 @@ export default function PresentMobileLivePage() {
       activeStep.kind === "podium-1" ||
       activeStep.kind === "final-podium-1"
     ) {
-      const key = `${slideIndex}:${activeStep.kind}`;
+      const key = `${slideIndex}:${activeStep.kind}:${activeStep.revealCount ?? 1}`;
       if (lastCelebratedKeyRef.current !== key) {
         lastCelebratedKeyRef.current = key;
         const isGrand = activeStep.kind === "final-podium-1";
@@ -887,7 +918,14 @@ export default function PresentMobileLivePage() {
         return () => clearTimeout(timer);
       }
     }
-  }, [slideIndex, activeStep?.kind, stageState.isLive, canControl, fireCelebration]);
+  }, [
+    slideIndex,
+    activeStep?.kind,
+    activeStep?.revealCount,
+    stageState.isLive,
+    canControl,
+    fireCelebration,
+  ]);
 
   const handleNext = useCallback(() => {
     if (!canControl) return;
@@ -1167,7 +1205,7 @@ export default function PresentMobileLivePage() {
   const finalSecond = overallSummary.standings.filter((s) => s.rank === 2);
   const finalThird = overallSummary.standings.filter((s) => s.rank === 3);
 
-  const revealedPlaces = getRevealedPlacesForStep(activeStep?.kind);
+  const revealedPlaces = getRevealedPlacesForStep(activeStep);
 
   const showPodiumStage =
     activeStep?.kind === "podium-3" ||
@@ -1488,7 +1526,11 @@ export default function PresentMobileLivePage() {
                     secondGroup[0] ? `${secondGroup[0].percentage}%` : undefined
                   }
                   revealed={revealedPlaces.show2}
-                  animateRise={revealedPlaces.justRevealed === 2}
+                  revealedCount={revealedPlaces.count2}
+                  animateRise={
+                    revealedPlaces.justRevealed === 2 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <MobilePodiumColumn
                   place={1}
@@ -1500,7 +1542,11 @@ export default function PresentMobileLivePage() {
                     firstGroup[0] ? `${firstGroup[0].percentage}%` : undefined
                   }
                   revealed={revealedPlaces.show1}
-                  animateRise={revealedPlaces.justRevealed === 1}
+                  revealedCount={revealedPlaces.count1}
+                  animateRise={
+                    revealedPlaces.justRevealed === 1 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <MobilePodiumColumn
                   place={3}
@@ -1512,7 +1558,11 @@ export default function PresentMobileLivePage() {
                     thirdGroup[0] ? `${thirdGroup[0].percentage}%` : undefined
                   }
                   revealed={revealedPlaces.show3}
-                  animateRise={revealedPlaces.justRevealed === 3}
+                  revealedCount={revealedPlaces.count3}
+                  animateRise={
+                    revealedPlaces.justRevealed === 3 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
               </div>
             </div>
@@ -1521,6 +1571,7 @@ export default function PresentMobileLivePage() {
               <MobileReasonPopup
                 place={3}
                 candidates={thirdGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1528,6 +1579,7 @@ export default function PresentMobileLivePage() {
               <MobileReasonPopup
                 place={2}
                 candidates={secondGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1535,6 +1587,7 @@ export default function PresentMobileLivePage() {
               <MobileReasonPopup
                 place={1}
                 candidates={firstGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1999,7 +2052,11 @@ export default function PresentMobileLivePage() {
                       : undefined
                   }
                   revealed={revealedPlaces.show2}
-                  animateRise={revealedPlaces.justRevealed === 2}
+                  revealedCount={revealedPlaces.count2}
+                  animateRise={
+                    revealedPlaces.justRevealed === 2 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <MobilePodiumColumn
                   place={1}
@@ -2013,7 +2070,11 @@ export default function PresentMobileLivePage() {
                       : undefined
                   }
                   revealed={revealedPlaces.show1}
-                  animateRise={revealedPlaces.justRevealed === 1}
+                  revealedCount={revealedPlaces.count1}
+                  animateRise={
+                    revealedPlaces.justRevealed === 1 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <MobilePodiumColumn
                   place={3}
@@ -2027,7 +2088,11 @@ export default function PresentMobileLivePage() {
                       : undefined
                   }
                   revealed={revealedPlaces.show3}
-                  animateRise={revealedPlaces.justRevealed === 3}
+                  revealedCount={revealedPlaces.count3}
+                  animateRise={
+                    revealedPlaces.justRevealed === 3 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
               </div>
             </div>

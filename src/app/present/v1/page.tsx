@@ -191,6 +191,7 @@ function WidescreenPodiumColumn({
   primaryMetric,
   secondaryMetric,
   revealed,
+  revealedCount = 99,
   animateRise,
 }: {
   place: 1 | 2 | 3;
@@ -198,11 +199,16 @@ function WidescreenPodiumColumn({
   primaryMetric: string;
   secondaryMetric?: string;
   revealed: boolean;
+  revealedCount?: number;
   animateRise: boolean;
 }) {
   const t = PLACE_THEME[place];
   const hasMembers = names.length > 0;
-  const showWinner = revealed && hasMembers;
+  const visibleNames = revealed ? names.slice(0, revealedCount) : [];
+  const remainingHidden = revealed
+    ? Math.max(0, names.length - visibleNames.length)
+    : 0;
+  const showWinner = revealed && hasMembers && visibleNames.length > 0;
   const isTied = names.length > 1;
 
   const nameSize =
@@ -276,10 +282,13 @@ function WidescreenPodiumColumn({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-              {names.map((name) => (
-                <span
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              {visibleNames.map((name) => (
+                <motion.span
                   key={name}
+                  initial={{ opacity: 0, scale: 0.72, y: 14 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 250, damping: 18 }}
                   className={`font-black tracking-tight text-white whitespace-nowrap leading-[1.08] ${nameSize}`}
                   style={
                     place === 1
@@ -288,6 +297,14 @@ function WidescreenPodiumColumn({
                   }
                 >
                   {name}
+                </motion.span>
+              ))}
+              {Array.from({ length: remainingHidden }).map((_, hIdx) => (
+                <span
+                  key={`v1-pending-${hIdx}`}
+                  className="inline-flex items-center justify-center px-4 py-1.5 rounded-2xl bg-white/[0.08] border border-white/20 font-display text-2xl xl:text-3xl font-black text-zinc-300 animate-pulse"
+                >
+                  ?
                 </span>
               ))}
             </div>
@@ -361,26 +378,30 @@ function WidescreenPodiumColumn({
 function ReasonPopupModal({
   place,
   candidates,
+  revealedCount = 99,
   questionText,
 }: {
   place: 1 | 2 | 3;
   candidates: RankedCandidate[];
+  revealedCount?: number;
   questionText: string;
 }) {
   const t = PLACE_THEME[place];
   const isTied = candidates.length > 1;
+  const visibleCandidates = candidates.slice(0, revealedCount);
+  const remainingCount = Math.max(0, candidates.length - visibleCandidates.length);
   const first = candidates[0];
 
   const items = useMemo(() => {
     const out: { name: string; reason: string }[] = [];
-    for (const c of candidates) {
+    for (const c of visibleCandidates) {
       for (const r of c.reasons) {
         const cleaned = r.trim();
         if (cleaned) out.push({ name: c.name, reason: cleaned });
       }
     }
     return out;
-  }, [candidates]);
+  }, [visibleCandidates]);
 
   const layout = getReasonGridLayout(items.length);
 
@@ -428,7 +449,10 @@ function ReasonPopupModal({
 
             <div className="flex flex-wrap items-baseline gap-4 pt-1">
               <h3 className="text-4xl lg:text-5xl xl:text-6xl font-black text-white tracking-tight">
-                {candidates.map((c) => c.name).join(" · ")}
+                {[
+                  ...visibleCandidates.map((c) => c.name),
+                  ...Array.from({ length: remainingCount }, () => "?"),
+                ].join(" · ")}
               </h3>
               {first && (
                 <span
@@ -448,7 +472,7 @@ function ReasonPopupModal({
           </div>
         </div>
 
-        {/* Popup Body — Single winner uses wide grid; tied winners are grouped clearly per person */}
+        {/* Popup Body — Single winner uses wide grid; tied winners are revealed sequentially side-by-side */}
         <div className="relative z-10 flex-1 overflow-y-auto px-8 xl:px-12 py-7">
           {items.length === 0 ? (
             <div className="h-full min-h-[240px] flex items-center justify-center text-2xl xl:text-3xl font-bold text-zinc-400">
@@ -464,7 +488,7 @@ function ReasonPopupModal({
                   : "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3"
               }`}
             >
-              {candidates.map((cand, cIdx) => {
+              {visibleCandidates.map((cand) => {
                 const memberAccent = getPalette(cand.card_theme).accent;
                 const candReasons = cand.reasons
                   .map((r) => r.trim())
@@ -472,9 +496,9 @@ function ReasonPopupModal({
                 return (
                   <motion.section
                     key={cand.name}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: cIdx * 0.08, duration: 0.28 }}
+                    initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 240, damping: 22 }}
                     className="rounded-[28px] bg-white/[0.045] border-2 p-6 space-y-4 flex flex-col"
                     style={{ borderColor: `${memberAccent}55` }}
                   >
@@ -527,6 +551,19 @@ function ReasonPopupModal({
                   </motion.section>
                 );
               })}
+              {Array.from({ length: remainingCount }).map((_, idx) => (
+                <div
+                  key={`v1-hidden-cand-${idx}`}
+                  className="rounded-[28px] border-2 border-dashed border-white/15 bg-white/[0.02] p-8 flex flex-col items-center justify-center gap-3 text-center min-h-[220px]"
+                >
+                  <span className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white/[0.06] border border-white/15 font-display text-3xl font-black text-zinc-400">
+                    ?
+                  </span>
+                  <span className="text-base font-bold text-zinc-400">
+                    다음 공동 {place}위 이유 공개 대기 중
+                  </span>
+                </div>
+              ))}
             </div>
           ) : (
             <div className={`grid ${layout.grid} gap-5`}>
@@ -685,7 +722,7 @@ export default function PresentLaptopV1Page() {
         confettiTimerRef.current = null;
       }
     };
-  }, [authorized, slideIndex, activeStep?.kind, fireCelebration]);
+  }, [authorized, slideIndex, activeStep?.kind, activeStep?.revealCount, fireCelebration]);
 
   const jumpToSlide = useCallback((targetSlide: number, targetStep = 0) => {
     setZoomedCasting(null);
@@ -835,7 +872,7 @@ export default function PresentLaptopV1Page() {
     results.length
   );
 
-  const revealedPlaces = getRevealedPlacesForStep(activeStep?.kind);
+  const revealedPlaces = getRevealedPlacesForStep(activeStep);
 
   const showPodiumUnderPopup =
     activeStep?.kind === "podium-3" ||
@@ -1113,7 +1150,11 @@ export default function PresentLaptopV1Page() {
                     secondGroup[0] ? `(${secondGroup[0].percentage}%)` : undefined
                   }
                   revealed={revealedPlaces.show2}
-                  animateRise={revealedPlaces.justRevealed === 2}
+                  revealedCount={revealedPlaces.count2}
+                  animateRise={
+                    revealedPlaces.justRevealed === 2 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <WidescreenPodiumColumn
                   place={1}
@@ -1125,7 +1166,11 @@ export default function PresentLaptopV1Page() {
                     firstGroup[0] ? `(${firstGroup[0].percentage}%)` : undefined
                   }
                   revealed={revealedPlaces.show1}
-                  animateRise={revealedPlaces.justRevealed === 1}
+                  revealedCount={revealedPlaces.count1}
+                  animateRise={
+                    revealedPlaces.justRevealed === 1 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <WidescreenPodiumColumn
                   place={3}
@@ -1137,16 +1182,21 @@ export default function PresentLaptopV1Page() {
                     thirdGroup[0] ? `(${thirdGroup[0].percentage}%)` : undefined
                   }
                   revealed={revealedPlaces.show3}
-                  animateRise={revealedPlaces.justRevealed === 3}
+                  revealedCount={revealedPlaces.count3}
+                  animateRise={
+                    revealedPlaces.justRevealed === 3 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
               </div>
             </div>
 
-            {/* Reason Popups: 1st -> 2nd -> 3rd */}
+            {/* Reason Popups: 3rd -> 2nd -> 1st (tied winners revealed sequentially!) */}
             {activeStep?.kind === "reason-1" && firstGroup.length > 0 && (
               <ReasonPopupModal
                 place={1}
                 candidates={firstGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1154,6 +1204,7 @@ export default function PresentLaptopV1Page() {
               <ReasonPopupModal
                 place={2}
                 candidates={secondGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1161,6 +1212,7 @@ export default function PresentLaptopV1Page() {
               <ReasonPopupModal
                 place={3}
                 candidates={thirdGroup}
+                revealedCount={activeStep.revealCount ?? 99}
                 questionText={currentResult.question.text}
               />
             )}
@@ -1691,7 +1743,11 @@ export default function PresentLaptopV1Page() {
                       : undefined
                   }
                   revealed={revealedPlaces.show2}
-                  animateRise={revealedPlaces.justRevealed === 2}
+                  revealedCount={revealedPlaces.count2}
+                  animateRise={
+                    revealedPlaces.justRevealed === 2 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <WidescreenPodiumColumn
                   place={1}
@@ -1705,7 +1761,11 @@ export default function PresentLaptopV1Page() {
                       : undefined
                   }
                   revealed={revealedPlaces.show1}
-                  animateRise={revealedPlaces.justRevealed === 1}
+                  revealedCount={revealedPlaces.count1}
+                  animateRise={
+                    revealedPlaces.justRevealed === 1 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
                 <WidescreenPodiumColumn
                   place={3}
@@ -1719,7 +1779,11 @@ export default function PresentLaptopV1Page() {
                       : undefined
                   }
                   revealed={revealedPlaces.show3}
-                  animateRise={revealedPlaces.justRevealed === 3}
+                  revealedCount={revealedPlaces.count3}
+                  animateRise={
+                    revealedPlaces.justRevealed === 3 &&
+                    revealedPlaces.justRevealedFirstOfRank
+                  }
                 />
               </div>
             </div>
