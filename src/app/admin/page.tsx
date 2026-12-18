@@ -15,7 +15,6 @@ import {
   Gift,
   KeyRound,
   Lock,
-  Monitor,
   Plus,
   Presentation,
   Radio,
@@ -816,30 +815,11 @@ export default function AdminPage() {
                 모바일 라이브 연동
               </Link>
               <Link
-                href="/present/v1"
-                className="px-5 py-3 rounded-full bg-gradient-to-r from-[#1EC8FF] to-[#2B8CFF] text-black font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(30,200,255,0.4)] hover:brightness-110 transition-all"
-              >
-                <Monitor className="w-4 h-4" />
-                노트북 발표 V1 (김민재 전용)
-              </Link>
-              <Link
                 href="/present"
                 className="px-5 py-3 rounded-full bg-gradient-to-r from-[#FF2E93] to-[#7B61FF] text-white font-black text-sm flex items-center gap-2 shadow-[0_8px_28px_rgba(255,46,147,0.4)] hover:brightness-110 transition-all"
               >
                 <Presentation className="w-4 h-4" />
                 당일 발표용 화면 열기
-              </Link>
-              <Link
-                href="/present/live?demo=1"
-                className="px-4 py-3 rounded-full bg-[#FFD600]/16 border border-[#FFD600]/45 text-[#FFE875] font-black text-xs sm:text-sm flex items-center gap-1.5 hover:bg-[#FFD600]/24 transition-all"
-              >
-                🧪 모바일 라이브 테스트
-              </Link>
-              <Link
-                href="/present/v1?demo=1"
-                className="px-4 py-3 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 font-black text-xs sm:text-sm flex items-center gap-1.5 hover:bg-white/[0.14] transition-all"
-              >
-                🧪 노트북 V1 테스트
               </Link>
               <button
                 type="button"
@@ -847,12 +827,7 @@ export default function AdminPage() {
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await Promise.all([
-                      fetch("/api/present/live/chat", { method: "DELETE" }),
-                      fetch("/api/present/live/chat?demo=1", {
-                        method: "DELETE",
-                      }),
-                    ]);
+                    await fetch("/api/present/live/chat", { method: "DELETE" });
                     showToast("🧹 라이브 채팅 내역을 깨끗하게 비웠습니다!");
                   } finally {
                     setBusy(false);

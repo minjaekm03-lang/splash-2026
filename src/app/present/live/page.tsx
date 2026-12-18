@@ -1205,26 +1205,10 @@ export default function PresentMobileLivePage() {
                 )}
               </button>
 
-              {!isDemo ? (
-                <a
-                  href="/present/live?demo=1"
-                  className="w-full py-3 rounded-full bg-[#FFD600]/14 border border-[#FFD600]/35 text-[#FFE875] font-black text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5"
-                >
-                  🧪 가상 데이터로 미리 연습하기
-                </a>
-              ) : (
-                <a
-                  href="/present/live"
-                  className="w-full py-3 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-[#7CEBFF] font-black text-xs active:scale-95 transition-all flex items-center justify-center gap-1.5"
-                >
-                  실제 본방 라이브로 돌아가기
-                </a>
-              )}
+              {!isDemo && null}
 
               <p className="text-[11px] font-semibold text-zinc-500">
-                {isDemo
-                  ? "🧪 테스트 모드 · 실제 데이터를 건드리지 않아요"
-                  : `컨트롤 권한: 김민재 · 원지영 (${controllerName})`}
+                {`컨트롤 권한: 김민재 · 원지영 (${controllerName})`}
               </p>
             </div>
           ) : (
