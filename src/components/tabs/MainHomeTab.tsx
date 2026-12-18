@@ -1273,8 +1273,8 @@ export function MainHomeTab({
       initial="hidden"
       animate="show"
     >
-      {/* ================= 0. TOP LIVE AWARDS BROADCAST BANNER (관리자 공개 시 최상단 고정) ================= */}
-      {liveBannerOpen && (
+      {/* ================= 0. TOP LIVE AWARDS BROADCAST BANNER (운영진 항상 표시 / 일반 멤버는 관리자 공개 시 표시) ================= */}
+      {(liveBannerOpen || isLiveController) && (
         <motion.div
           variants={homeItem}
           className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-[#2A0D1C] via-[#171426] to-[#0B2235] border-2 border-[#FF2E54]/55 p-4 sm:p-5 shadow-[0_16px_46px_rgba(255,46,84,0.28)]"
@@ -1283,14 +1283,16 @@ export function MainHomeTab({
           <div className="pointer-events-none absolute -bottom-12 -right-10 w-44 h-44 rounded-full bg-[#1EC8FF]/22 blur-[64px]" />
 
           <div className="relative z-10 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/25 border border-[#FF2E54]/55 text-[11px] font-black tracking-wider text-[#FF859C]">
                 <span className="w-2 h-2 rounded-full bg-[#FF2E54] animate-pulse" />
-                LIVE NOW
+                {liveBannerOpen ? "LIVE NOW" : "LIVE 준비 (운영진 전용)"}
               </span>
               {isLiveController && (
                 <span className="px-2.5 py-0.5 rounded-full bg-[#FFD600]/18 border border-[#FFD600]/45 text-[10px] font-black text-[#FFE875]">
-                  👑 진행자 컨트롤 권한
+                  {liveBannerOpen
+                    ? "👑 진행자 · 전체 공개 중"
+                    : "🔒 일반 멤버 비공개"}
                 </span>
               )}
             </div>
@@ -1311,16 +1313,25 @@ export function MainHomeTab({
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <Link
                 href="/present/live"
-                className="flex-1 min-w-[200px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm shadow-[0_8px_24px_rgba(255,46,84,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-[180px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF2E54] to-[#FF7A00] text-white font-black text-sm shadow-[0_8px_24px_rgba(255,46,84,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
               >
                 <Radio className="w-4 h-4" />
                 <span>
                   {isLiveController
-                    ? "진행자 라이브 컨트롤 입장"
+                    ? "진행자 라이브 입장"
                     : "어워즈 발표 실시간 같이 보기"}
                 </span>
                 <ChevronRight className="w-4 h-4 stroke-[2.6]" />
               </Link>
+
+              {isLiveController && (
+                <Link
+                  href="/present/live?demo=1"
+                  className="py-3 px-3.5 rounded-2xl bg-[#FFD600]/18 border border-[#FFD600]/45 text-[#FFE875] font-black text-xs hover:bg-[#FFD600]/28 active:scale-[0.98] transition-all flex items-center justify-center gap-1 shrink-0"
+                >
+                  🧪 테스트
+                </Link>
+              )}
 
               {isKimMinjae && (
                 <Link

@@ -1532,6 +1532,24 @@ export const db = {
     return next;
   },
 
+  async clearLiveFeed(demo = false): Promise<void> {
+    const targetTitle = demo ? LIVE_CHAT_DEMO_TITLE : LIVE_CHAT_TITLE;
+    const serialized = JSON.stringify({ messages: [], heartCount: 0 });
+    if (isSupabaseConfigured()) {
+      await getSupabase()
+        .from("posts")
+        .update({ content: serialized })
+        .eq("title", targetTitle);
+      return;
+    }
+    const store = readLocalStore();
+    const existing = store.posts.find((p) => p.title === targetTitle);
+    if (existing) {
+      existing.content = serialized;
+      writeLocalStore(store);
+    }
+  },
+
   // ---------------- ADMIN NOTICES (운영진 공지) ----------------
   /**
    * 관리자가 올리는 모임원 공지. DB 마이그레이션 없이 posts 테이블의 숨김 행(JSON)에

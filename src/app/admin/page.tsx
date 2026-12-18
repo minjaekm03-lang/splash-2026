@@ -841,6 +841,27 @@ export default function AdminPage() {
               >
                 🧪 노트북 V1 테스트
               </Link>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await Promise.all([
+                      fetch("/api/present/live/chat", { method: "DELETE" }),
+                      fetch("/api/present/live/chat?demo=1", {
+                        method: "DELETE",
+                      }),
+                    ]);
+                    showToast("🧹 라이브 채팅 내역을 깨끗하게 비웠습니다!");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="px-4 py-3 rounded-full bg-white/[0.06] border border-white/15 text-zinc-300 font-black text-xs sm:text-sm flex items-center gap-1.5 hover:bg-white/[0.14] transition-all"
+              >
+                🧹 라이브 채팅 비우기
+              </button>
             </div>
           </div>
 
