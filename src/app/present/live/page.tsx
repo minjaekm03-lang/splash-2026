@@ -63,7 +63,8 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_52px_rgba(255,214,0,0.45)]",
     popupBg: "from-[#231E0E]/98 via-[#14131B]/98 to-[#0C0D14]/98",
     popupBorder: "border-[#FFD600]/60",
-    blockHeight: "h-[31vh] min-h-[145px] max-h-[260px]",
+    blockHeight:
+      "h-[30vh] min-h-[140px] max-h-[250px] landscape:h-[34vh] landscape:min-h-[82px] landscape:max-h-[155px]",
   },
   2: {
     label: "2ND",
@@ -76,7 +77,8 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_38px_rgba(185,200,228,0.3)]",
     popupBg: "from-[#0E1B26]/98 via-[#12141E]/98 to-[#0B0C13]/98",
     popupBorder: "border-[#1EC8FF]/55",
-    blockHeight: "h-[23vh] min-h-[110px] max-h-[195px]",
+    blockHeight:
+      "h-[22vh] min-h-[105px] max-h-[190px] landscape:h-[25vh] landscape:min-h-[62px] landscape:max-h-[120px]",
   },
   3: {
     label: "3RD",
@@ -89,7 +91,8 @@ const PLACE_THEME: Record<
     glow: "shadow-[0_0_32px_rgba(234,140,68,0.32)]",
     popupBg: "from-[#24160E]/98 via-[#14131B]/98 to-[#0C0C14]/98",
     popupBorder: "border-[#FB923C]/55",
-    blockHeight: "h-[18vh] min-h-[88px] max-h-[155px]",
+    blockHeight:
+      "h-[17vh] min-h-[82px] max-h-[150px] landscape:h-[19vh] landscape:min-h-[48px] landscape:max-h-[92px]",
   },
 };
 
@@ -175,7 +178,7 @@ function MobilePodiumColumn({
           }
           className="w-full flex flex-col items-center"
         >
-          <div className="mb-2.5 text-center w-full px-0.5">
+          <div className="mb-2.5 landscape:mb-1.5 text-center w-full px-0.5">
             {place === 1 && (
               <motion.div
                 initial={
@@ -189,10 +192,10 @@ function MobilePodiumColumn({
                     ? { delay: 0.14, type: "spring", stiffness: 250 }
                     : { duration: 0 }
                 }
-                className="flex justify-center mb-1.5"
+                className="flex justify-center mb-1.5 landscape:mb-1"
               >
-                <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#FFD600]/22 border border-[#FFD600]/65 shadow-[0_0_24px_rgba(255,214,0,0.55)]">
-                  <Crown className="w-5 h-5 text-[#FFD600] fill-[#FFD600]/45" />
+                <span className="inline-flex items-center justify-center w-9 h-9 landscape:w-7 landscape:h-7 rounded-full bg-[#FFD600]/22 border border-[#FFD600]/65 shadow-[0_0_24px_rgba(255,214,0,0.55)]">
+                  <Crown className="w-5 h-5 landscape:w-4 landscape:h-4 text-[#FFD600] fill-[#FFD600]/45" />
                 </span>
               </motion.div>
             )}
@@ -228,7 +231,7 @@ function MobilePodiumColumn({
               ))}
             </div>
 
-            <div className="mt-1 flex flex-col items-center">
+            <div className="mt-1 landscape:mt-0.5 flex flex-col landscape:flex-row landscape:justify-center landscape:gap-1.5 items-center">
               <span
                 className={`font-black tabular-nums ${
                   place === 1 ? "text-base sm:text-lg" : "text-sm sm:text-base"
@@ -251,12 +254,14 @@ function MobilePodiumColumn({
             <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/35 to-transparent" />
             <span
               className={`relative z-10 font-poster leading-none font-extrabold text-black/80 ${
-                place === 1 ? "text-5xl" : "text-4xl"
+                place === 1
+                  ? "text-5xl landscape:text-4xl"
+                  : "text-4xl landscape:text-3xl"
               }`}
             >
               {place}
             </span>
-            <span className="relative z-10 mt-1 font-display text-[10px] font-black tracking-[0.2em] uppercase text-black/60">
+            <span className="relative z-10 mt-1 landscape:mt-0.5 font-display text-[10px] font-black tracking-[0.2em] uppercase text-black/60">
               {t.label}
             </span>
           </div>
@@ -326,13 +331,13 @@ function MobileReasonPopup({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-md px-3.5 pt-14 pb-20"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-md px-3.5 landscape:px-6 pt-14 landscape:pt-12 pb-20 landscape:pb-16"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 28 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 250, damping: 22 }}
-        className={`relative w-full max-w-lg max-h-full flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-b ${t.popupBg} border-2 ${t.popupBorder} shadow-[0_24px_80px_rgba(0,0,0,0.85)]`}
+        className={`relative w-full max-w-lg landscape:max-w-5xl max-h-full flex flex-col overflow-hidden rounded-[28px] landscape:rounded-[24px] bg-gradient-to-b ${t.popupBg} border-2 ${t.popupBorder} shadow-[0_24px_80px_rgba(0,0,0,0.85)]`}
       >
         <div
           className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
@@ -342,21 +347,34 @@ function MobileReasonPopup({
         />
 
         {/* Popup Header */}
-        <div className="relative z-10 shrink-0 px-5 pt-5 pb-4 border-b border-white/[0.1] space-y-2">
+        <div className="relative z-10 shrink-0 px-5 landscape:px-6 pt-5 landscape:pt-3.5 pb-4 landscape:pb-3 border-b border-white/[0.1] space-y-2 landscape:space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <span
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black text-black"
-              style={{ backgroundColor: t.accent }}
-            >
-              <span>{t.medal}</span>
-              <span>{isTied ? `공동 ${place}위` : t.koLabel}</span>
-            </span>
-            <span className="text-xs font-bold text-zinc-400 tabular-nums">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black text-black shrink-0"
+                style={{ backgroundColor: t.accent }}
+              >
+                <span>{t.medal}</span>
+                <span>{isTied ? `공동 ${place}위` : t.koLabel}</span>
+              </span>
+              <h3 className="hidden landscape:block text-xl sm:text-2xl font-black text-white tracking-tight truncate">
+                {candidates.map((c) => c.name).join(" · ")}
+              </h3>
+              {first && (
+                <span
+                  className="hidden landscape:inline text-base font-black tabular-nums shrink-0"
+                  style={{ color: t.accent }}
+                >
+                  {first.count}표 ({first.percentage}%)
+                </span>
+              )}
+            </div>
+            <span className="text-xs font-bold text-zinc-400 tabular-nums shrink-0">
               이유 {items.length}건
             </span>
           </div>
 
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex landscape:hidden items-baseline justify-between gap-2">
             <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight break-keep">
               {candidates.map((c) => c.name).join(" · ")}
             </h3>
@@ -374,44 +392,110 @@ function MobileReasonPopup({
           </p>
         </div>
 
-        {/* Scrollable Reason Cards */}
-        <div className="relative z-10 flex-1 overflow-y-auto px-4 py-4 space-y-3">
+        {/* Scrollable Reason Cards — Tied winners grouped per member (side-by-side in landscape!) */}
+        <div className="relative z-10 flex-1 overflow-y-auto px-4 landscape:px-5 py-4 landscape:py-3.5">
           {items.length === 0 ? (
             <div className="py-12 text-center text-base font-bold text-zinc-400">
               작성된 이유가 없습니다 🫧
             </div>
-          ) : (
-            items.map((item, idx) => (
-              <motion.div
-                key={`${item.name}-${idx}`}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(idx * 0.04, 0.3), duration: 0.24 }}
-                className="relative overflow-hidden rounded-2xl bg-white/[0.06] border border-white/[0.12] px-4 py-3.5 space-y-1.5"
-              >
-                <div
-                  className="pointer-events-none absolute top-0 left-0 bottom-0 w-1"
-                  style={{ backgroundColor: t.accent }}
-                />
-                {isTied && (
-                  <span
-                    className="inline-block ml-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black"
-                    style={{
-                      backgroundColor: `${t.accent}22`,
-                      color: t.accentSoft,
-                      border: `1px solid ${t.accent}44`,
-                    }}
+          ) : isTied ? (
+            <div
+              className={`grid grid-cols-1 gap-3.5 ${
+                candidates.length === 2
+                  ? "landscape:grid-cols-2"
+                  : candidates.length >= 3
+                  ? "landscape:grid-cols-3"
+                  : ""
+              }`}
+            >
+              {candidates.map((cand, cIdx) => {
+                const memberAccent = getPalette(cand.card_theme).accent;
+                const candReasons = cand.reasons
+                  .map((r) => r.trim())
+                  .filter(Boolean);
+                return (
+                  <motion.section
+                    key={cand.name}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: cIdx * 0.08, duration: 0.24 }}
+                    className="rounded-2xl bg-white/[0.045] border p-3.5 space-y-2.5 flex flex-col"
+                    style={{ borderColor: `${memberAccent}45` }}
                   >
-                    {item.name}
-                  </span>
-                )}
-                <p
-                  className={`pl-1.5 font-bold text-white whitespace-pre-wrap break-keep ${reasonFont}`}
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: memberAccent,
+                            boxShadow: `0 0 10px ${memberAccent}`,
+                          }}
+                        />
+                        <span className="text-lg font-black text-white">
+                          {cand.name}
+                        </span>
+                      </div>
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-black tabular-nums"
+                        style={{
+                          backgroundColor: `${memberAccent}20`,
+                          color: memberAccent,
+                        }}
+                      >
+                        이유 {candReasons.length}건
+                      </span>
+                    </div>
+
+                    {candReasons.length === 0 ? (
+                      <p className="text-sm font-semibold text-zinc-500 py-2">
+                        작성된 이유가 없습니다
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {candReasons.map((reason, rIdx) => (
+                          <div
+                            key={`${cand.name}-${rIdx}`}
+                            className="relative overflow-hidden rounded-xl bg-black/35 border border-white/[0.08] px-3.5 py-2.5"
+                          >
+                            <div
+                              className="pointer-events-none absolute top-0 left-0 bottom-0 w-1"
+                              style={{ backgroundColor: memberAccent }}
+                            />
+                            <p
+                              className={`pl-1.5 font-bold text-white whitespace-pre-wrap break-keep ${reasonFont}`}
+                            >
+                              “{reason}”
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.section>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 landscape:grid-cols-2 gap-3">
+              {items.map((item, idx) => (
+                <motion.div
+                  key={`${item.name}-${idx}`}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(idx * 0.04, 0.3), duration: 0.24 }}
+                  className="relative overflow-hidden rounded-2xl bg-white/[0.06] border border-white/[0.12] px-4 py-3.5"
                 >
-                  “{item.reason}”
-                </p>
-              </motion.div>
-            ))
+                  <div
+                    className="pointer-events-none absolute top-0 left-0 bottom-0 w-1"
+                    style={{ backgroundColor: t.accent }}
+                  />
+                  <p
+                    className={`pl-1.5 font-bold text-white whitespace-pre-wrap break-keep ${reasonFont}`}
+                  >
+                    “{item.reason}”
+                  </p>
+                </motion.div>
+              ))}
+            </div>
           )}
         </div>
       </motion.div>
@@ -731,23 +815,26 @@ export default function PresentMobileLivePage() {
           </span>
         </header>
 
-        <main className="relative z-10 flex-1 flex flex-col items-center justify-center text-center space-y-7">
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-center text-center space-y-5 landscape:space-y-3">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#1EC8FF]/14 border border-[#1EC8FF]/35 text-xs font-black text-[#7CEBFF]">
             <Sparkles className="w-3.5 h-3.5" />
             2026 수영모임 송년회 어워즈 LIVE
           </div>
 
-          <div className="space-y-3">
-            <h1 className="font-poster text-6xl sm:text-7xl font-extrabold leading-[0.88] tracking-tight">
+          <div className="space-y-2">
+            <h1 className="font-poster text-6xl sm:text-7xl landscape:text-5xl font-extrabold leading-[0.88] tracking-tight">
               <span className="block text-white">2026</span>
               <span className="block bg-gradient-to-r from-[#2B8CFF] via-[#1EC8FF] to-[#FFD600] bg-clip-text text-transparent">
                 SPLASH
               </span>
             </h1>
-            <p className="text-base sm:text-lg font-bold text-zinc-300 break-keep leading-relaxed">
+            <p className="text-base sm:text-lg landscape:text-sm font-bold text-zinc-300 break-keep leading-relaxed">
               {canControl
-                ? "카톡방에 링크를 공유하고\n라이브를 시작하면 모든 폰이 같이 넘어가요!"
-                : "잠시 후 어워즈 발표가 시작됩니다!\n화면을 그대로 켜두고 기다려 주세요 🫧"}
+                ? "카톡방에 링크를 공유하고 라이브를 시작하면 모든 폰이 같이 넘어가요!"
+                : "잠시 후 어워즈 발표가 시작됩니다! 화면을 그대로 켜두고 기다려 주세요 🫧"}
+            </p>
+            <p className="landscape:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-bold text-[#FFE875]">
+              📱 폰을 가로로 돌리면 더 크고 예쁘게 보여요!
             </p>
           </div>
 
@@ -884,7 +971,7 @@ export default function PresentMobileLivePage() {
       </div>
 
       {/* ================= SLIM TOP LIVE BAR ================= */}
-      <header className="pt-safe relative z-40 shrink-0 px-3.5 py-2 border-b border-white/[0.08] bg-black/60 backdrop-blur-xl space-y-2">
+      <header className="pt-safe relative z-40 shrink-0 px-3.5 landscape:px-5 py-2 landscape:py-1.5 border-b border-white/[0.08] bg-black/60 backdrop-blur-xl space-y-2 landscape:space-y-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF2E54]/20 border border-[#FF2E54]/45 text-[10px] font-black tracking-wider text-[#FF7A93] shrink-0">
@@ -1103,22 +1190,22 @@ export default function PresentMobileLivePage() {
             className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-0"
           >
             {/* Compact Question Header */}
-            <div className="shrink-0 rounded-2xl bg-white/[0.05] border border-white/[0.1] px-4 py-3 text-center space-y-1">
+            <div className="shrink-0 rounded-2xl bg-white/[0.05] border border-white/[0.1] px-4 py-3 landscape:py-2 text-center space-y-1 landscape:space-y-0 landscape:flex landscape:items-center landscape:justify-center landscape:gap-3">
               <span
-                className="inline-block font-display text-[10px] font-black tracking-[0.16em] uppercase"
+                className="inline-block font-display text-[10px] font-black tracking-[0.16em] uppercase shrink-0"
                 style={{ color: activePalette.accent }}
               >
                 AWARD {String(slideIndex + 1).padStart(2, "0")} · 총{" "}
                 {currentResult.totalVotes}표
               </span>
-              <h2 className="text-base sm:text-lg font-black text-white leading-snug break-keep">
+              <h2 className="text-base sm:text-lg landscape:text-base font-black text-white leading-snug break-keep landscape:truncate">
                 {currentResult.question.text}
               </h2>
             </div>
 
-            {/* Full-Height 3-Column Mobile Podium */}
-            <div className="flex-1 min-h-0 flex items-end pt-3 max-w-xl w-full mx-auto">
-              <div className="w-full h-full grid grid-cols-3 items-end gap-2.5 sm:gap-4">
+            {/* Full-Height 3-Column Mobile Podium (stretches wide in landscape!) */}
+            <div className="flex-1 min-h-0 flex items-end pt-3 landscape:pt-2 max-w-5xl w-full mx-auto">
+              <div className="w-full h-full grid grid-cols-3 items-end gap-2.5 sm:gap-4 landscape:gap-6">
                 <MobilePodiumColumn
                   place={2}
                   names={secondGroup.map((c) => c.name)}
@@ -1189,7 +1276,7 @@ export default function PresentMobileLivePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3 gap-3 max-w-2xl w-full mx-auto"
+            className="flex-1 min-h-0 flex flex-col px-3.5 landscape:px-6 pt-3 landscape:pt-2 pb-3 gap-3 landscape:gap-2 max-w-6xl w-full mx-auto"
           >
             <div className="shrink-0 flex items-center justify-between gap-2 px-1">
               <span
@@ -1203,7 +1290,8 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-2">
+            <div className="flex-1 min-h-0 overflow-y-auto pb-2">
+              <div className="grid grid-cols-1 landscape:grid-cols-2 lg:grid-cols-3 gap-3">
               {restCandidates.map((cand) => {
                 const p = getPalette(cand.card_theme);
                 return (
@@ -1246,6 +1334,7 @@ export default function PresentMobileLivePage() {
                   </div>
                 );
               })}
+              </div>
             </div>
           </motion.div>
         )}
@@ -1257,7 +1346,7 @@ export default function PresentMobileLivePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3 gap-3 max-w-2xl w-full mx-auto"
+            className="flex-1 min-h-0 flex flex-col px-3.5 landscape:px-6 pt-3 landscape:pt-2 pb-3 gap-3 landscape:gap-2 max-w-6xl w-full mx-auto"
           >
             <div className="shrink-0 flex items-center justify-between gap-2 px-1">
               <span className="px-3 py-1 rounded-full bg-[#1EC8FF] text-black font-display text-xs font-black">
@@ -1270,7 +1359,8 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-2">
+            <div className="flex-1 min-h-0 overflow-y-auto pb-2">
+              <div className="grid grid-cols-1 landscape:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {castingCards.map((card, idx) => {
                 const p = getPalette(idx);
                 const img = safeImageUrl(card.imageUrl);
@@ -1328,9 +1418,10 @@ export default function PresentMobileLivePage() {
                   </button>
                 );
               })}
+              </div>
             </div>
 
-            {/* Synced Casting Zoom Overlay */}
+            {/* Synced Casting Zoom Overlay (side-by-side in landscape!) */}
             {zoomedCasting && (
               <div
                 onClick={() =>
@@ -1341,7 +1432,7 @@ export default function PresentMobileLivePage() {
                 <motion.div
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="relative w-full max-w-sm rounded-[30px] bg-[#131520] border-2 border-[#1EC8FF]/55 p-6 text-center space-y-4 shadow-[0_24px_90px_rgba(0,0,0,0.85)]"
+                  className="relative w-full max-w-sm landscape:max-w-2xl rounded-[30px] bg-[#131520] border-2 border-[#1EC8FF]/55 p-6 landscape:p-5 flex flex-col landscape:flex-row items-center gap-4 landscape:gap-6 text-center landscape:text-left shadow-[0_24px_90px_rgba(0,0,0,0.85)]"
                 >
                   {canControl && (
                     <button
@@ -1352,7 +1443,7 @@ export default function PresentMobileLivePage() {
                       <X className="w-4 h-4" />
                     </button>
                   )}
-                  <div className="w-48 aspect-[3/4] mx-auto rounded-2xl overflow-hidden bg-black/60 border border-white/15 flex items-center justify-center">
+                  <div className="w-48 landscape:w-40 aspect-[3/4] shrink-0 mx-auto landscape:mx-0 rounded-2xl overflow-hidden bg-black/60 border border-white/15 flex items-center justify-center">
                     {safeImageUrl(zoomedCasting.imageUrl) ? (
                       <img
                         src={safeImageUrl(zoomedCasting.imageUrl)}
@@ -1399,7 +1490,7 @@ export default function PresentMobileLivePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3 gap-3 max-w-2xl w-full mx-auto"
+            className="flex-1 min-h-0 flex flex-col px-3.5 landscape:px-6 pt-3 landscape:pt-2 pb-3 gap-3 landscape:gap-2 max-w-6xl w-full mx-auto"
           >
             <div className="shrink-0 flex items-center justify-between gap-2 px-1">
               <span className="px-3 py-1 rounded-full bg-[#1EC8FF] text-black font-display text-xs font-black">
@@ -1410,13 +1501,14 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-2">
+            <div className="flex-1 min-h-0 overflow-y-auto pb-2">
+              <div className="columns-1 landscape:columns-2 lg:columns-3 gap-3">
               {freeMessages.map((msg, idx) => {
                 const accent = FINALE_ACCENTS[idx % FINALE_ACCENTS.length];
                 return (
                   <div
                     key={idx}
-                    className="relative overflow-hidden rounded-[22px] bg-gradient-to-b from-[#161926]/95 via-[#11131D]/95 to-[#0D0F16]/95 border border-white/[0.1] px-5 pt-5 pb-4"
+                    className="relative mb-3 break-inside-avoid overflow-hidden rounded-[22px] bg-gradient-to-b from-[#161926]/95 via-[#11131D]/95 to-[#0D0F16]/95 border border-white/[0.1] px-5 pt-5 pb-4"
                   >
                     <div
                       className="pointer-events-none absolute top-0 inset-x-0 h-[2px] opacity-85"
@@ -1437,6 +1529,7 @@ export default function PresentMobileLivePage() {
                   </div>
                 );
               })}
+              </div>
             </div>
           </motion.div>
         )}
@@ -1480,17 +1573,17 @@ export default function PresentMobileLivePage() {
             key="mfinal-podium"
             className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-0"
           >
-            <div className="shrink-0 rounded-2xl bg-[#FFD600]/[0.08] border border-[#FFD600]/30 px-4 py-3 text-center space-y-0.5">
+            <div className="shrink-0 rounded-2xl bg-[#FFD600]/[0.08] border border-[#FFD600]/30 px-4 py-3 landscape:py-2 text-center space-y-0.5 landscape:space-y-0 landscape:flex landscape:items-center landscape:justify-center landscape:gap-3">
               <span className="font-display text-[10px] font-black tracking-[0.16em] uppercase text-[#FFE875]">
                 GRAND FINALE · 🥇 3 · 🥈 2 · 🥉 1
               </span>
-              <h2 className="text-lg font-black text-white">
+              <h2 className="text-lg landscape:text-base font-black text-white">
                 2026 SPLASH 종합 최종 1·2·3위 🏆
               </h2>
             </div>
 
-            <div className="flex-1 min-h-0 flex items-end pt-3 max-w-xl w-full mx-auto">
-              <div className="w-full h-full grid grid-cols-3 items-end gap-2.5 sm:gap-4">
+            <div className="flex-1 min-h-0 flex items-end pt-3 landscape:pt-2 max-w-5xl w-full mx-auto">
+              <div className="w-full h-full grid grid-cols-3 items-end gap-2.5 sm:gap-4 landscape:gap-6">
                 <MobilePodiumColumn
                   place={2}
                   names={finalSecond.map((m) => m.name)}
@@ -1545,7 +1638,7 @@ export default function PresentMobileLivePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
-            className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3 gap-3 max-w-2xl w-full mx-auto"
+            className="flex-1 min-h-0 flex flex-col px-3.5 landscape:px-6 pt-3 landscape:pt-2 pb-3 gap-3 landscape:gap-2 max-w-6xl w-full mx-auto"
           >
             <div className="shrink-0 flex items-center justify-between gap-2 px-1">
               <span className="px-3 py-1 rounded-full bg-[#FFD600] text-black font-display text-xs font-black">
@@ -1556,7 +1649,8 @@ export default function PresentMobileLivePage() {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-2">
+            <div className="flex-1 min-h-0 overflow-y-auto pb-2">
+              <div className="grid grid-cols-1 landscape:grid-cols-2 gap-2.5">
               {overallSummary.standings.map((member: OverallStanding) => {
                 const p = getPalette(member.card_theme);
                 const isTop1 = member.rank === 1;
@@ -1637,6 +1731,7 @@ export default function PresentMobileLivePage() {
                   </div>
                 );
               })}
+              </div>
             </div>
           </motion.div>
         )}
@@ -1645,12 +1740,12 @@ export default function PresentMobileLivePage() {
       {/* ================= BOTTOM BAR: CONTROLLERS GET CONTROLS, VIEWERS GET LIVE BADGE ================= */}
       {canControl ? (
         slideIndex >= 0 && (
-          <footer className="pb-safe relative z-40 shrink-0 px-3.5 py-2.5 border-t border-white/[0.1] bg-black/80 backdrop-blur-xl">
-            <div className="max-w-xl mx-auto flex items-center justify-between gap-2.5">
+          <footer className="pb-safe relative z-40 shrink-0 px-3.5 landscape:px-6 py-2.5 landscape:py-1.5 border-t border-white/[0.1] bg-black/80 backdrop-blur-xl">
+            <div className="max-w-5xl mx-auto flex items-center justify-between gap-2.5">
               <button
                 type="button"
                 onClick={handlePrev}
-                className="px-4 py-3 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-sm font-bold text-white flex items-center gap-1 shrink-0"
+                className="px-4 py-3 landscape:py-2 rounded-full bg-white/[0.08] active:bg-white/[0.18] text-sm font-bold text-white flex items-center gap-1 shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
                 이전
@@ -1659,7 +1754,7 @@ export default function PresentMobileLivePage() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="flex-1 py-3 px-5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base active:scale-[0.98] transition-all shadow-[0_8px_28px_rgba(30,200,255,0.45)] flex items-center justify-center gap-1.5"
+                className="flex-1 py-3 landscape:py-2 px-5 rounded-full bg-[#1EC8FF] text-black font-black text-sm sm:text-base active:scale-[0.98] transition-all shadow-[0_8px_28px_rgba(30,200,255,0.45)] flex items-center justify-center gap-1.5"
               >
                 <span>{nextLabel}</span>
                 <ChevronRight className="w-4 h-4 stroke-[2.8]" />
@@ -1668,7 +1763,7 @@ export default function PresentMobileLivePage() {
           </footer>
         )
       ) : (
-        <footer className="pb-safe relative z-40 shrink-0 px-4 py-2 border-t border-white/[0.07] bg-black/70 backdrop-blur-xl text-center">
+        <footer className="pb-safe relative z-40 shrink-0 px-4 py-2 landscape:py-1 border-t border-white/[0.07] bg-black/70 backdrop-blur-xl text-center">
           <p className="text-[11px] font-bold text-zinc-400 flex items-center justify-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#1EC8FF] animate-pulse" />
             진행자 화면과 실시간 연동 중입니다

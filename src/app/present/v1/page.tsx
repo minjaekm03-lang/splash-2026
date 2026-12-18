@@ -461,11 +461,85 @@ function ReasonPopupModal({
           </div>
         </div>
 
-        {/* Popup Body — Big Auto-Fitted Reason Cards */}
+        {/* Popup Body — Single winner uses wide grid; tied winners are grouped clearly per person */}
         <div className="relative z-10 flex-1 overflow-y-auto px-8 xl:px-12 py-7">
           {items.length === 0 ? (
             <div className="h-full min-h-[240px] flex items-center justify-center text-2xl xl:text-3xl font-bold text-zinc-400">
               작성된 이유가 없습니다 🫧
+            </div>
+          ) : isTied ? (
+            <div
+              className={`grid gap-6 ${
+                candidates.length === 2
+                  ? "grid-cols-1 lg:grid-cols-2"
+                  : candidates.length === 3
+                  ? "grid-cols-1 lg:grid-cols-3"
+                  : "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3"
+              }`}
+            >
+              {candidates.map((cand, cIdx) => {
+                const memberAccent = getPalette(cand.card_theme).accent;
+                const candReasons = cand.reasons
+                  .map((r) => r.trim())
+                  .filter(Boolean);
+                return (
+                  <motion.section
+                    key={cand.name}
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: cIdx * 0.08, duration: 0.28 }}
+                    className="rounded-[28px] bg-white/[0.045] border-2 p-6 space-y-4 flex flex-col"
+                    style={{ borderColor: `${memberAccent}55` }}
+                  >
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.1]">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="w-3.5 h-3.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: memberAccent,
+                            boxShadow: `0 0 14px ${memberAccent}`,
+                          }}
+                        />
+                        <h4 className="text-3xl xl:text-4xl font-black text-white">
+                          {cand.name}
+                        </h4>
+                      </div>
+                      <span
+                        className="px-3.5 py-1 rounded-full text-sm xl:text-base font-black tabular-nums"
+                        style={{
+                          backgroundColor: `${memberAccent}22`,
+                          color: memberAccent,
+                        }}
+                      >
+                        이유 {candReasons.length}건
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 flex-1">
+                      {candReasons.length === 0 ? (
+                        <p className="text-lg font-semibold text-zinc-500 py-4">
+                          작성된 이유가 없습니다
+                        </p>
+                      ) : (
+                        candReasons.map((reason, rIdx) => (
+                          <div
+                            key={`${cand.name}-${rIdx}`}
+                            className="relative overflow-hidden rounded-2xl bg-black/35 border border-white/[0.09] px-5 py-4"
+                          >
+                            <div
+                              className="pointer-events-none absolute top-0 left-0 bottom-0 w-1.5"
+                              style={{ backgroundColor: memberAccent }}
+                            />
+                            <p className="pl-2 text-lg lg:text-xl xl:text-2xl font-bold text-white leading-[1.45] whitespace-pre-wrap break-keep">
+                              “{reason}”
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </motion.section>
+                );
+              })}
             </div>
           ) : (
             <div className={`grid ${layout.grid} gap-5`}>
@@ -485,18 +559,6 @@ function ReasonPopupModal({
                     className="pointer-events-none absolute top-0 left-0 bottom-0 w-1.5"
                     style={{ backgroundColor: t.accent }}
                   />
-                  {isTied && (
-                    <span
-                      className="self-start px-3 py-1 rounded-full text-sm xl:text-base font-black"
-                      style={{
-                        backgroundColor: `${t.accent}22`,
-                        color: t.accentSoft,
-                        border: `1px solid ${t.accent}44`,
-                      }}
-                    >
-                      {item.name}
-                    </span>
-                  )}
                   <p
                     className={`pl-2 font-bold text-white whitespace-pre-wrap break-keep ${layout.text}`}
                   >
