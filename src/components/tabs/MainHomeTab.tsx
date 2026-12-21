@@ -28,6 +28,9 @@ import {
 } from "lucide-react";
 import { ALLOWED_MEMBERS, MANITO_VIEWERS, PARTY_EVENT } from "@/lib/constants";
 import { InstallAppGuideButton } from "@/components/InstallAppGuideButton";
+import { canUseSwimVote } from "@/lib/permissions";
+import { useSwimVote } from "@/lib/useSwimVote";
+import { SwimVoteHomeCard, SwimVoteModal } from "@/components/SwimVoteModal";
 import type { Variants } from "framer-motion";
 import type {
   ManitoAssignmentRecord,
@@ -131,6 +134,10 @@ interface MainHomeTabProps {
   operatorModalOpen: boolean;
   onOpenOperatorModal: () => void;
   onCloseOperatorModal: () => void;
+  /** 김민재 님 전용 `주말 수영 투표` 팝업 — 열림 상태와 뒤로 가기 히스토리는 홈 화면이 관리한다 */
+  swimModalOpen: boolean;
+  onOpenSwimModal: () => void;
+  onCloseSwimModal: () => void;
 }
 
 /** 진행 상태를 한 줄로 풀어 쓴다 (화면 읽어 주기용) */
@@ -188,6 +195,9 @@ export function MainHomeTab({
   operatorModalOpen,
   onOpenOperatorModal,
   onCloseOperatorModal,
+  swimModalOpen,
+  onOpenSwimModal,
+  onCloseSwimModal,
 }: MainHomeTabProps) {
   const dday = useMemo(() => getDDayBadge(), []);
 
@@ -233,6 +243,10 @@ export function MainHomeTab({
 
   // 운영진(김민재·원지영) 홈에만 보이는 운영 현황 버튼·팝업 — 참여 현황 + 참석자·마니또 관리
   const canViewParticipation = MANITO_VIEWERS.includes(currentUser.name);
+  // 김민재 님 본인 전용 — 주말 수영 투표 테스트 카드 (원지영·일반 모임원·숨김 테스트 계정에는 없음)
+  const canUseSwimVoteCard = canUseSwimVote(currentUser);
+  const swimVote = useSwimVote(canUseSwimVoteCard);
+  const { load: loadSwimVote } = swimVote;
   const isLiveController =
     currentUser.is_admin || MANITO_VIEWERS.includes(currentUser.name);
   const [liveBannerOpen, setLiveBannerOpen] = useState(false);
@@ -468,6 +482,12 @@ export function MainHomeTab({
   useEffect(() => {
     if (operatorModalOpen) void loadStats();
   }, [operatorModalOpen, loadStats]);
+
+  // 홈이 보이거나 주말 수영 투표 팝업을 열 때마다 최신 투표 현황을 다시 읽는다 (김민재 님만)
+  useEffect(() => {
+    if (!canUseSwimVoteCard) return;
+    if (isActive || swimModalOpen) void loadSwimVote();
+  }, [isActive, swimModalOpen, canUseSwimVoteCard, loadSwimVote]);
 
   // 운영 현황 팝업 ESC 닫기 (전체 배정표가 위에 떠 있으면 그쪽이 먼저 닫힌다)
   useEffect(() => {
@@ -1597,6 +1617,13 @@ export function MainHomeTab({
         {/* ================= 2-B. 운영진 전용 카드 (김민재·원지영 홈에만) ================= */}
         {operatorTrigger}
 
+        {/* ================= 2-C. 주말 수영 투표 테스트 카드 (김민재 홈에만) ================= */}
+        {canUseSwimVoteCard && (
+          <motion.div variants={homeItem}>
+            <SwimVoteHomeCard data={swimVote.data} onOpen={onOpenSwimModal} />
+          </motion.div>
+        )}
+
         {/* ================= 3. QUICK SHORTCUT BENTO GRID ================= */}
         <div className="grid grid-cols-2 gap-3">
           {/* 어워즈·롤링페이퍼 모두 완료 → 건의함·버킷리스트를 제일 위 첫 줄로 */}
@@ -1776,6 +1803,20 @@ export function MainHomeTab({
 
       {/* 운영 현황 팝업 */}
       {operatorModal}
+
+      {/* 주말 수영 투표 팝업 (김민재 님 전용 테스트) */}
+      {canUseSwimVoteCard && (
+        <SwimVoteModal
+          open={swimModalOpen}
+          onClose={onCloseSwimModal}
+          currentUserName={currentUser.name}
+          data={swimVote.data}
+          loading={swimVote.loading}
+          error={swimVote.error}
+          onToggle={swimVote.toggle}
+          onReset={swimVote.reset}
+        />
+      )}
     </motion.div>
   );
 }

@@ -12,3 +12,14 @@ export function canResetMemberPins(
 ): boolean {
   return Boolean(user?.is_admin && user.name === ADMIN_NAME);
 }
+
+/**
+ * 주말 수영 투표 테스트 카드 — 김민재 님 본인 계정에만 보이고 쓰게 한다.
+ * 원지영 님·일반 모임원·숨김 테스트 계정에는 홈 카드도, /api/swim-vote 응답도 없다(403).
+ * 화면(MainHomeTab)과 API(route)가 같은 판단을 쓰도록 여기서 한 번에 정한다.
+ */
+export function canUseSwimVote(
+  user: { name?: string | null } | null | undefined
+): boolean {
+  return Boolean(user && user.name === ADMIN_NAME);
+}

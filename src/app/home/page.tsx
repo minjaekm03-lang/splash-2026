@@ -269,6 +269,8 @@ export default function HomePage() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   // 운영진(김민재·원지영) 홈의 `운영 현황` 팝업 — 열림 상태와 히스토리 칸은 홈이 관리한다
   const [operatorModalOpen, setOperatorModalOpen] = useState(false);
+  // 김민재 님 전용 `주말 수영 투표` 팝업 — 운영 현황 팝업과 같은 방식으로 히스토리 한 칸을 쓴다
+  const [swimModalOpen, setSwimModalOpen] = useState(false);
 
   // Live incoming message notification state
   const [unreadCount, setUnreadCount] = useState(0);
@@ -327,6 +329,7 @@ export default function HomePage() {
   const detailEntryRef = useRef(false);
   const modalEntryRef = useRef(false);
   const operatorEntryRef = useRef(false);
+  const swimEntryRef = useRef(false);
   // 다른 탭에서 종 안내를 눌러 홈으로 건너오는 중이면, 홈에 착지한 뒤 팝업을 연다
   const pendingOperatorOpenRef = useRef(false);
   // 채팅방 칸을 걷어내면서 탭을 바꾸는 중이면, 착지한 칸을 새 탭으로 바꾼다
@@ -373,6 +376,29 @@ export default function HomePage() {
       );
     }
     setOperatorModalOpen(false);
+  }, [splashState]);
+
+  // 주말 수영 투표 팝업 열기·닫기 — 역시 히스토리 한 칸을 써서 뒤로 가기로 닫히게 한다
+  const openSwimModal = useCallback(() => {
+    if (!swimEntryRef.current) {
+      window.history.pushState(
+        splashState({ splashTab: activeTabRef.current, splashSwim: true }),
+        ""
+      );
+      swimEntryRef.current = true;
+    }
+    setSwimModalOpen(true);
+  }, [splashState]);
+
+  const closeSwimModal = useCallback(() => {
+    if (swimEntryRef.current) {
+      swimEntryRef.current = false;
+      window.history.replaceState(
+        splashState({ splashTab: activeTabRef.current }),
+        ""
+      );
+    }
+    setSwimModalOpen(false);
   }, [splashState]);
 
   const applyTabFromHistory = useCallback((tab: TabId) => {
@@ -522,6 +548,12 @@ export default function HomePage() {
       if (operatorEntryRef.current) {
         operatorEntryRef.current = false;
         setOperatorModalOpen(false);
+        return;
+      }
+      // 주말 수영 투표 팝업이 열려 있으면 뒤로 가기는 팝업만 닫는다
+      if (swimEntryRef.current) {
+        swimEntryRef.current = false;
+        setSwimModalOpen(false);
         return;
       }
       // 채팅방 안이면 뒤로 가기는 목록으로 나온다
@@ -1822,6 +1854,9 @@ export default function HomePage() {
             operatorModalOpen={operatorModalOpen}
             onOpenOperatorModal={openOperatorModal}
             onCloseOperatorModal={closeOperatorModal}
+            swimModalOpen={swimModalOpen}
+            onOpenSwimModal={openSwimModal}
+            onCloseSwimModal={closeSwimModal}
           />
         </div>
         {(activeTab === "bucket" ||
