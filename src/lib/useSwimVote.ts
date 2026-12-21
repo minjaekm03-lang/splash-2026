@@ -36,7 +36,15 @@ export function useSwimVote(enabled: boolean): SwimVoteHandle {
   const dataRef = useRef<SwimVoteResponse | null>(null);
   const loadSeqRef = useRef(0);
   const sendSeqRef = useRef(0);
+  // 빠르게 연달아 눌러도 POST가 보낸 순서대로 서버에 반영되도록 한 줄로 세운다.
+  // (동시에 보내면 네트워크에서 순서가 뒤바뀌거나 서버 저장이 서로 덮어쓸 수 있다)
+  const sendQueueRef = useRef<Promise<void>>(Promise.resolve());
 
+  const enqueueSend = useCallback((task: () => Promise<void>) => {
+    const run = sendQueueRef.current.then(task, task);
+    sendQueueRef.current = run.catch(() => {});
+    return run;
+  }, []);
   const applyData = useCallback((next: SwimVoteResponse | null) => {
     dataRef.current = next;
     setData(next);
@@ -92,53 +100,57 @@ export function useSwimVote(enabled: boolean): SwimVoteHandle {
 
       const seq = ++sendSeqRef.current;
       setError("");
-      try {
-        const res = await fetch("/api/swim-vote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "toggle", member, choice }),
-        });
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.weekend) {
-          throw new Error(
-            typeof json?.error === "string" ? json.error : SAVE_ERROR
-          );
+      await enqueueSend(async () => {
+        try {
+          const res = await fetch("/api/swim-vote", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "toggle", member, choice }),
+          });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json?.weekend) {
+            throw new Error(
+              typeof json?.error === "string" ? json.error : SAVE_ERROR
+            );
+          }
+          if (seq === sendSeqRef.current) applyData(json as SwimVoteResponse);
+        } catch (e) {
+          if (seq === sendSeqRef.current) {
+            setError(e instanceof Error && e.message ? e.message : SAVE_ERROR);
+            // 화면만 바뀐 상태로 남지 않게 서버의 실제 상태를 다시 읽는다
+            void load();
+          }
         }
-        if (seq === sendSeqRef.current) applyData(json as SwimVoteResponse);
-      } catch (e) {
-        if (seq === sendSeqRef.current) {
-          setError(e instanceof Error && e.message ? e.message : SAVE_ERROR);
-          // 화면만 바뀐 상태로 남지 않게 서버의 실제 상태를 다시 읽는다
-          void load();
-        }
-      }
+      });
     },
-    [enabled, applyData, load]
+    [enabled, applyData, load, enqueueSend]
   );
 
   const reset = useCallback(async () => {
     if (!enabled) return;
     const seq = ++sendSeqRef.current;
     setError("");
-    try {
-      const res = await fetch("/api/swim-vote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset" }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.weekend) {
-        throw new Error(
-          typeof json?.error === "string" ? json.error : RESET_ERROR
-        );
+    await enqueueSend(async () => {
+      try {
+        const res = await fetch("/api/swim-vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset" }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.weekend) {
+          throw new Error(
+            typeof json?.error === "string" ? json.error : RESET_ERROR
+          );
+        }
+        if (seq === sendSeqRef.current) applyData(json as SwimVoteResponse);
+      } catch (e) {
+        if (seq === sendSeqRef.current) {
+          setError(e instanceof Error && e.message ? e.message : RESET_ERROR);
+        }
       }
-      if (seq === sendSeqRef.current) applyData(json as SwimVoteResponse);
-    } catch (e) {
-      if (seq === sendSeqRef.current) {
-        setError(e instanceof Error && e.message ? e.message : RESET_ERROR);
-      }
-    }
-  }, [enabled, applyData]);
+    });
+  }, [enabled, applyData, enqueueSend]);
 
   return { data, loading, error, load, toggle, reset };
 }
