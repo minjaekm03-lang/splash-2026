@@ -29,6 +29,11 @@ import {
   type LiveStageState,
 } from "./presentFlow";
 import { parseSwimVoteStore, type SwimVoteStore } from "./swimVote";
+import {
+  SWIM_PUSH_TITLE,
+  parseSwimPushStore,
+  type SwimPushStore,
+} from "./swimPush";
 import type {
   AdminNotice,
   AppSettings,
@@ -336,6 +341,7 @@ const LIVE_PRESENCE_DEMO_TITLE = "__LIVE_STAGE_PRESENCE_DEMO__";
 const ADMIN_NOTICES_TITLE = "__ADMIN_NOTICES__";
 const BUG_REPORTS_TITLE = "__BUG_REPORTS__";
 const SWIM_VOTE_TITLE = "__SWIM_VOTE__";
+const SWIM_PUSH_ROW_TITLE = SWIM_PUSH_TITLE;
 
 export function isBucketRow(raw: { title?: string | null }): boolean {
   return typeof raw.title === "string" && raw.title.startsWith(BUCKET_PREFIX);
@@ -377,6 +383,10 @@ function isSwimVoteRow(raw: { title?: string | null }): boolean {
   return raw.title === SWIM_VOTE_TITLE;
 }
 
+function isSwimPushRow(raw: { title?: string | null }): boolean {
+  return raw.title === SWIM_PUSH_ROW_TITLE;
+}
+
 function isLiveStageRow(raw: { title?: string | null }): boolean {
   return (
     raw.title === LIVE_STAGE_TITLE ||
@@ -400,6 +410,7 @@ function isSpecialBoardRow(raw: { title?: string | null }): boolean {
     isBugReportsRow(raw) ||
     isStandingsSummariesRow(raw) ||
     isSwimVoteRow(raw) ||
+    isSwimPushRow(raw) ||
     isLiveStageRow(raw)
   );
 }
@@ -3447,6 +3458,77 @@ export const db = {
     }
     writeLocalStore(local);
     return parseSwimVoteStore(serialized);
+  },
+
+  // ---------------- SWIM PUSH (김민재 전용 주말 수영 투표 웹 푸시 구독) ----------------
+  /**
+   * 주말 수영 투표 웹 푸시 구독 저장소. 새 DB 테이블 없이 posts 테이블의 숨김 행(JSON)에 보관하고,
+   * 게시판 목록에서는 isSpecialBoardRow로 걸러 낸다. 로컬 개발에서는 .local-db.json을 쓴다.
+   */
+  async getSwimPushStore(): Promise<SwimPushStore> {
+    if (isSupabaseConfigured()) {
+      const { data } = await getSupabase()
+        .from("posts")
+        .select("content")
+        .eq("title", SWIM_PUSH_ROW_TITLE)
+        .limit(1)
+        .maybeSingle();
+      return parseSwimPushStore((data as { content?: string } | null)?.content);
+    }
+    const row = readLocalStore().posts.find((p) => isSwimPushRow(p));
+    return parseSwimPushStore(row?.content);
+  },
+
+  async saveSwimPushStore(
+    actorUserId: string,
+    store: SwimPushStore
+  ): Promise<SwimPushStore> {
+    const serialized = JSON.stringify(store);
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: existing } = await sb
+        .from("posts")
+        .select("id")
+        .eq("title", SWIM_PUSH_ROW_TITLE)
+        .limit(1)
+        .maybeSingle();
+      if (existing && (existing as { id: string }).id) {
+        await sb
+          .from("posts")
+          .update({ content: serialized })
+          .eq("id", (existing as { id: string }).id);
+      } else {
+        await sb.from("posts").insert({
+          author_id: actorUserId,
+          author_nickname: "관리자",
+          author_emoji: "🔔",
+          title: SWIM_PUSH_ROW_TITLE,
+          content: serialized,
+          likes: [],
+        });
+      }
+      return parseSwimPushStore(serialized);
+    }
+
+    const local = readLocalStore();
+    const existing = local.posts.find((p) => isSwimPushRow(p));
+    if (existing) {
+      existing.content = serialized;
+    } else {
+      local.posts.push({
+        id: crypto.randomUUID(),
+        author_id: actorUserId,
+        author_nickname: "관리자",
+        author_emoji: "🔔",
+        title: SWIM_PUSH_ROW_TITLE,
+        content: serialized,
+        likes: [],
+        created_at: new Date().toISOString(),
+      });
+    }
+    writeLocalStore(local);
+    return parseSwimPushStore(serialized);
   },
 
   // ---------------- ADMIN DATA RESET ----------------

@@ -14,8 +14,84 @@ import {
   type SwimVoteResponse,
   type SwimWeekendInfo,
 } from "@/lib/swimVote";
+import type { SwimPushTestKind } from "@/lib/swimPush";
 
 const CHOICES: SwimVoteChoice[] = ["sat", "sun", "absent"];
+
+/** 모든 웹 푸시 단계는 10초 안에 끝나야 한다 (영원히 멈추는 버튼 방지) */
+const PUSH_STEP_TIMEOUT_MS = 10_000;
+const PUSH_GUIDE =
+  "브라우저(크롬)에서 사이트 열고 알림 허용 후 다시 열어 주세요.";
+
+type NavigatorWithBadge = Navigator & {
+  setAppBadge?: (contents?: number) => Promise<void>;
+  clearAppBadge?: () => Promise<void>;
+};
+
+interface SwimPushInfo {
+  vapidConfigured: boolean;
+  publicKey: string | null;
+  deviceCount: number;
+  endpoints: string[];
+}
+
+type PushBusy = "" | "load" | "on" | "off" | "open" | "closing";
+
+type PushPermissionState = NotificationPermission | "unsupported";
+
+function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${label} 시간 초과`)),
+      PUSH_STEP_TIMEOUT_MS
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {}
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PUSH_STEP_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const normalized = base64String.trim().replace(/\s+/g, "");
+  const padding = "=".repeat((4 - (normalized.length % 4)) % 4);
+  const base64 = (normalized + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const output = new Uint8Array(new ArrayBuffer(rawData.length));
+  for (let i = 0; i < rawData.length; i += 1) {
+    output[i] = rawData.charCodeAt(i);
+  }
+  return output;
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    if (err.name === "AbortError") {
+      return "응답이 없어요. 잠시 뒤 다시 시도해 주세요.";
+    }
+    if (err.message) return err.message;
+  }
+  return fallback;
+}
 
 const RUBIK_STACK =
   'var(--font-poster), "Rubik", "Pretendard Variable", sans-serif';
@@ -204,11 +280,28 @@ export function SwimVoteModal({
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [testOpen, setTestOpen] = useState(false);
 
+  // ---- 웹 푸시 알림 테스트 (김민재 님 전용) ----
+  const [pushSupported, setPushSupported] = useState(true);
+  const [pushPermission, setPushPermission] =
+    useState<PushPermissionState>("default");
+  const [badgeSupported, setBadgeSupported] = useState(false);
+  const [pushInfo, setPushInfo] = useState<SwimPushInfo | null>(null);
+  const [pushBusy, setPushBusy] = useState<PushBusy>("");
+  const [pushMessage, setPushMessage] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
+  const [thisDeviceEndpoint, setThisDeviceEndpoint] = useState<string | null>(
+    null
+  );
+
   // 복사 피드백을 정리하고 팝업을 닫는다 (X·배경 클릭·ESC 공통)
   const handleClose = useCallback(() => {
     setCopied(false);
     setCopyError("");
     setTestOpen(false);
+    setPushMessage(null);
+    setPushBusy("");
     if (copyTimerRef.current) {
       clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
@@ -222,8 +315,26 @@ export function SwimVoteModal({
       setTestOpen(false);
       setCopied(false);
       setCopyError("");
+      setPushMessage(null);
+      setPushBusy("");
     }
   }, [open]);
+
+  // 브라우저 지원 여부·권한 상태 확인
+  useEffect(() => {
+    const supported =
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window;
+    setPushSupported(supported);
+    setPushPermission(supported ? Notification.permission : "unsupported");
+    const nav = navigator as NavigatorWithBadge;
+    setBadgeSupported(
+      typeof nav.setAppBadge === "function" ||
+        typeof nav.clearAppBadge === "function"
+    );
+  }, []);
 
   // ESC로 닫기
   useEffect(() => {
@@ -337,6 +448,353 @@ export function SwimVoteModal({
     }
     void onReset();
   }, [onReset]);
+
+  // ---- 웹 푸시 알림 테스트 액션 ----
+  const myVoted = data ? !isUnvoted(myVote) : false;
+  const thisDeviceOn = Boolean(
+    thisDeviceEndpoint && pushInfo?.endpoints.includes(thisDeviceEndpoint)
+  );
+  const deviceCount = pushInfo?.deviceCount ?? 0;
+  const canSendTest =
+    pushSupported &&
+    Boolean(pushInfo?.vapidConfigured) &&
+    deviceCount > 0 &&
+    !pushBusy;
+
+  const pushStatusText = !pushSupported
+    ? "미지원 환경"
+    : pushPermission === "denied"
+      ? "권한 차단됨"
+      : thisDeviceOn
+        ? `알림 켜짐 (기기 ${deviceCount}대)`
+        : pushInfo
+          ? "미연결"
+          : "확인 중";
+
+  const refreshPushInfo = useCallback(async (): Promise<SwimPushInfo | null> => {
+    try {
+      const res = await fetchWithTimeout("/api/swim-vote/push", {
+        method: "GET",
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as
+        | SwimPushInfo
+        | { error?: string }
+        | null;
+      if (!res.ok || !json || !("deviceCount" in json)) {
+        throw new Error(
+          (json && "error" in json && json.error) ||
+            "알림 상태를 불러오지 못했어요."
+        );
+      }
+      setPushInfo(json as SwimPushInfo);
+      return json as SwimPushInfo;
+    } catch (e) {
+      setPushMessage({
+        tone: "error",
+        text: errorMessage(e, "알림 상태를 불러오지 못했어요."),
+      });
+      return null;
+    }
+  }, []);
+
+  const readLocalPushEndpoint = useCallback(async (): Promise<string | null> => {
+    if (
+      typeof navigator === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      return null;
+    }
+    try {
+      const reg = await withTimeout(
+        navigator.serviceWorker.getRegistration("/"),
+        "서비스 워커 확인"
+      );
+      if (!reg) return null;
+      const sub = await withTimeout(
+        reg.pushManager.getSubscription(),
+        "알림 구독 확인"
+      );
+      return sub?.endpoint ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // `테스트 ⌄`를 펼치면 푸시 상태를 읽는다
+  useEffect(() => {
+    if (!testOpen) return;
+    let cancelled = false;
+    setPushPermission(
+      "Notification" in window ? Notification.permission : "unsupported"
+    );
+    void (async () => {
+      const info = await refreshPushInfo();
+      const endpoint = await readLocalPushEndpoint();
+      if (!cancelled) {
+        setThisDeviceEndpoint(endpoint);
+        if (info) setPushMessage(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [testOpen, refreshPushInfo, readLocalPushEndpoint]);
+
+  // 앱 아이콘 배지 — 미투표 + 알림 켜짐이면 1, 투표를 마치면 지운다 (미지원 브라우저는 조용히 넘어감)
+  useEffect(() => {
+    if (!data) return;
+    const nav = navigator as NavigatorWithBadge;
+    try {
+      if (myVoted) {
+        if (typeof nav.clearAppBadge === "function") {
+          void nav.clearAppBadge().catch(() => {});
+        }
+        return;
+      }
+      if (thisDeviceOn && typeof nav.setAppBadge === "function") {
+        void nav.setAppBadge(1).catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [data, myVoted, thisDeviceOn]);
+
+  const handlePushOn = useCallback(async () => {
+    if (pushBusy || !pushSupported) return;
+    setPushMessage(null);
+    setPushBusy("on");
+    try {
+      if (!window.isSecureContext) {
+        throw new Error("HTTPS 주소에서만 알림을 켤 수 있어요.");
+      }
+      const info = await refreshPushInfo();
+      if (!info?.vapidConfigured || !info.publicKey) {
+        throw new Error("푸시 발송 키가 아직 준비되지 않았어요.");
+      }
+
+      // 1) 서비스 워커 등록 (10초 제한)
+      let reg: ServiceWorkerRegistration;
+      try {
+        await withTimeout(
+          navigator.serviceWorker.register("/sw.js"),
+          "서비스 워커 등록"
+        );
+        reg = await withTimeout(
+          navigator.serviceWorker.ready,
+          "서비스 워커 준비"
+        );
+      } catch {
+        throw new Error(
+          `서비스 워커를 준비하지 못했어요. ${PUSH_GUIDE}`
+        );
+      }
+
+      // 2) 알림 권한 (설치형 앱에서 창이 막혀 무한 대기하는 경우를 10초에 끊는다)
+      let perm: NotificationPermission = Notification.permission;
+      setPushPermission(perm);
+      if (perm === "default") {
+        try {
+          perm = await withTimeout(
+            Notification.requestPermission(),
+            "알림 권한 요청"
+          );
+        } catch {
+          perm = Notification.permission;
+          if (perm !== "granted") {
+            throw new Error(
+              `알림 권한 창이 뜨지 않았어요. ${PUSH_GUIDE}`
+            );
+          }
+        }
+      }
+      setPushPermission(perm);
+      if (perm === "denied") {
+        throw new Error(`알림 권한이 차단되어 있어요. ${PUSH_GUIDE}`);
+      }
+      if (perm !== "granted") {
+        throw new Error(`알림 권한이 허용되지 않았어요. ${PUSH_GUIDE}`);
+      }
+
+      // 3) 이 폰 구독 (10초 제한)
+      let sub: PushSubscription;
+      try {
+        sub = await withTimeout(
+          reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(info.publicKey),
+          }),
+          "알림 구독"
+        );
+      } catch (e) {
+        if (e instanceof Error && e.message.includes("시간 초과")) {
+          throw new Error(`알림 구독이 응답하지 않아요. ${PUSH_GUIDE}`);
+        }
+        throw new Error(
+          `알림 구독을 만들지 못했어요. ${
+            e instanceof Error && e.message ? e.message : PUSH_GUIDE
+          }`
+        );
+      }
+
+      // 4) 서버에 이 폰 구독 저장
+      const res = await fetchWithTimeout("/api/swim-vote/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: sub.toJSON() }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | SwimPushInfo
+        | { error?: string }
+        | null;
+      if (!res.ok || !json || !("deviceCount" in json)) {
+        throw new Error(
+          (json && "error" in json && json.error) ||
+            "알림을 저장하지 못했어요."
+        );
+      }
+      setPushInfo(json as SwimPushInfo);
+      setThisDeviceEndpoint(sub.endpoint);
+      setPushPermission(Notification.permission);
+      setPushMessage({ tone: "ok", text: "이 폰 알림을 켰어요." });
+    } catch (e) {
+      setPushMessage({
+        tone: "error",
+        text: errorMessage(e, `알림을 켜지 못했어요. ${PUSH_GUIDE}`),
+      });
+    } finally {
+      setPushBusy("");
+    }
+  }, [pushBusy, pushSupported, refreshPushInfo]);
+
+  const handlePushOff = useCallback(async () => {
+    if (pushBusy) return;
+    setPushMessage(null);
+    setPushBusy("off");
+    try {
+      let endpoint = thisDeviceEndpoint;
+      try {
+        const reg = await withTimeout(
+          navigator.serviceWorker.getRegistration("/"),
+          "서비스 워커 확인"
+        );
+        if (reg) {
+          const sub = await withTimeout(
+            reg.pushManager.getSubscription(),
+            "알림 구독 확인"
+          );
+          if (sub) {
+            endpoint = sub.endpoint;
+            await withTimeout(sub.unsubscribe(), "알림 해제");
+          }
+        }
+      } catch {
+        // 로컬 해제가 실패해도 서버 구독은 지운다
+      }
+      if (endpoint) {
+        const res = await fetchWithTimeout("/api/swim-vote/push", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint }),
+        });
+        const json = (await res.json().catch(() => null)) as
+          | SwimPushInfo
+          | { error?: string }
+          | null;
+        if (!res.ok || !json || !("deviceCount" in json)) {
+          throw new Error(
+            (json && "error" in json && json.error) ||
+              "알림을 끄지 못했어요."
+          );
+        }
+        setPushInfo(json as SwimPushInfo);
+      } else {
+        await refreshPushInfo();
+      }
+      setThisDeviceEndpoint(null);
+      setPushMessage({ tone: "ok", text: "이 폰 알림을 껐어요." });
+    } catch (e) {
+      setPushMessage({
+        tone: "error",
+        text: errorMessage(e, "알림을 끄지 못했어요."),
+      });
+    } finally {
+      setPushBusy("");
+    }
+  }, [pushBusy, thisDeviceEndpoint, refreshPushInfo]);
+
+  const handlePushTest = useCallback(
+    async (kind: SwimPushTestKind) => {
+      if (pushBusy) return;
+      setPushMessage(null);
+      setPushBusy(kind);
+      try {
+        const res = await fetchWithTimeout("/api/swim-vote/push/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          sent?: number;
+          failed?: number;
+          removed?: number;
+          errors?: string[];
+          deviceCount?: number;
+        } | null;
+        if (!res.ok || !json?.ok) {
+          throw new Error(
+            json?.error || "테스트 알림을 보내지 못했어요."
+          );
+        }
+        const sent = Number(json.sent || 0);
+        const failed = Number(json.failed || 0);
+        const removed = Number(json.removed || 0);
+        let text = `${sent}대 기기로 보냈어요`;
+        if (failed > 0) text += ` · ${failed}대 실패`;
+        if (removed > 0) text += ` · 만료 구독 ${removed}대 정리`;
+        if (failed > 0 && json.errors?.length) {
+          text += ` (${json.errors[0]})`;
+        }
+        if (typeof json.deviceCount === "number") {
+          setPushInfo((prev) =>
+            prev ? { ...prev, deviceCount: json.deviceCount as number } : prev
+          );
+        }
+        setPushMessage({ tone: failed > 0 ? "error" : "ok", text });
+      } catch (e) {
+        setPushMessage({
+          tone: "error",
+          text: errorMessage(e, "테스트 알림을 보내지 못했어요."),
+        });
+      } finally {
+        setPushBusy("");
+      }
+    },
+    [pushBusy]
+  );
+
+  const handleBadgeClear = useCallback(() => {
+    const nav = navigator as NavigatorWithBadge;
+    try {
+      if (typeof nav.clearAppBadge === "function") {
+        void nav.clearAppBadge().catch(() => {});
+        setPushMessage({ tone: "ok", text: "앱 아이콘 배지를 지웠어요." });
+      } else {
+        setPushMessage({
+          tone: "error",
+          text: "이 브라우저는 앱 배지를 지원하지 않아요.",
+        });
+      }
+    } catch {
+      setPushMessage({
+        tone: "error",
+        text: "앱 배지를 지우지 못했어요.",
+      });
+    }
+  }, []);
 
   return (
     <AnimatePresence>
@@ -750,6 +1208,149 @@ export function SwimVoteModal({
                         <RotateCcw className="w-[12px] h-[12px]" />
                         이번 주말 테스트 데이터 초기화
                       </button>
+
+                      {/* 웹 푸시 알림 테스트 — 이 폰(김민재님)으로만 */}
+                      <div
+                        data-testid="swim-push-block"
+                        className="mt-[12px] pt-[12px] border-t border-white/[0.08]"
+                      >
+                        <div className="flex items-center justify-between gap-[8px]">
+                          <p className="text-[11.5px] font-extrabold text-white/85">
+                            웹 푸시 알림 테스트
+                          </p>
+                          <span
+                            data-testid="swim-push-status"
+                            className={`inline-flex items-center gap-[5px] px-[8px] py-[3.5px] rounded-full text-[9.5px] font-black leading-none tracking-[0.01em] whitespace-nowrap ${
+                              thisDeviceOn
+                                ? "text-[#A6ECFF] bg-[#1EC8FF]/15 border border-[#7CEBFF]/35"
+                                : pushPermission === "denied" ||
+                                    !pushSupported
+                                  ? "text-[#FFB3A0] bg-[#FF8A6B]/12 border border-[#FF8A6B]/30"
+                                  : "text-white/55 bg-white/[0.05] border border-white/10"
+                            }`}
+                          >
+                            <i
+                              aria-hidden="true"
+                              className="block w-[5px] h-[5px] rounded-full"
+                              style={{
+                                background: thisDeviceOn
+                                  ? "#1EC8FF"
+                                  : pushPermission === "denied" ||
+                                      !pushSupported
+                                    ? "#FF8A6B"
+                                    : "#5B6270",
+                                boxShadow: thisDeviceOn
+                                  ? "0 0 8px rgba(30,200,255,.85)"
+                                  : "none",
+                              }}
+                            />
+                            {pushStatusText}
+                          </span>
+                        </div>
+                        <p className="mt-[3px] text-[10px] font-semibold text-white/40 leading-snug">
+                          투표가 열릴 때 · 마감 직전에 이 폰으로 알림이 와요
+                        </p>
+
+                        {pushPermission === "denied" && (
+                          <p
+                            data-testid="swim-push-guide"
+                            role="alert"
+                            className="mt-[8px] rounded-[12px] border border-[#FF8A6B]/30 bg-[#FF8A6B]/10 px-[10px] py-[7px] text-[10px] font-bold text-[#FFB3A0] leading-snug"
+                          >
+                            {PUSH_GUIDE}
+                          </p>
+                        )}
+
+                        <div className="mt-[9px] flex items-center gap-[6px]">
+                          <button
+                            type="button"
+                            data-testid="swim-push-toggle"
+                            onClick={() =>
+                              void (thisDeviceOn
+                                ? handlePushOff()
+                                : handlePushOn())
+                            }
+                            disabled={
+                              !pushSupported ||
+                              pushPermission === "denied" ||
+                              Boolean(pushBusy)
+                            }
+                            className={`flex-1 h-[38px] rounded-full px-[10px] flex items-center justify-center gap-[6px] text-[11.5px] font-extrabold tracking-[-0.01em] whitespace-nowrap transition-all active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100 ${
+                              thisDeviceOn
+                                ? "bg-white/[0.06] text-white/80 border border-white/12 hover:bg-white/[0.1]"
+                                : "text-[#04131E]"
+                            }`}
+                            style={
+                              thisDeviceOn
+                                ? undefined
+                                : {
+                                    background:
+                                      "linear-gradient(135deg,#56DEFF 0%,#22B4FF 100%)",
+                                    boxShadow:
+                                      "0 8px 22px -12px rgba(30,200,255,.7), inset 0 1px 0 rgba(255,255,255,.45)",
+                                  }
+                            }
+                          >
+                            {pushBusy === "on"
+                              ? "켜는 중..."
+                              : pushBusy === "off"
+                                ? "끄는 중..."
+                                : thisDeviceOn
+                                  ? "알림 끄기"
+                                  : "이 폰 알림 켜기"}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="swim-badge-clear"
+                            onClick={handleBadgeClear}
+                            disabled={!badgeSupported}
+                            className="flex-none h-[38px] px-[11px] rounded-full bg-white/[0.04] border border-white/10 text-[10.5px] font-bold text-white/60 whitespace-nowrap transition-all hover:bg-white/[0.08] active:scale-[0.98] disabled:opacity-35 disabled:active:scale-100"
+                          >
+                            앱 배지 지우기
+                          </button>
+                        </div>
+
+                        <div className="mt-[6px] flex flex-col gap-[5px]">
+                          <button
+                            type="button"
+                            data-testid="swim-push-test-open"
+                            onClick={() => void handlePushTest("open")}
+                            disabled={!canSendTest}
+                            className="w-full h-[36px] rounded-[12px] bg-white/[0.04] border border-white/10 text-[11px] font-bold text-white/82 transition-all hover:bg-white/[0.08] active:scale-[0.985] disabled:opacity-35 disabled:active:scale-100"
+                          >
+                            {pushBusy === "open"
+                              ? "보내는 중..."
+                              : "📢 투표 오픈 알림 테스트"}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="swim-push-test-closing"
+                            onClick={() => void handlePushTest("closing")}
+                            disabled={!canSendTest}
+                            className="w-full h-[36px] rounded-[12px] bg-white/[0.04] border border-white/10 text-[11px] font-bold text-white/82 transition-all hover:bg-white/[0.08] active:scale-[0.985] disabled:opacity-35 disabled:active:scale-100"
+                          >
+                            {pushBusy === "closing"
+                              ? "보내는 중..."
+                              : "⏰ 마감 직전 알림 테스트"}
+                          </button>
+                        </div>
+
+                        {pushMessage && (
+                          <p
+                            data-testid="swim-push-result"
+                            role={
+                              pushMessage.tone === "error" ? "alert" : "status"
+                            }
+                            className={`mt-[7px] px-[2px] text-[10.5px] font-bold leading-snug ${
+                              pushMessage.tone === "error"
+                                ? "text-[#FFB3A0]"
+                                : "text-[#7CEBFF]"
+                            }`}
+                          >
+                            {pushMessage.text}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )}
                 </>
