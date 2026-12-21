@@ -136,6 +136,7 @@ export async function sendSwimPush(
       try {
         await sendNotification(toPushSubscription(rec), JSON.stringify(payload), {
           TTL: PUSH_TTL_SECONDS,
+          urgency: "high",
           timeout: 10_000,
           vapidDetails: {
             subject: config.subject,
