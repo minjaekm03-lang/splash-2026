@@ -7,6 +7,7 @@ import { Check, Lock, Sparkles, UserPlus, LogIn } from "lucide-react";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { ALLOWED_MEMBERS, APP_SUBTITLE, APP_TITLE } from "@/lib/constants";
+import { withInstallQuery } from "@/lib/installQuery";
 import type { PublicUser } from "@/lib/types";
 
 interface RosterItem {
@@ -79,7 +80,7 @@ export default function AuthPage() {
         setSplashFadingOut(true);
         const target = redirectTarget;
         window.setTimeout(() => {
-          if (active) router.replace(target);
+          if (active) router.replace(withInstallQuery(target));
         }, SPLASH_FADE_MS - 60);
         return;
       }
@@ -159,9 +160,9 @@ export default function AuthPage() {
       }
 
       if (data.user.profile_completed) {
-        router.replace("/home");
+        router.replace(withInstallQuery("/home"));
       } else {
-        router.replace("/onboarding");
+        router.replace(withInstallQuery("/onboarding"));
       }
     } catch {
       setError("네트워크 오류가 발생했습니다. 다시 시도해 주세요.");
@@ -525,7 +526,9 @@ export default function AuthPage() {
           onComplete={(updatedUser) => {
             const target = updatedUser || resetPendingUser;
             setResetPendingUser(null);
-            router.replace(target.profile_completed ? "/home" : "/onboarding");
+            router.replace(
+              withInstallQuery(target.profile_completed ? "/home" : "/onboarding")
+            );
           }}
         />
       )}

@@ -18,6 +18,7 @@ import {
 import { FlipMemberCard } from "@/components/FlipMemberCard";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { ADJECTIVES, ALLOWED_MEMBERS, ANIMALS, BIRTH_YEARS } from "@/lib/constants";
+import { withInstallQuery } from "@/lib/installQuery";
 import type { PublicUser } from "@/lib/types";
 
 const MBTI_TYPES = [
@@ -68,18 +69,18 @@ export default function OnboardingPage() {
       .then((r) => r.json())
       .then((data) => {
         if (!data.user) {
-          router.replace("/");
+          router.replace(withInstallQuery("/"));
           return;
         }
         if (data.user.profile_completed) {
-          router.replace("/home");
+          router.replace(withInstallQuery("/home"));
           return;
         }
         setUser(data.user);
         setNickname(data.user.nickname || "");
         setNicknameEmoji(data.user.nickname_emoji || "🦦");
       })
-      .catch(() => router.replace("/"));
+      .catch(() => router.replace(withInstallQuery("/")));
   }, [router]);
 
   const handleRandomNickname = () => {
@@ -141,7 +142,7 @@ export default function OnboardingPage() {
         const mRes = await fetch("/api/manito", { cache: "no-store" });
         const mData = await mRes.json();
         if (mData?.locked || mData?.excluded) {
-          router.replace("/home");
+          router.replace(withInstallQuery("/home"));
           return;
         }
       } catch {
@@ -557,7 +558,7 @@ export default function OnboardingPage() {
                 <div className="space-y-2.5">
                   <button
                     type="button"
-                    onClick={() => router.replace("/home")}
+                    onClick={() => router.replace(withInstallQuery("/home"))}
                     className="w-full py-4 rounded-full bg-[#1EC8FF] text-black font-black text-base hover:brightness-110 active:scale-[0.98] transition-all shadow-[0_10px_30px_rgba(30,200,255,0.35)] flex items-center justify-center gap-2"
                   >
                     2026 SPLASH 입장하기

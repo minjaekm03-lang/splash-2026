@@ -36,6 +36,7 @@ import { BugReportModal } from "@/components/BugReportModal";
 import { PinInput } from "@/components/PinInput";
 import { ForcePinResetModal } from "@/components/ForcePinResetModal";
 import { BIRTH_YEARS, TEST_MEMBER_NAME } from "@/lib/constants";
+import { withInstallQuery } from "@/lib/installQuery";
 import { useHorizontalSwipe } from "@/lib/useHorizontalSwipe";
 import { scrollAppToTop } from "@/lib/appScroll";
 import type { AdminNotice, BugReport, PublicPost, PublicThreadSummary, PublicUser } from "@/lib/types";
@@ -594,11 +595,11 @@ export default function HomePage() {
       .then((r) => r.json())
       .then((data) => {
         if (!data.user) {
-          router.replace("/");
+          router.replace(withInstallQuery("/"));
           return;
         }
         if (!data.user.profile_completed) {
-          router.replace("/onboarding");
+          router.replace(withInstallQuery("/onboarding"));
           return;
         }
         setUser(data.user);
@@ -609,7 +610,7 @@ export default function HomePage() {
         setObsession(data.user.current_obsession || "");
         setGoal2027(data.user.goal_2027 || "");
       })
-      .catch(() => router.replace("/"));
+      .catch(() => router.replace(withInstallQuery("/")));
   }, [router]);
 
   const closeMessageBanner = useCallback(() => {

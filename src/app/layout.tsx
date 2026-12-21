@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Space_Grotesk } from "next/font/google";
 import { ALLOWED_MEMBERS } from "@/lib/constants";
 import { ScrollResetOnNavigate } from "@/components/ScrollResetOnNavigate";
+import { InstallGuideAutoOpen } from "@/components/InstallAppGuideButton";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -90,6 +91,14 @@ export default function RootLayout({
           crossOrigin="anonymous"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
         />
+        {/* 안드로이드 Chrome의 설치 프롬프트는 페이지가 뜨기 전에 올 수 있어서
+            React가 붙기 전에 미리 잡아 둔다 (설치 안내의 '지금 바로 설치하기' 버튼용). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.__splashInstallPrompt=window.__splashInstallPrompt||null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__splashInstallPrompt=e;});",
+          }}
+        />
       </head>
       <body className="bg-[#0B0B0E] text-white antialiased selection:bg-[#1EC8FF] selection:text-black">
         {/* 실제 스크롤 컨테이너. 루트(html/body)를 고정해야 Android Chrome에서
@@ -98,6 +107,8 @@ export default function RootLayout({
           <ScrollResetOnNavigate />
           {children}
         </div>
+        {/* 설치 QR(?install=1) 진입 시 설치 안내 모달 자동 열기 */}
+        <InstallGuideAutoOpen />
       </body>
     </html>
   );
